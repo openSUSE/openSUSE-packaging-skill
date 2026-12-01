@@ -129,11 +129,11 @@ case_() {
 # request from the same source and prompts to supersede them all at once.
 # Only your own is yours to supersede, by its id with --supersede; someone
 # else's is theirs to revoke. The FORWARD command never prompts.
-FWD_CLOSED='VERDICT: FORWARD - stranded devel update (devel already has a newer version than openSUSE:Factory): the forward needs a devel→Factory request, which geectl cannot file yet — report the update as ready to forward and stop'
+FWD_CLOSED='VERDICT: FORWARD - stranded devel update (devel already has a newer version than openSUSE:Factory): the forward needs a devel→Factory request, filed after the forward check — report the update as ready to forward and stop'
 FWD_FILE_LEAP='run: geectl request file --source-project devel:example --source-package foo --target-project openSUSE:Leap:16.0 --target-package foo --description "<short message>" --changes-entry "<short message>" --live'
 Q_OUT_LEAP="--target-project openSUSE:Leap:16.0 --target-package foo --type submit --state new --state review --source-project devel:example"
 Q_DEC_LEAP="--target-project openSUSE:Leap:16.0 --target-package foo --type submit --state declined --source-project devel:example"
-case_ declined-own 4 "-> 1375013 is yours: a refile would supersede it, but geectl cannot file a request targeting openSUSE:Factory yet, so it stays listed as open" ":"
+case_ declined-own 4 "-> 1375013 is yours: a refile would supersede it; a request targeting openSUSE:Factory is filed only after the forward check, so it stays listed as open" ":"
 grep -qF "$FWD_CLOSED" <<<"$LAST" && grep -qF 'filing still lists them as open' <<<"$LAST" \
   && ! grep -qF -- '--yes' <<<"$LAST" && ! grep -qF "geectl request refile" <<<"$LAST" \
   && pass "declined-own: FORWARD fails closed, never prompts" \
@@ -438,7 +438,7 @@ PY
 case_ version-is-project 2 "'devel:languages:python' is not a version" ":" devel:languages:python
 case_ version-no-digit 2 "'hardware' is not a version" ":" hardware
 case_ version-ok 4 "VERDICT: FORWARD" ":" 1.1
-grep -qF "the forward needs a devel→Factory request, which geectl cannot file yet — report the update as ready to forward and stop" <<<"$LAST" \
+grep -qF "the forward needs a devel→Factory request, filed after the forward check — report the update as ready to forward and stop" <<<"$LAST" \
   && ! grep -qF "geectl request file" <<<"$LAST" && ! grep -qF "geectl request refile" <<<"$LAST" \
   && pass "version-ok: FORWARD fails closed, no filing command" || fail "version-ok: $LAST"
 # --from: the project about to be branched must be where the package is
