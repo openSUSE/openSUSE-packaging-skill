@@ -15,7 +15,8 @@
 #   2  a settled failure (failed/broken/unresolvable/UNKNOWN code) with nothing
 #      in flight — an unrecognized status code counts as settled-failure, NOT
 #      pending, so a stuck package can't keep the loop spinning forever
-#   3  no answer: usage error, or the project-meta/results lookup failed or did not parse
+#   3  no answer: usage error, or the project-meta/results lookup failed (an
+#      "UNKNOWN: geectl ... failed" line names geectl's error) or did not parse
 #   4  QUEUED-STUCK: the only packages left are "scheduled", the rest succeeded,
 #      and 30+ min have passed since each one's last commit and since the
 #      last build job in the repo/arch ended (a package scheduled because its
@@ -34,9 +35,25 @@ case "${1:-}" in
   '') awk 'NR>1 { if (!/^#/) exit; print }' "$0"; exit 3;;
 esac
 prj="$1"; repo="${2:-}"; arch="${3:-x86_64}"
+gerr="$(mktemp)"; trap 'rm -f "$gerr"' EXIT
+nolookup() {   # <what> <rc>: geectl failed or is missing — no answer, never a verdict
+  echo "UNKNOWN: geectl $1 failed (exit $2): $(python3 -I -c '
+import json, sys
+lines = open(sys.argv[1], errors="replace").read().strip().splitlines()
+for ln in reversed(lines):
+    try:
+        e = json.loads(ln).get("error")
+    except (ValueError, AttributeError):
+        continue
+    if isinstance(e, dict):
+        print("%s: %s" % (e.get("code"), e.get("context") or e.get("message"))); sys.exit()
+print(lines[-1] if lines else "no error text")' "$gerr")" >&2
+  exit 3
+}
 
 if [ -z "$repo" ]; then
-  repo="$(geectl remote project-meta "$prj" 2>/dev/null | python3 -I -c '
+  meta="$(geectl remote project-meta "$prj" 2>"$gerr")" || nolookup "remote project-meta $prj" $?
+  repo="$(printf '%s' "$meta" | python3 -I -c '
 import sys, json
 try:
     meta = json.load(sys.stdin)
@@ -48,7 +65,7 @@ if repos: print(repos[0].get("name", ""))
   [ -n "$repo" ] || { echo "no repository in $prj meta — pass one explicitly" >&2; exit 3; }
 fi
 
-res="$(geectl build results "$prj" --repository "$repo" --arch "$arch" 2>/dev/null)"
+res="$(geectl build results "$prj" --repository "$repo" --arch "$arch" 2>"$gerr")" || nolookup "build results $prj" $?
 [ -n "$res" ] || { echo "no build result for $prj $repo/$arch" >&2; exit 3; }
 
 # Parse the JSON results (attribute-order-independent), classify, print, and
