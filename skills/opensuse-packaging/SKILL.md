@@ -10,6 +10,8 @@ Rules for authoring, modifying, and building RPM packages for openSUSE / SUSE vi
 
 **Not running on openSUSE?** `references/foreign-host.md` "Tool discovery" covers the adjustments for other distros (tool `PATH`, `--no-service`, containers); the packaging rules are identical.
 
+**Coming from osc?** When `geectl` is missing or `geectl config show` reports no instance or no login, run `scripts/migrate-from-osc.sh` first and relay what it leaves for the user; a package directory that still has `.osc/` goes through `--checkout DIR` before any other step. Hosts that must stay on osc use the `v3-osc` branch (v3.28.x).
+
 ## Working style (applies to everything below)
 
 - **Ask, don't assume.** Unclear intent, or an open-ended request ("restructure it", "clean it up") that could go several ways, gets a question before a line is written, never a silent assumption.
@@ -73,6 +75,7 @@ Call these instead of hand-writing OBS-API / Repology / Gitea queries. **geectl 
 - `upstream-probe.py` — per-candidate date-based CURRENT / UPDATE-CANDIDATE / SUSPECT verdict. **When `Source0:` is served by a package registry (pythonhosted/npm/crates), that registry decides the verdict** — a git tag ahead of it is not a release the package can consume.
 - `preflight.sh` — Block-2 step 0: already done or in flight, or a contributor's submission to review first (exit 5)?
 - `devel-of.sh` — the devel project registered for a package.
+- `migrate-from-osc.sh` — osc-only setup to geectl: what it did, what the user still must; `--checkout DIR` migrates one osc checkout.
 - `autoforward-gate.sh` — may **your own** accepted request be forwarded onward unattended? `--batch <file>` for a set.
 - `forward-check.py` — before any Factory forward: already forwarded (by whom; carrying the devel sources or stale), in Factory, declined, or `DUE`? `--mine` for every request of yours accepted into a devel project.
 - `gpg-verify.sh` — verify a signed source tarball against a package keyring.

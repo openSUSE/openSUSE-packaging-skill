@@ -137,6 +137,16 @@ Call geectl exactly as below: don't guess a form and don't run `geectl <cmd> --h
 - `geectl config init` — write the config template (endpoints only); refuses if the file already exists.
 - `geectl config import-oscrc --live` — one-time migration from an oscrc file: reads it once, on explicit request, and writes only the alias→apiurl mapping into the config `[instances]` table. The password is never stored or printed (set it with the printed `GEECTL_OBS_PASSWORD_<ALIAS>` variable yourself); dry-run is the default.
 
+## Migrating from osc
+
+`scripts/migrate-from-osc.sh` runs these steps and prints what is left for the user; run it, not the steps by hand. An agent never opens the osc config, a password or a token: the import below is geectl reading the file, and logins are the user's step.
+
+- `geectl config import-oscrc` — dry run: the alias and URL it would write. It reads `~/.config/osc/oscrc` (or `$XDG_CONFIG_HOME/osc/oscrc`); for a file at the older `~/.oscrc` add `--oscrc FILE`.
+- `geectl config import-oscrc --apiurl URL --live` — one instance, when the file holds several logins: geectl then refuses (`config_error`, the URLs listed after "pass --apiurl to pick one:"); one run per URL. The alias is the URL's host with `_` for each non-alphanumeric (`api_opensuse_org`).
+- `geectl config show --instance ALIAS` — `obs_auth.status` for that instance; plain `geectl config show` reports the default URL's and `gitea_auth`. `not_configured` means the user sets the variables: for the default URL `GEECTL_OBS_USERNAME` plus `GEECTL_OBS_PASSWORD_FILE` (or `GEECTL_OBS_APIKEY_FILE`), for another instance the same names suffixed `_<ALIAS>` in upper case (`GEECTL_OBS_PASSWORD_FILE_API_SUSE_DE`), for Gitea `GEECTL_GITEA_TOKEN_FILE`; each file holds the secret alone, mode 0600.
+- Identity: `identity` in `config show` is the `.changes` author; set `[identity]` `name`/`email` in the config, or `VC_REALNAME` + `VC_MAILADDR`, to override it.
+- An osc checkout (`.osc/`) cannot be adopted: geectl has no such command. `migrate-from-osc.sh --checkout DIR` compares it with osc's pristine copies; a clean one is moved to `<area>/.osc-old/<prj>/<pkg>` and checked out afresh with `geectl checkout PRJ PKG --live` from the area; a changed one is shown to the user and nothing moves.
+
 ## Wrong forms
 
 Each was actually run by an agent, and each failed or did damage. The correct form is in the section above.
