@@ -82,6 +82,8 @@ elif args[:2] == ["remote", "package-meta"]:
     answer(os.path.join(fix, "meta", f"{args[2]}_{args[3]}"), None)
 elif args[:2] == ["remote", "project-meta"]:
     answer(os.path.join(fix, "meta", f"{args[2]}_project"), None)
+elif args[:2] == ["remote", "whois"]:
+    answer(os.path.join(fix, "whois"), None)
 elif args[:2] == ["remote", "list-packages"]:
     answer(os.path.join(fix, "ls"), '{"project": "openSUSE:Factory", "packages": []}')
 elif args[:2] == ["gitea", "raw-file"]:
@@ -219,6 +221,11 @@ case_ accepted       0 "FORWARDED 3003 by maint accepted current" : devel:a acc
 grep -qF -- "--target-package acc --state accepted --since 2026-10-12" "$LASTDIR/calls" \
   && pass "accepted forwards searched from the devel package's last change" \
   || fail "accepted: no last-change floor in the Factory search"
+# Without GEECTL_OBS_USERNAME the account comes from geectl remote whois; with
+# neither the run refuses instead of judging someone else's requests.
+GEECTL_OBS_USERNAME='' case_ whois-user 0 "devel:a/fwd  FORWARDED 3000 by maint review current" \
+  "putf whois '{\"login\": \"tester\", \"email\": null, \"realname\": null, \"state\": \"confirmed\"}'" devel:a fwd
+GEECTL_OBS_USERNAME='' case_ no-user 2 "cannot determine account" : devel:a fwd
 # A direct commit leaves no request of yours: the sources still decide.
 case_ direct-commit  4 "FORWARDED 3001 by maint review stale" "rm search/own-devel:a-stale" devel:a stale
 

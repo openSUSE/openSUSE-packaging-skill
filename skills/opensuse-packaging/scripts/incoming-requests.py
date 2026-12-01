@@ -40,7 +40,8 @@ query, never as an empty answer.
 
 Usage: incoming-requests.py [--user OBSUSER] [--format ascii|table|plain]
                              [--verbose] [--no-prs]
-  --user     OBS account (default: $GEECTL_OBS_USERNAME)
+  --user     OBS account (default: $GEECTL_OBS_USERNAME, else the login
+             `geectl remote whois` names)
   --format   ascii (bordered table, default) | table (markdown) | plain (tsv)
   --verbose  print scanned/skipped counts and why each skip happened
   --no-prs   skip bucket C
@@ -126,12 +127,20 @@ def gitea_login():
 
 def whois_user():
     user = os.environ.get("GEECTL_OBS_USERNAME", "").strip()
-    if not user:
+    if user:
+        return user
+    r = run(["geectl", "remote", "whois"])
+    try:
+        user = json.loads(r.stdout).get("login") if r.returncode == 0 else None
+    except (ValueError, AttributeError):
+        user = None
+    if not isinstance(user, str) or not user.strip():
         sys.stderr.write(
-            "ERROR: no user (set GEECTL_OBS_USERNAME or pass --user explicitly)\n"
+            "ERROR: no user (set GEECTL_OBS_USERNAME or pass --user explicitly; "
+            f"geectl remote whois named none: rc={r.returncode} {r.stderr.strip()})\n"
         )
         sys.exit(2)
-    return user
+    return user.strip()
 
 
 def _maintainers(meta):

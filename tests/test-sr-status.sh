@@ -55,6 +55,7 @@ case "$*" in
   "pull-request comments "*) f="cmts-$(printf %s "$3" | tr -c 'A-Za-z0-9._:-' '_')" ;;
   "pull-request search "*) f="prsearch-$(printf %s "$*" | tr -c 'A-Za-z0-9._:-' '_')" ;;
   "gitea whoami") f=whoami ;;
+  "remote whois") f=whois ;;
   "remote cat "*) f="cat-$(printf %s "$3" | tr '/' '_')_$(printf %s "$4" | tr '/' '_')_$(printf %s "$5" | tr '/' '_')" ;;
   "remote package-log "*) f="log-$(printf %s "$3" | tr '/' '_')_$(printf %s "$4" | tr '/' '_')" ;;
   "remote link-target "*) f="link-$(printf %s "$3" | tr '/' '_')_$(printf %s "$4" | tr '/' '_')" ;;
@@ -395,6 +396,9 @@ case_ hang-geectl-collection 2 "geectl timed out after 3s" \
   "put \$(spath \"\$Q_OPEN\") @HANG"
 XENV=(GEECTL_OBS_USERNAME=)
 case_ no-user 2 "could not determine OBS user" ":"
+# Without the variable the OBS login comes from geectl remote whois.
+case_ whois-user 0 "| PR | #3 | tesseract-ocr | pool/tesseract-ocr:leap-16.0 |" \
+  "put \$B/whois '{\"login\": \"tester\", \"email\": null, \"realname\": null, \"state\": \"confirmed\"}'"
 XENV=()
 # The table leg warns and goes on without the PRs, so its header must not
 # claim them.
