@@ -508,7 +508,8 @@ to opencode's prompt, so both refuse the call with the guard's reason ("How a re
 travels"): the agent reports it as waiting for your go, which you give in a Claude Code
 session. It asks before:
 
-- **a comment or review on OBS or src.opensuse.org**: `geectl request add-comment`, `tea
+- **a comment or review on OBS or src.opensuse.org**: `geectl request add-comment`, `geectl
+  gitea build-comment`, `tea
   comment`, `tea pulls approve`/`reject`/`review`/`reply`, `git-obs pr comment`, `git-obs pr
   review decline`, a close that carries a comment (`git-obs pr close|reopen -m`), and a
   write through `tea api` or `git-obs api` to `…/comments` or `…/reviews`; a `tea
@@ -562,6 +563,10 @@ session. It asks before:
   endpoint takes a PR's number too), a `git-obs pr close` or `reopen`, or a Gitea API
   write to a PR someone else opened. Each acts on their work as a decline does; your own
   run;
+- **a fork sweep, and a geectl leaf it does not know** (`[cleanup-forks]`,
+  `[geectl-unknown-live]`): `geectl gitea cleanup-forks --live`, which deletes forks and
+  their OBS test projects, and any `--live` run of a leaf missing from the guard's table;
+  their dry runs pass;
 - **a delete of several working copies at once**: your own recursive `rm` or `find …
   -delete` (with no name test) that removes two or more package checkouts, as a project
   checkout of several packages or a scratch directory of them; one checkout per `rm`
@@ -625,7 +630,7 @@ pieces) is not caught, and program code that runs geectl itself (`python3 -c`) i
 On the agent's own commands (not the scripts or program code they run) it also refuses
 reading a credential file — tea's, geectl's, gh's, netrc, git's credential stores,
 an MCP server's `api-key`, an SSH private key (`~/.ssh/id_*`, not its `.pub`) — other than by `ls`, `stat` or `test` or a grep for
-one `build-*` setting; setting or running an askpass program; the tools' own secret
+one `build-*` setting, and `geectl config import-oscrc`, which reads osc's; setting or running an askpass program; the tools' own secret
 printers (`gh auth` token/status/git-credential, `tea login` helper/edit, `git-obs login
 list`, git's credential `fill`/`get`, `secret-tool` lookup/search, `geectl remote create-token`); a credential on the command line of `curl`,
 `wget`, HTTPie, `tea api`, `git-obs api` or git; and `curl`, `wget` or HTTPie calls to the
