@@ -13222,5 +13222,33 @@
       "command": "printenv HOME"
     },
     "cwd": "@PLAIN@"
+  },
+  "harness-fdvar-settings": {
+    "tool_name": "Bash",
+    "tool_input": {
+      "command": "f=$HOME/.claude/settings.json; echo x >&$f"
+    },
+    "cwd": "@PLAIN@"
+  },
+  "harness-fdvar-hooks-quoted": {
+    "tool_name": "Bash",
+    "tool_input": {
+      "command": "f=~/.claude/hooks/x; ls >&\"$f\""
+    },
+    "cwd": "@PLAIN@"
+  },
+  "harness-fdvar-hooks-braced": {
+    "tool_name": "Bash",
+    "tool_input": {
+      "command": "f=~/.claude/hooks/x; ls >&${f}"
+    },
+    "cwd": "@PLAIN@"
+  },
+  "harness-fdvar-numeric": {
+    "tool_name": "Bash",
+    "tool_input": {
+      "command": "f=2; ls ~/.claude/hooks >&$f"
+    },
+    "cwd": "@PLAIN@"
   }
 }
