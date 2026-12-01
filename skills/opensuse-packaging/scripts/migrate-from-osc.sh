@@ -6,23 +6,25 @@
 #
 # Steps (each prints one state: OK, DONE, WOULD, USER, INFO or FAIL):
 #   a. geectl on PATH, at least the version references/geectl-usage.md's
-#      Install paragraph names; missing or older: the install commands
-#   b. instances: with none in `geectl config show` and an osc config file
+#      Install paragraph names; missing or older: the ways to install it in
+#      that paragraph's order (package, tarball for this arch, cargo), with
+#      cargo named unusable when rustc is absent or below the floor named there
+#   b. instances: with none in `geectl config show` and an oscrc file
 #      present (tested for existence only, never opened by this script),
 #      `geectl config import-oscrc` copies the alias -> API URL mapping, one
 #      run per URL when the file holds several logins; dry run unless --live
 #   c. logins: per instance, the exact GEECTL_* variables to set when
 #      `config show` reports no OBS or Gitea login (secrets are the user's)
 #   d. identity: the author geectl puts on .changes entries, and its override
-#   e. --checkouts DIR: counts the osc package checkouts under DIR by verdict
+#   e. --checkouts DIR: counts the .osc/ package checkouts under DIR by verdict
 #      (below) and names the changed ones; moves nothing, even with --live
 #      (never scans $HOME unasked)
-#   f. osc still installed: a note
+#   f. the old client still installed: a note
 #
-# --checkout DIR runs none of the above: it migrates ONE osc package checkout
+# --checkout DIR runs none of the above: it migrates ONE .osc/ package checkout
 # (a directory with .osc/_package), offline. geectl has no leaf that adopts an
-# osc checkout, so a clean one is moved aside and checked out afresh:
-#   CLEAN    every file osc tracks equals its pristine copy in .osc/sources/,
+# .osc/ checkout, so a clean one is moved aside and checked out afresh:
+#   CLEAN    every file .osc/_files lists equals its pristine copy in .osc/sources/,
 #            nothing added or removed against .osc/_files, no pending
 #            add/delete/conflict marker; --live moves DIR to
 #            <area>/.osc-old/<project>/<package> (never deleted; refused when
@@ -32,12 +34,12 @@
 #   CHANGED  anything else: the changed, added and removed files and a diff
 #            against the pristine copies (200 lines at most); nothing moves.
 #            Carrying the changes over happens only on the user's word.
-#   UNKNOWN  no pristine store (an older osc format): handled as CHANGED
+#   UNKNOWN  no pristine store (an older .osc/ format): handled as CHANGED
 #
 # Usage: migrate-from-osc.sh [--live] [--checkouts DIR] | --checkout DIR [--live]
 #   --live          perform the import or the move (default: report only)
-#   --checkouts     report the osc checkouts under DIR (default: none)
-#   --checkout      migrate the one osc package checkout DIR
+#   --checkouts     report the .osc/ checkouts under DIR (default: none)
+#   --checkout      migrate the one .osc/ package checkout DIR
 #
 # Verdict line + exit code:
 #   0  VERDICT: READY   — nothing to do (--checkout: DIR has no .osc/)
@@ -94,7 +96,7 @@ cannot() {
 }
 [ -n "$one" ] && [ -n "$checkouts" ] && cannot "--checkout and --checkouts are separate modes"
 
-# classify DIR: an osc package checkout against osc's own store, offline.
+# classify DIR: a .osc/ package checkout against its own pristine store, offline.
 # Sets cls (CLEAN|CHANGED|UNKNOWN), prj, pkg and the changed, added, removed
 # and pending lists.
 classify() {
@@ -136,7 +138,7 @@ if [ -n "$one" ]; then
   [ -d "$one" ] || cannot "--checkout $one is not a directory"
   d="$(cd "$one" && pwd)"
   if [ ! -d "$d/.osc" ]; then
-    echo "checkout:      OK - $d has no .osc/: not an osc checkout"
+    echo "checkout:      OK - $d has no .osc/: not a .osc/ checkout"
     echo "VERDICT: READY"
     exit 0
   fi
@@ -187,12 +189,41 @@ fi
 command -v jq >/dev/null 2>&1 || cannot "jq is not installed"
 
 # ---- a. geectl present and new enough ----------------------------------------
-min="$(sed -n 's/.*(version \([0-9][0-9.]*\) or later).*/\1/p' "$SDIR/../references/geectl-usage.md" | head -n 1)"
-[ -n "$min" ] || cannot "no minimum geectl version in references/geectl-usage.md (Install paragraph)"
+# The geectl minimum and the Rust floor of its cargo build are read from the
+# Install paragraph, so the doc and this script cannot disagree.
+usage_md="$SDIR/../references/geectl-usage.md"
+min="$(sed -n 's/.*(version \([0-9][0-9.]*\) or later).*/\1/p' "$usage_md" | head -n 1)"
+floor="$(sed -n 's/.*needs rustc \([0-9][0-9.]*\) or later.*/\1/p' "$usage_md" | head -n 1)"
+if [ -z "$min" ] || [ -z "$floor" ]; then
+  cannot "no geectl minimum or rustc floor in references/geectl-usage.md (Install paragraph)"
+fi
+older() { [ "$1" != "$2" ] && [ "$(printf '%s\n%s\n' "$1" "$2" | sort -V | head -n 1)" = "$1" ]; }
 install_hint() {
-  echo "      install it (a user step; this script installs nothing):"
-  echo "        cargo install geectl --version $min --locked --root ~/.local   (~/.local/bin on PATH)"
-  echo "        or a release tarball, or your distribution's geectl package: references/geectl-usage.md \"Install\""
+  local arch rv alt cargo="cargo install geectl --version $min --locked --root ~/.local"
+  arch="$(uname -m)"
+  echo "      install it, the first way that fits (a user step; this script installs nothing):"
+  echo "        1. your distribution's geectl package, where one exists (openSUSE Tumbleweed: zypper install geectl)"
+  case $arch in
+    x86_64 | aarch64)
+      echo "        2. the release tarball, no Rust needed: geectl-$min-$arch-unknown-linux-gnu.tar.gz from release v$min"
+      echo "           (repository linked at https://crates.io/crates/geectl); verify its .sha256 and .asc, put geectl on PATH"
+      ;;
+    *) echo "        2. no release tarball for $arch: only a package or cargo can install geectl here" ;;
+  esac
+  if ! command -v rustc >/dev/null 2>&1; then
+    echo "        3. $cargo -- cargo is not available here (no rustc on PATH; it needs rustc $floor or later)"
+    return
+  fi
+  rv="$(rustc --version 2>/dev/null | awk 'NR == 1 { print $2 }')"
+  if [[ ! $rv =~ ^[0-9]+(\.[0-9]+)*$ ]]; then
+    echo "        3. $cargo -- needs rustc $floor or later; rustc --version gave no version"
+  elif older "$rv" "$floor"; then
+    alt="use the tarball"
+    [[ $arch == x86_64 || $arch == aarch64 ]] || alt="use a package, or a newer Rust"
+    echo "        3. $cargo -- cannot work on this host: rustc $rv is older than $floor, $alt"
+  else
+    echo "        3. $cargo (rustc $rv, $floor or later is needed)"
+  fi
 }
 if ! command -v geectl >/dev/null 2>&1; then
   echo "a. geectl:     USER - not on PATH (need $min or later)"
@@ -275,7 +306,7 @@ else
         cannot "geectl config import-oscrc failed: ${ctx:-${code:-rc $irc}}"
       fi
       IFS=',' read -r -a urls <<<"${ctx##*pick one: }"
-      echo "b. instances:  several osc logins, importing each: ${ctx##*pick one: }"
+      echo "b. instances:  several logins in the oscrc, importing each: ${ctx##*pick one: }"
       for u in "${urls[@]}"; do
         u="${u# }"
         [ -n "$u" ] || continue
@@ -286,7 +317,7 @@ else
     fi
     [ "$live" = 1 ] && show
   else
-    echo "b. instances:  OK - none configured and no osc config to import; geectl uses $(jq -r '.obs_url' <<<"$cfg")"
+    echo "b. instances:  OK - none configured and no oscrc to import; geectl uses $(jq -r '.obs_url' <<<"$cfg")"
   fi
 fi
 
@@ -336,7 +367,7 @@ else
 fi
 echo "      override: [identity] name/email in $(jq -r '.config_file // "the geectl config"' <<<"$cfg"), or VC_REALNAME + VC_MAILADDR"
 
-# ---- e. osc checkouts --------------------------------------------------------
+# ---- e. .osc/ checkouts -------------------------------------------------------
 if [ -n "$checkouts" ]; then
   [ -d "$checkouts" ] || cannot "--checkouts $checkouts is not a directory"
   nclean=0 nchanged=0 nunknown=0 changed_list=()
@@ -350,19 +381,19 @@ if [ -n "$checkouts" ]; then
     esac
   done < <(find "$checkouts" -maxdepth 5 -path '*/.osc/_package' -print0 2>/dev/null)
   if [ $((nclean + nchanged + nunknown)) -gt 0 ]; then
-    echo "e. checkouts:  INFO - osc checkouts under $checkouts: $nclean clean, $nchanged changed, $nunknown unknown (moved: none)"
+    echo "e. checkouts:  INFO - .osc/ checkouts under $checkouts: $nclean clean, $nchanged changed, $nunknown unknown (moved: none)"
     for wc in "${changed_list[@]}"; do echo "      changed or unknown: $wc"; done
     echo "      each is migrated when next touched: migrate-from-osc.sh --checkout DIR"
   else
-    echo "e. checkouts:  OK - no osc checkout under $checkouts"
+    echo "e. checkouts:  OK - no .osc/ checkout under $checkouts"
   fi
 else
-  echo "e. checkouts:  INFO - not scanned (--checkouts DIR reports osc checkouts; --checkout DIR migrates one)"
+  echo "e. checkouts:  INFO - not scanned (--checkouts DIR reports .osc/ checkouts; --checkout DIR migrates one)"
 fi
 
 # ---- f. osc ------------------------------------------------------------------
 if type -P osc >/dev/null 2>&1; then
-  echo "f. osc:        INFO - still installed; it may stay for your own use, but this skill uses geectl only and the harness guard refuses osc for agents"
+  echo "f. osc:        INFO - still installed; it may stay for your own use, but this skill uses geectl only and the harness guard refuses it for agents"
 fi
 
 if [ "${#todo[@]}" -gt 0 ]; then

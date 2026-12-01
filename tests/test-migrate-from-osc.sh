@@ -1,9 +1,9 @@
 #!/bin/bash
 # test-migrate-from-osc.sh — migrate-from-osc.sh offline: a fake `geectl` on PATH
 # answers `config show` and `config import-oscrc` from per-case fixture files and
-# logs its argv; each case has its own HOME under the temp dir, whose osc config
+# logs its argv; each case has its own HOME under the temp dir, whose oscrc
 # holds a marker that no output and no geectl argv may ever carry (the script
-# tests the file's existence only). The --checkout cases build osc package
+# tests the file's existence only). The --checkout cases build .osc/ package
 # checkouts in the temp dir. MIGRATE_SH runs the suite against another copy of
 # the script. Exit 0 = all assertions hold.
 # shellcheck disable=SC2015  # `cond && pass ... || fail ...` is this suite's assertion
@@ -16,9 +16,24 @@ pass() { printf 'PASS: %s\n' "$*"; }
 fail() { printf 'FAIL: %s\n' "$*"; fails=$((fails + 1)); }
 work="$(mktemp -d)"; trap 'rm -rf "$work"' EXIT
 MARK=MARKER-oscrc-content
-SYS=/usr/bin:/bin
+USAGE_MD="$(dirname "$MF")/../references/geectl-usage.md"
 
-mkdir -p "$work/bin" "$work/nobin"
+# PATH is a farm of the tools the script needs plus stubs, so the host's own
+# geectl, rustc and uname never answer; `uname -m` reads $FIX/arch.
+SYS="$work/tools:$work/sys"
+mkdir -p "$work/bin" "$work/nobin" "$work/tools" "$work/sys" "$work/rust"
+for t in bash cat awk sed sort head grep tr find cmp diff mkdir mv wc dirname basename touch jq; do
+  ln -s "$(command -v "$t")" "$work/sys/$t"
+done
+cat >"$work/tools/uname" <<'EOF'
+#!/bin/bash
+cat "$FIX/arch" 2>/dev/null || echo x86_64
+EOF
+cat >"$work/rust/rustc" <<'EOF'
+#!/bin/bash
+echo "rustc $(cat "$FIX/rustc") (stub)"
+EOF
+chmod +x "$work/tools/uname" "$work/rust/rustc"
 cat >"$work/bin/geectl" <<'EOF'
 #!/bin/bash
 printf '%s\n' "$*" >>"$FIX/calls"
@@ -85,24 +100,50 @@ verdict() { [ "$rc" = "$1" ] && grep -q "^VERDICT: $2" <<<"$out"; }
 show_() { printf '%s\n' "$out" | sed 's/^/    /'; }
 
 echo "--- a. geectl missing or too old"
+# The minimum and the Rust floor as the Install paragraph states them: the
+# script must print these, and the paragraph's cargo line must ask for $MIN.
+MIN="$(sed -n 's/.*(version \([0-9][0-9.]*\) or later).*/\1/p' "$USAGE_MD" | head -n 1)"
+FLOOR="$(sed -n 's/.*needs rustc \([0-9][0-9.]*\) or later.*/\1/p' "$USAGE_MD" | head -n 1)"
+[ -n "$MIN" ] && [ -n "$FLOOR" ] && grep -qF "cargo install geectl --version $MIN --locked" "$USAGE_MD" \
+  && pass "Install paragraph: geectl $MIN, rustc $FLOOR, cargo line asks for $MIN" \
+  || fail "Install paragraph: minimum '$MIN', floor '$FLOOR', or its cargo line disagree"
+# order <out>: package, then tarball, then cargo
+order() { awk '/ 1\. /{a=NR} / 2\. /{b=NR} / 3\. /{c=NR} END{exit !(a && b > a && c > b)}' <<<"$1"; }
 setup missing
-if PATH=$SYS command -v geectl >/dev/null; then
-  echo "SKIP: geectl is installed in $SYS"
-else
-  run_ "$work/nobin:$SYS"
-  verdict 1 ACTION && grep -qF "cargo install geectl --version 0.3.0 --locked" <<<"$out" \
-    && pass "geectl missing: install commands, exit 1" || { fail "geectl missing: rc=$rc"; show_; }
-fi
+run_ "$work/nobin:$SYS"
+verdict 1 ACTION && order "$out" && grep -qF "zypper install geectl" <<<"$out" \
+  && grep -qF "2. the release tarball, no Rust needed: geectl-$MIN-x86_64-unknown-linux-gnu.tar.gz" <<<"$out" \
+  && grep -qF "cargo install geectl --version $MIN --locked" <<<"$out" \
+  && grep -qF "cargo is not available here (no rustc on PATH; it needs rustc $FLOOR or later)" <<<"$out" \
+  && pass "geectl missing, no rustc: package, tarball, cargo named unavailable" || { fail "geectl missing, no rustc: rc=$rc"; show_; }
+setup rust-old; echo 1.98.0 >"$C/rustc"
+run_ "$work/nobin:$work/rust:$SYS"
+verdict 1 ACTION && order "$out" && grep -qF "cannot work on this host: rustc 1.98.0 is older than $FLOOR, use the tarball" <<<"$out" \
+  && pass "rustc older than the floor: cargo named unusable, tarball first" || { fail "rustc older than the floor: rc=$rc"; show_; }
+setup rust-new; echo "$FLOOR" >"$C/rustc"
+run_ "$work/nobin:$work/rust:$SYS"
+verdict 1 ACTION && order "$out" && grep -qF "(rustc $FLOOR, $FLOOR or later is needed)" <<<"$out" \
+  && ! grep -qF "cannot work" <<<"$out" \
+  && pass "rustc at the floor: cargo offered as usable" || { fail "rustc at the floor: rc=$rc"; show_; }
+setup arch; echo riscv64 >"$C/arch"; echo 1.98.0 >"$C/rustc"
+run_ "$work/nobin:$work/rust:$SYS"
+verdict 1 ACTION && grep -qF "no release tarball for riscv64: only a package or cargo" <<<"$out" \
+  && ! grep -qF ".tar.gz" <<<"$out" && grep -qF "use a package, or a newer Rust" <<<"$out" \
+  && pass "unsupported arch: no tarball offered" || { fail "unsupported arch: rc=$rc"; show_; }
+setup aarch; echo aarch64 >"$C/arch"
+run_ "$work/nobin:$SYS"
+grep -qF "geectl-$MIN-aarch64-unknown-linux-gnu.tar.gz" <<<"$out" \
+  && pass "aarch64: the aarch64 tarball" || { fail "aarch64: rc=$rc"; show_; }
 setup old; echo 0.2.9 >"$C/version"
 run_ "$work/bin:$SYS"
-verdict 1 ACTION && grep -qF "0.2.9 is older than 0.3.0" <<<"$out" && ! called "config" \
+verdict 1 ACTION && grep -qF "0.2.9 is older than $MIN" <<<"$out" && ! called "config" && order "$out" \
   && pass "geectl too old: upgrade, nothing else run" || { fail "geectl too old: rc=$rc"; show_; }
 
 echo "--- b. instances"
 setup none none; show "$C/show" '{}' configured configured "$READY_ID"
 run_ "$work/bin:$SYS"
 verdict 0 READY && ! called import-oscrc \
-  && pass "no instances, no osc config: ready, no import" || { fail "no instances, no osc config: rc=$rc"; show_; }
+  && pass "no instances, no oscrc: ready, no import" || { fail "no instances, no oscrc: rc=$rc"; show_; }
 
 setup one-dry new; show "$C/show" '{}' configured configured "$READY_ID"
 run_ "$work/bin:$SYS"
@@ -172,7 +213,7 @@ setup garbage new; echo 'not json' >"$C/show"
 run_ "$work/bin:$SYS"
 verdict 2 CANNOT-PROCEED && pass "config show unreadable: exit 2" || { fail "config show unreadable: rc=$rc"; show_; }
 
-echo "--- --checkout: one osc package checkout"
+echo "--- --checkout: one .osc/ package checkout"
 # osc_co <dir> <prj> <pkg>: an osc 1.x package checkout of foo.spec and foo.changes
 osc_co() {
   mkdir -p "$1/.osc/sources"
@@ -239,11 +280,11 @@ verdict 0 READY && grep -qF "1 clean, 1 changed, 1 unknown (moved: none)" <<<"$o
   && [ -d "$C/area/devel:x/foo/.osc" ] && ! called checkout \
   && pass "--checkouts: counts and changed list, nothing moved even with --live" || { fail "--checkouts: rc=$rc"; show_; }
 
-echo "--- the osc config is never read"
+echo "--- the oscrc is never read"
 if cat "$work"/*/outputs "$work"/*/calls | grep -qF "$MARK"; then
-  fail "the osc config's content reached an output or a geectl argv"
+  fail "the oscrc content reached an output or a geectl argv"
 else
-  pass "no output and no geectl argv carries the osc config's content"
+  pass "no output and no geectl argv carries the oscrc content"
 fi
 
 echo "---"; [ "$fails" = 0 ] && echo "all migrate-from-osc checks passed" || echo "$fails FAILED"
