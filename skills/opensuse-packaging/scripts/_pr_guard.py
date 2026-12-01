@@ -7987,6 +7987,9 @@ def state_parent(word, ctx, cwd, name="", sources=()):
     return False
 
 
+FD_VAR = Rx(r"[\"']?\$(?:\w+|\{\w+\})[\"']?")
+
+
 def one_command(argv, redirs, stdin, ctx, cwd, depth, lit=(None, None)):
     """Check one simple command: (the working directory after it, what it
     writes to a pipe). lit: its argv and stdin as literal-aware text."""
@@ -7998,10 +8001,12 @@ def one_command(argv, redirs, stdin, ctx, cwd, depth, lit=(None, None)):
         ctx.loops.append(ctx.seq)
     elif argv[:1] == ["done"] and ctx.loops:
         ctx.loops.pop()
+    # >&N, >&- and >&$fd duplicate or close a descriptor: no file is written.
     outs = [
         t
         for op, t in redirs
-        if ">" in op and not (op.endswith("&") and (t.isdigit() or t == "-"))
+        if ">" in op
+        and not (op.endswith("&") and (t.isdigit() or t == "-" or FD_VAR.fullmatch(t)))
     ]
     for t in outs:
         if stamp_word(t, ctx, cwd, path=True):
