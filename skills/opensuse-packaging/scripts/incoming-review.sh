@@ -270,7 +270,21 @@ def geectl(args, text=False, missing_ok=False, empty_ok=False):
             raise Lookup("geectl %s: an unparseable answer (%s)" % (" ".join(args), e))
     if missing_ok and rc == 3:
         return None
-    raise Lookup("geectl %s failed (%d): %s" % (" ".join(args), rc, last(err) or "no message"))
+    raise Lookup("geectl %s failed (%d): %s" % (" ".join(args), rc, geectl_said(out, err)))
+
+
+def geectl_said(out, err):
+    """What a failed geectl run said: its JSON error's code and context (or
+    message), wherever it wrote it, else its last line of text."""
+    for stream in (err, out):
+        for ln in reversed(stream.decode("utf-8", "replace").strip().splitlines()):
+            try:
+                e = json.loads(ln).get("error")
+            except (ValueError, AttributeError):
+                continue
+            if isinstance(e, dict):
+                return clean("%s: %s" % (e.get("code"), e.get("context") or e.get("message")))[:200]
+    return last(err) or last(out) or "no error text"
 
 
 def link_tag(data):
@@ -658,8 +672,14 @@ REF = re.compile(r"(?<!%)(?:%%)*%\{?[?!]*(\w+)")
 # is followed as one the line names.
 CHECKED_TAGS = {"name", "version", "release", "epoch"}
 TAG_LINE = re.compile(r"(?i)^\s*(name|version|release|epoch)\s*:(.*)$")
-# A Source or Patch file named by its number: %{SOURCE1}, %SOURCE1, %{S:1}, %{P:1}.
-SOURCE_REF = re.compile(r"SOURCE\d*\b|PATCH\d*\b|%\{?[SP]:")
+# A Source or Patch file named by its number: %{SOURCE1}, %SOURCE1, %{S:1}, %{P:1};
+# or all of them: %{sources}, %{patches}.
+SOURCE_REF = re.compile(r"SOURCE\d*\b|PATCH\d*\b|%\{?[SP]:|%\{?[?!]*(?:sources|patches)\b")
+# A file a digits-only Source bump may name: an archive with a name, not an
+# upload id (.../12345), whose digits could point at any file at all.
+ARCHIVE = re.compile(
+    r"(?i)^[A-Za-z][\w.+~-]*\.(?:tar(?:\.(?:gz|xz|zst|bz2|lz|lzma))?|tgz|txz|tzst|tbz2?|zip|gem|crate)$"
+)
 HOST = {}
 
 
@@ -1317,6 +1337,7 @@ def analyze(f, src, base, target_exists, tmp, lfs):
             if (
                 tag_key(tag)[0] == "source" and old is not None and digits(old) == digits(v)
                 and is_url(v) and "%" not in v and "#" not in v and target_exists and host_of(v) in hosts
+                and ARCHIVE.match(local_name(v) or "")
             ):
                 bumped.add(local_name(v))
             else:
