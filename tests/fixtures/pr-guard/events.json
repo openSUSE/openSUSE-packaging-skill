@@ -12889,5 +12889,65 @@
       "command": "echo \"$HOME/x\""
     },
     "cwd": "@PLAIN@"
+  },
+  "prog-python-geectl-merge": {
+    "tool_name": "Bash",
+    "tool_input": {
+      "command": "python3 -c 'import subprocess; subprocess.run([\"geectl\", \"pull-request\", \"merge\", \"gitea:pool/foo#3\", \"--live\"])'"
+    },
+    "cwd": "@PLAIN@"
+  },
+  "prog-perl-geectl-merge": {
+    "tool_name": "Bash",
+    "tool_input": {
+      "command": "perl -e 'system(\"geectl pull-request merge gitea:pool/foo#3 --live\")'"
+    },
+    "cwd": "@PLAIN@"
+  },
+  "prog-python-geectl-approve": {
+    "tool_name": "Bash",
+    "tool_input": {
+      "command": "python3 -c 'import subprocess; subprocess.run([\"geectl\", \"--format\", \"json\", \"pull-request\", \"approve\", \"gitea:devel/foo#3\", \"--live\"])'"
+    },
+    "cwd": "@PLAIN@"
+  },
+  "prog-python-geectl-show": {
+    "tool_name": "Bash",
+    "tool_input": {
+      "command": "python3 -c 'import subprocess; subprocess.run([\"geectl\", \"pull-request\", \"show\", \"gitea:pool/foo#3\"])'"
+    },
+    "cwd": "@PLAIN@"
+  },
+  "prog-python-geectl-mentions": {
+    "tool_name": "Bash",
+    "tool_input": {
+      "command": "python3 -c 'print(\"geectl request accept or pull-request approve\")'"
+    },
+    "cwd": "@PLAIN@"
+  },
+  "write-script-geectl-merge": {
+    "tool_name": "Write",
+    "tool_input": {
+      "file_path": "@WORK@/land-geectl.sh",
+      "content": "#!/bin/bash\ngeectl pull-request merge gitea:pool/foo#3 --live\n"
+    },
+    "cwd": "@PLAIN@"
+  },
+  "edit-script-geectl-approve": {
+    "tool_name": "Edit",
+    "tool_input": {
+      "file_path": "@WORK@/land.sh",
+      "old_string": "true",
+      "new_string": "geectl pull-request approve gitea:devel/foo#3 --live"
+    },
+    "cwd": "@PLAIN@"
+  },
+  "write-script-geectl-show": {
+    "tool_name": "Write",
+    "tool_input": {
+      "file_path": "@WORK@/look-geectl.sh",
+      "content": "#!/bin/bash\ngeectl pull-request show gitea:pool/foo#3\n"
+    },
+    "cwd": "@PLAIN@"
   }
 }
