@@ -1467,6 +1467,11 @@ ask_ geectl-unknown-live          geectl-unknown-live "geectl remote frobnicate 
 case_ geectl-unknown-dry          0 - ""
 case_ geectl-known-live           0 - ""
 case_ geectl-new-leaf-live        0 - ""
+case_ geectl-team-list            0 - ""
+# geectl push --live pushes the working copy's branch to origin: judged as that push.
+case_ geectl-push-pr-head         2 push-pool "a push to $F/pool/tesseract-ocr.git"
+case_ geectl-push-dry             0 - ""
+case_ geectl-push-other           0 - ""
 ask_ geectl-build-comment         comment "geectl gitea build-comment"
 ask_ geectl-cleanup-forks-live    cleanup-forks "geectl gitea cleanup-forks --live"
 case_ geectl-cleanup-forks-dry    0 - ""

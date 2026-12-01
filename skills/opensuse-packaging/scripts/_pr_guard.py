@@ -404,6 +404,10 @@ GEETL_OPTS = {
     "gitea repo-get": ("", "format; debug debug-body live help"),
     "gitea repo-list": ("", "format owner org; debug debug-body live help"),
     "gitea repo-search": ("", "; help"),
+    "gitea repo-tree": ("", "; recursive help"),
+    "gitea team-list": ("", "org; help"),
+    "gitea team-list-members": ("", "; help"),
+    "gitea team-member-get": ("", "; help"),
     "gitea whoami": ("", "; help"),
     "local-build": ("", "format; debug debug-body live help"),
     "local-build build": (
@@ -440,6 +444,7 @@ GEETL_OPTS = {
     "prjconf show": ("", "; help"),
     "prjconf validate": ("", "; help"),
     "pull": ("", ";"),
+    "push": ("", "; help"),
     "pull-request": ("", "format; debug debug-body live help"),
     "pull-request approve": (
         "",
@@ -508,6 +513,7 @@ GEETL_OPTS = {
     ),
     "remote delete-token": ("", "; help"),
     "remote devel-project": ("", "format target-project; debug debug-body live help"),
+    "remote group-members": ("", "; help"),
     "remote diff-packages": ("", "format; debug debug-body live help"),
     "remote download": ("", "format rev output; debug debug-body live help"),
     "remote help": ("", "; "),
@@ -756,6 +762,11 @@ GEETL_READS = {
     "gitea maintainers",
     "gitea raw-file",
     "gitea repo-search",
+    "gitea repo-tree",
+    "gitea team-list",
+    "gitea team-list-members",
+    "gitea team-member-get",
+    "remote group-members",
     "gitea whoami",
     "person search",
     "prjconf show",
@@ -2051,6 +2062,15 @@ def geectl_cleanup(run, ctx, cwd):
         for src in values:
             if src and HOME_SUB.fullmatch(src):
                 block("sr-cleanup", f"geectl {leaf} from {src}")
+
+
+def geectl_push(run, ctx, cwd):
+    """geectl push --live: the working copy's branch to its origin, forced
+    with a lease, judged as that git push."""
+    leaf, args = geectl_sub(run)
+    if leaf != "push" or "--live" not in {k for k, _ in geectl_args(leaf, args)[0]}:
+        return
+    git_command(["git", "push", "--force-with-lease", "origin", "HEAD"], ctx, cwd)
 
 
 def geectl_submit_as_file(run, ctx, cwd):
@@ -8271,6 +8291,7 @@ def one_command(argv, redirs, stdin, ctx, cwd, depth, lit=(None, None)):
     elif name == "git":
         gparts = git_command(run, ctx, here, lrun, before)
     elif name == "geectl":
+        geectl_push(run, ctx, here)
         filed = geectl_submit_as_file(run, ctx, here)
         for one, lone in [(run, lrun)] + ([(filed, None)] if filed else []):
             geectl_prefetch(one, ctx, here)
