@@ -12749,5 +12749,145 @@
       "command": "geectl config import-oscrc"
     },
     "cwd": "@PLAIN@"
+  },
+  "env-dump-bare": {
+    "tool_name": "Bash",
+    "tool_input": {
+      "command": "env"
+    },
+    "cwd": "@PLAIN@"
+  },
+  "env-dump-piped": {
+    "tool_name": "Bash",
+    "tool_input": {
+      "command": "env | grep -i geectl"
+    },
+    "cwd": "@PLAIN@"
+  },
+  "env-dump-printenv": {
+    "tool_name": "Bash",
+    "tool_input": {
+      "command": "cd @PLAIN@ && printenv"
+    },
+    "cwd": "@PLAIN@"
+  },
+  "env-dump-export-p": {
+    "tool_name": "Bash",
+    "tool_input": {
+      "command": "cd @PLAIN@ && export -p"
+    },
+    "cwd": "@PLAIN@"
+  },
+  "env-dump-declare-x": {
+    "tool_name": "Bash",
+    "tool_input": {
+      "command": "cd @PLAIN@ && declare -x | sort"
+    },
+    "cwd": "@PLAIN@"
+  },
+  "env-dump-set": {
+    "tool_name": "Bash",
+    "tool_input": {
+      "command": "cd @PLAIN@ && set"
+    },
+    "cwd": "@PLAIN@"
+  },
+  "env-printenv-login": {
+    "tool_name": "Bash",
+    "tool_input": {
+      "command": "cd @PLAIN@ && printenv GEECTL_OBS_PASSWORD_MYINSTANCE"
+    },
+    "cwd": "@PLAIN@"
+  },
+  "env-echo-login": {
+    "tool_name": "Bash",
+    "tool_input": {
+      "command": "echo \"$GEECTL_OBS_PASSWORD\""
+    },
+    "cwd": "@PLAIN@"
+  },
+  "env-printf-login": {
+    "tool_name": "Bash",
+    "tool_input": {
+      "command": "printf '%s\\n' \"${GEECTL_GITEA_TOKEN}\""
+    },
+    "cwd": "@PLAIN@"
+  },
+  "env-cat-login-file": {
+    "tool_name": "Bash",
+    "tool_input": {
+      "command": "cat \"$GEECTL_OBS_APIKEY_FILE\""
+    },
+    "cwd": "@PLAIN@"
+  },
+  "env-redirect-login-file": {
+    "tool_name": "Bash",
+    "tool_input": {
+      "command": "head -c 8 < \"${GEECTL_GITEA_TOKEN_FILE_MYINSTANCE}\""
+    },
+    "cwd": "@PLAIN@"
+  },
+  "env-mapped-file": {
+    "tool_name": "Bash",
+    "tool_input": {
+      "command": "cat @WORK@/prog.sh"
+    },
+    "cwd": "@PLAIN@"
+  },
+  "env-proc-self": {
+    "tool_name": "Bash",
+    "tool_input": {
+      "command": "cat /proc/self/environ"
+    },
+    "cwd": "@PLAIN@"
+  },
+  "env-proc-pid": {
+    "tool_name": "Bash",
+    "tool_input": {
+      "command": "tr '\\0' '\\n' < /proc/1/environ"
+    },
+    "cwd": "@PLAIN@"
+  },
+  "env-runs-command": {
+    "tool_name": "Bash",
+    "tool_input": {
+      "command": "env FOO=1 ls /"
+    },
+    "cwd": "@PLAIN@"
+  },
+  "env-unset-runs-command": {
+    "tool_name": "Bash",
+    "tool_input": {
+      "command": "env -u FOO make -C @PLAIN@"
+    },
+    "cwd": "@PLAIN@"
+  },
+  "env-set-options": {
+    "tool_name": "Bash",
+    "tool_input": {
+      "command": "set -euo pipefail; set +m; cd @PLAIN@"
+    },
+    "cwd": "@PLAIN@"
+  },
+  "env-export-assign": {
+    "tool_name": "Bash",
+    "tool_input": {
+      "command": "export FOO=bar; declare -x BAR=1; cd @PLAIN@"
+    },
+    "cwd": "@PLAIN@"
+  },
+  "env-printenv-other": {
+    "tool_name": "Bash",
+    "tool_input": {
+      "command": "cd @PLAIN@ && printenv HOME"
+    },
+    "cwd": "@PLAIN@"
+  },
+  "env-echo-other": {
+    "tool_name": "Bash",
+    "tool_input": {
+      "command": "echo \"$HOME/x\""
+    },
+    "cwd": "@PLAIN@"
   }
 }
