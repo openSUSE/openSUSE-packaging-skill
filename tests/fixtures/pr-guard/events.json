@@ -12970,5 +12970,33 @@
       "command": "geectl local-build build --project devel:tools --repository openSUSE_Tumbleweed --arch aarch64 @OSC@/multi/termit"
     },
     "cwd": "@PLAIN@"
+  },
+  "geectl-accept-live-forwards": {
+    "tool_name": "Bash",
+    "tool_input": {
+      "command": "geectl request accept --comment ok 1390004 --live"
+    },
+    "cwd": "@PLAIN@"
+  },
+  "geectl-accept-live-no-forward": {
+    "tool_name": "Bash",
+    "tool_input": {
+      "command": "geectl request accept --comment ok --no-forward 1390004 --live"
+    },
+    "cwd": "@PLAIN@"
+  },
+  "geectl-merge-obs-live": {
+    "tool_name": "Bash",
+    "tool_input": {
+      "command": "geectl pull-request merge obs:1390004 --live"
+    },
+    "cwd": "@PLAIN@"
+  },
+  "geectl-approve-gitea-commit": {
+    "tool_name": "Bash",
+    "tool_input": {
+      "command": "geectl pull-request approve --commit 0123456789abcdef0123456789abcdef01234567 gitea:devel/foo#3 --live"
+    },
+    "cwd": "@PLAIN@"
   }
 }
