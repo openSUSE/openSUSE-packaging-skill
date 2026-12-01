@@ -42,6 +42,7 @@ notfound() {
 }
 f="$FIX/$(printf '%s' "$*" | tr -c 'A-Za-z0-9' '_')"
 [ -f "$f" ] || notfound "$@"
+[ "$(cat "$f")" = @ERR6 ] && { printf 'error: server error\nremediation: retry\n' >&2; exit 6; }
 cat "$f"
 EOF
 chmod +x "$work/bin/geectl"
@@ -73,6 +74,55 @@ req 1000011 maintainer1 submit openSUSE:Factory review accepted '{}' 1000001
 put "remote cat --format text openSUSE:Factory pkga pkga.changes" "$OLD"
 put "remote cat --rev old9 --format text openSUSE:Factory pkga pkga.changes" "$OLD"
 
+# Requests from a branch: the source at rev2000N is a _link to devel:tools/pkgb.
+LINK='<link project="devel:tools" package="pkgb"%s>
+<patches>
+  <!-- <apply name="patch" /> apply a patch on the source directory  -->%s
+</patches>
+</link>'
+F_SPEC='{"name": "pkgb.spec", "size": 1, "mtime": 1, "md5": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"}'
+F_CHG='{"name": "pkgb.changes", "size": 1, "mtime": 1, "md5": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"}'
+F_LINK='{"name": "_link", "size": 1, "mtime": 1, "md5": "cccccccccccccccccccccccccccccccc"}'
+linkreq() { # id link-attrs link-extra branch-files-json
+  local n=$1
+  put "request show $n" "{\"id\": $n, \"creator\": \"maintainer1\", \"actions\": [{\"type\": \"submit\", \"source_project\": \"devel:tools:branch\", \"source_package\": \"pkgb\", \"source_rev\": \"rev$n\", \"target_project\": \"openSUSE:Factory\", \"target_package\": \"pkgb\", \"acceptinfo\": {}}], \"state\": {\"name\": \"review\"}, \"reviews\": [{\"by_user\": \"factory-auto\", \"state\": \"accepted\"}]}"
+  # shellcheck disable=SC2059  # LINK is the format
+  put "remote cat --rev rev$n --format text devel:tools:branch pkgb _link" "$(printf "$LINK" "$2" "$3")"
+  put "remote list-files devel:tools:branch pkgb --rev rev$n" "{\"files\": [$4]}"
+}
+put "remote cat --format text openSUSE:Factory pkgb pkgb.changes" "$OLD"
+put "remote list-files devel:tools pkgb" "{\"files\": [$F_SPEC, $F_CHG]}"
+put "remote cat --format text devel:tools pkgb pkgb.changes" "$OLD"
+put "remote list-files devel:tools pkgb --rev 7" "{\"files\": [$F_SPEC, $F_CHG]}"
+put "remote cat --rev 7 --format text devel:tools pkgb pkgb.changes" "$NEW"
+# 2000021: the branch carries its own .changes, which holds the fix.
+linkreq 2000021 "" "" "$F_LINK, $F_CHG"
+put "remote cat --rev rev2000021 --format text devel:tools:branch pkgb pkgb.changes" "$NEW"
+# 2000022: no own .changes; the link pins the target at rev 7, which has it.
+linkreq 2000022 ' rev="7"' "" "$F_LINK"
+# 2000023: an unpinned link whose target (latest) lacks the fix.
+linkreq 2000023 "" "" "$F_LINK"
+# 2000027: an unpinned link to devel:tools/pkge, whose latest has the fix.
+put "request show 2000027" "{\"id\": 2000027, \"creator\": \"maintainer1\", \"actions\": [{\"type\": \"submit\", \"source_project\": \"devel:tools:branch\", \"source_package\": \"pkge\", \"source_rev\": \"rev2000027\", \"target_project\": \"openSUSE:Factory\", \"target_package\": \"pkge\", \"acceptinfo\": {}}], \"state\": {\"name\": \"review\"}, \"reviews\": [{\"by_user\": \"factory-auto\", \"state\": \"accepted\"}]}"
+put "remote list-files devel:tools:branch pkge --rev rev2000027" "{\"files\": [$F_LINK]}"
+put "remote cat --rev rev2000027 --format text devel:tools:branch pkge _link" '<link project="devel:tools" package="pkge"/>'
+put "remote list-files devel:tools pkge" '{"files": [{"name": "pkge.changes", "size": 1, "mtime": 1, "md5": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"}]}'
+put "remote cat --format text devel:tools pkge pkge.changes" "$NEW"
+put "remote cat --format text openSUSE:Factory pkge pkge.changes" "$OLD"
+# 2000024: the link applies a patch: only the server could expand it.
+linkreq 2000024 "" $'\n<apply name="fix.diff"/>' "$F_LINK, $F_CHG"
+put "remote cat --rev rev2000024 --format text devel:tools:branch pkgb pkgb.changes" "$NEW"
+
+# 2000025: openSUSE:Factory has no pkgc.changes (404); 2000026: reading
+# pkgd.changes there fails with a server error, which is not "absent".
+for p in 2000025:pkgc 2000026:pkgd; do
+  n=${p%%:*} k=${p#*:}
+  put "request show $n" "{\"id\": $n, \"creator\": \"maintainer1\", \"actions\": [{\"type\": \"submit\", \"source_project\": \"devel:tools\", \"source_package\": \"$k\", \"source_rev\": \"rev$n\", \"target_project\": \"openSUSE:Factory\", \"target_package\": \"$k\", \"acceptinfo\": {}}], \"state\": {\"name\": \"review\"}, \"reviews\": [{\"by_user\": \"factory-auto\", \"state\": \"accepted\"}]}"
+  put "remote list-files devel:tools $k --rev rev$n" "{\"files\": [{\"name\": \"$k.changes\", \"size\": 1, \"mtime\": 1, \"md5\": \"bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb\"}]}"
+  put "remote cat --rev rev$n --format text devel:tools $k $k.changes" "$NEW"
+done
+put "remote cat --format text openSUSE:Factory pkgd pkgd.changes" "@ERR6"
+
 COMMENT='Fixed in pkga 2: carried the upstream fix. Submitted as SR 1000001 (devel:tools → openSUSE:Factory). Reassigning to the security team for verification/tracking; status left open.'
 ev() { # tool bug assignee comment
   "$PY" -c 'import json,sys; t,b,a,c=sys.argv[1:5]; b=int(b) if b.isdigit() else json.loads(b); print(json.dumps({"tool_name":t,"tool_input":{"bug_id":b,"assignee":a,"comment":c}}))' "$@"
@@ -97,6 +147,10 @@ expect "opencode's tool name" allow "$SCRIPT" bugzilla_assign_bug 1200001 $S "$C
 expect "bsc# citation" allow "$SCRIPT" $A 1200005 $S "$COMMENT"
 expect "bug id as a string" allow "$SCRIPT" $A '"1200001"' $S "$COMMENT"
 expect "accepted, read against the old target revision" allow "$SCRIPT" $A 1200001 $S "Fixed. Submitted as sr#1000009."
+expect "branch link: its own .changes" allow "$SCRIPT" $A 1200001 $S "Fixed. Submitted as SR 2000021."
+expect "branch link: the target at the link's pin" allow "$SCRIPT" $A 1200001 $S "Fixed. Submitted as SR 2000022."
+expect "branch link: the unpinned target at its latest" allow "$SCRIPT" $A 1200001 $S "Fixed. Submitted as SR 2000027."
+expect "target has no .changes yet (404)" allow "$SCRIPT" $A 1200001 $S "Fixed. Submitted as SR 2000025."
 expect "accepted as a new package" allow "$SCRIPT" $A 1200001 $S "Fixed. Submitted as request 1000010."
 expect "cited as SR#N" allow "$SCRIPT" $A 1200001 $S "Fixed. Submitted as SR#1000001."
 BUG_GUARD_OBS_USER=maintainer1 expect "account from BUG_GUARD_OBS_USER" allow "$SCRIPT" $A 1200001 $S "$COMMENT"
@@ -120,9 +174,17 @@ expect "bug nowhere in the request" ask "$SCRIPT" $A 1200009 $S "$COMMENT"
 expect "bug cited only in an entry the target already had" ask "$SCRIPT" $A 1200002 $S "$COMMENT"
 expect "bug only in a line the request removes" ask "$SCRIPT" $A 1200003 $S "$COMMENT"
 expect "bug only in the spec, not a .changes" ask "$SCRIPT" $A 1200004 $S "$COMMENT"
+expect "branch link: the unpinned target lacks the fix" ask "$SCRIPT" $A 1200001 $S "Fixed. Submitted as SR 2000023."
+expect "branch link that patches its target" ask "$SCRIPT" $A 1200001 $S "Fixed. Submitted as SR 2000024."
+expect "target .changes read fails (not a 404)" ask "$SCRIPT" $A 1200001 $S "Fixed. Submitted as SR 2000026."
 expect "boolean bug id" ask "$SCRIPT" $A true $S "$COMMENT"
 unset GEECTL_OBS_USERNAME
-expect "no user set" ask "$SCRIPT" $A 1200001 $S "$COMMENT"
+expect "no user set, whois fails" ask "$SCRIPT" $A 1200001 $S "$COMMENT"
+put "remote whois" '{"login": "maintainer1", "email": null, "realname": null, "state": "confirmed"}'
+expect "no user set: account from geectl remote whois" allow "$SCRIPT" $A 1200001 $S "$COMMENT"
+put "remote whois" '{"login": "someoneelse", "email": null, "realname": null, "state": "confirmed"}'
+expect "whois names someone else" ask "$SCRIPT" $A 1200001 $S "$COMMENT"
+rm -f "$FIX/remote_whois"
 export GEECTL_OBS_USERNAME=maintainer1
 
 # Other tools and malformed input.
@@ -179,6 +241,7 @@ broken state 'if state not in ("new", "review", "accepted"):' 'if False:' $A 120
 broken factory-auto 'if state != "accepted" and not passed:' 'if False:' $A 1200001 $S "Submitted as SR 1000007."
 broken "request-id" 'if str(req.get("id")) != n:' 'if False:' $A 1200001 $S "Submitted as SR 1000011."
 broken "added-line" 'if have[line]:' 'if False:' $A 1200002 $S "$COMMENT"
+broken "link-patches" 'if not m or re.search(r"<(apply|add|delete|topadd)\b", data):' 'if not m:' $A 1200001 $S "Fixed. Submitted as SR 2000024."
 broken ".changes-only" 'if not name.endswith(".changes"):' 'if False:' $A 1200004 $S "$COMMENT"
 
 [ "$fails" -eq 0 ] && { echo "ALL PASS"; exit 0; }
