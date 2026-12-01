@@ -163,11 +163,27 @@ curl -sL -A "Mozilla/5.0" \
 ## Escape and Unicode smuggling
 
 Terminal escapes and Unicode controls make the human-visible text and the
-model-visible text diverge — each direction is exploitable on its own (ANSI/OSC
-hiding or relabelling text, bidi reordering it, zero-width characters splitting
-words invisibly). Geectl strips these in its output paths; the skill's own
-scripts use `scripts/_sanitize.py` for the same filter. When you hand-author a
-new fetch pipeline, route foreign prose through the same filter.
+model-visible text diverge — each direction is exploitable on its own:
+
+- **ANSI/OSC sequences** (colors, cursor movement, OSC 8 hyperlinks) can hide,
+  overwrite or relabel text in a terminal while remaining fully readable to a
+  program — a human "reviewing the same comment" sees something else.
+- **Bidi controls** (U+202A–U+202E, U+2066–U+2069) reorder rendered text
+  (Trojan-Source class — dangerous in *patches*, where rendered and compiled
+  order differ), and **zero-width characters** (U+200B–U+200D, U+2060, U+FEFF)
+  split words invisibly so a human misses what a parser sees.
+
+geectl strips from what it prints only C0/C1 controls but newline (an ANSI/OSC
+sequence loses its ESC) and the bidi and format marks U+061C, U+200E–U+200F,
+U+202A–U+202E, U+2066–U+2069 and U+FEFF, leaving `…` where text was removed.
+It does **not** strip the zero-width U+200B–U+200D and U+2060, nor the
+invisible Tags block U+E0000–U+E007F: text geectl prints can still hide those.
+`scripts/_sanitize.py` — stdin→stdout filter and importable module — strips
+all of the above: ANSI (CSI, OSC including OSC 8, two-character ESC
+sequences), C0 controls except newline/tab, C1 controls, bidi controls and
+directional marks (U+202A–U+202E, U+2066–U+2069, U+200E/U+200F, U+061C),
+zero-width characters (U+200B–U+200D, U+2060, U+FEFF) and the Tags block.
+When you hand-author a new fetch pipeline, route foreign prose through it.
 
 ## The mechanical layer
 
