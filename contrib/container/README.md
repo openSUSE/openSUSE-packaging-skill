@@ -41,8 +41,10 @@ volumes, the cache, the logins. So is the server that applies the rules, see "Li
 `OPENCODE_DISABLE_PROJECT_CONFIG=1` is set because a project's `opencode.json` can unload a
 plugin of the managed configuration.
 
-Not in the image: a build root (`geectl local-build build` does not work, so packages are built by OBS,
-`references/update-build.md` "Build modes") and podman. gcc, clang, cargo and go are there
+Not in the image: podman. Every `geectl local-build` command (`build`, `chroot`,
+`service-run`, `precommit`, `spec-cleaner`) runs its work in a container it starts with
+the `podman` command, so none of them works here, and packages are built by OBS
+(`references/update-build.md` "Build modes"). gcc, clang, cargo and go are there
 for the two vendoring services. `CONTAINER.md` tells the agent so: without it, it tried a
 local build first and took the first refused command for a missing shell. bubblewrap is
 left out as well: the sandbox in which `gate.sh` runs a package's `%prep` mounts a `/proc`
@@ -500,8 +502,10 @@ changes only with `revision`, and there are two ways to set it:
   fits a repository whose tags are all releases. A tag can be moved and a commit cannot:
   whoever may push tags decides what an unattended container runs, so make the releases
   immutable or protect the tags. OBS does not watch the repository: after a release the
-  service runs again only on a commit to the package or on a server-side trigger (a token
-  called from a release webhook).
+  service runs again only on a commit to the package or on a server-side trigger: a
+  release webhook that calls a token you make with `geectl --live remote create-token
+  --operation runservice --project PRJ --package PKG`, or `geectl --live service trigger
+  PRJ PKG` run by hand.
   Switch to it only once a release tag holds `contrib/container/`, or `extract` fails.
 
 `podman run --rm --network=none IMAGE image-check` repeats the check on a built image; run as
