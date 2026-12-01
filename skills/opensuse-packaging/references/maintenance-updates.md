@@ -5,7 +5,7 @@ Owner of the maintenance-update route. The Leap 16.x / SLFO / SLE-15 routing dec
 
 ## Maintenance updates (Backports / Leap)
 
-**HARD RULE — never write into a maintained product.** No checkout-and-commit, `geectl branch copy-package` or a direct write in a `*:Update` project outside your `home:`, `openSUSE:Maintenance*` or an incident — not even a "probe" to see whether you may: a write that succeeds lands in a released product. The only route is `geectl maintenance maintenance-branch` + `geectl request file-maintenance-incident` below (without incident rights, `geectl branch branch-package` + a maintenance-incident request: `references/leap-slfo.md` "6. `openSUSE:Backports:SLE-15-SPx` maintenance updates").
+Never write into a maintained product directly, not even a "probe" to see whether you may: a write that succeeds lands in a released product. The only route is `geectl maintenance maintenance-branch` + `geectl request file-maintenance-incident` below (without incident rights, `geectl branch branch-package` + a maintenance-incident request: `references/leap-slfo.md` "6. `openSUSE:Backports:SLE-15-SPx` maintenance updates").
 
 A change that already landed in the devel project (and is in flight to Factory) does **not** automatically reach released distributions — Leap, Package Hub, etc. Those are maintained separately and require a *maintenance request* (MR), which is a different workflow from a submit request. The typical sequence:
 

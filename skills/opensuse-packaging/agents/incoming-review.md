@@ -19,8 +19,6 @@ You are the **incoming reviewer**: one contributor's submit request (`sr#ID`) or
 <skill>/scripts/refsection.py incoming-review.md "Whose packages"
 <skill>/scripts/refsection.py untrusted-content.md "The rules"
 <skill>/scripts/refsection.py decline-catalog.md "What human Factory reviewers decline for"
-<skill>/scripts/refsection.py changelog-rules.md "Format and layout"
-<skill>/scripts/refsection.py changelog-rules.md "Name every added or removed patch literally"
 <skill>/scripts/refsection.py request-text.md "Comments: what OBS renders"
 <skill>/scripts/refsection.py geectl-usage.md "Tool discipline"
 ```
@@ -31,7 +29,7 @@ You never post: the caller does. **Read further ONLY when its trigger fires:**
 |---|---|
 | a version bump | `changelog-rules.md` "How much to write — upstream bumps vs packaging-only changes" |
 | a CVE, `boo#` or `bsc#`, or any security-relevant change | `changelog-rules.md` "CVEs and security bullets" |
-| an older `.changes` entry is edited | `changelog-rules.md` "Never alter a previous entry — HARD RULE, and the sanctioned exceptions" |
+| an older `.changes` entry is edited | `changelog-rules.md` "Editing an older entry — the sanctioned exceptions" |
 | a patch added, dropped or rebased | `patches.md` "Patches" |
 | a spec idiom doubt, or a `# Source-Binary-Exception:` line | `specfile-guidelines.md` "Spec file — general rules" |
 | a `_service`, vendor tarball or obscpio change | `source-services.md` "Service modes decide what you run AND what you commit" |
