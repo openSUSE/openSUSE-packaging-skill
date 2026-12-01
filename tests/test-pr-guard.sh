@@ -1440,6 +1440,14 @@ for n in cleanup-devel-factory-kept cleanup-home-source cleanup-devel-dry; do
   ! grep -qF 'cleanup-devel-source' <<<"$out" && pass "$n: no cleanup-devel-source" \
     || fail "$n: cleanup-devel-source fired: $out"
 done
+# pull-request submit on its OBS arm (--target-project) is the request file it makes,
+# its source the working copy; on the Gitea arm it files a PR and is not.
+case_ prsubmit-home-factory  2 devel-first "geectl request file from $h:tester:spark to openSUSE:Factory"
+case_ prsubmit-no-entry      2 request-no-message "geectl request file without --changes-entry"
+used="$used prsubmit-gitea "
+out="$(ev prsubmit-gitea | python3 "$GUARD" 2>&1)"
+! grep -qE 'devel-first|request-no-message|cleanup-devel-source' <<<"$out" && pass "a Gitea pull-request submit is not judged as a request file" \
+  || fail "a Gitea pull-request submit is judged as a request file: $out"
 # A local build or chroot for an --arch the host does not run natively is emulated.
 case_ geectl-build-emulated       2 emulated-build "a geectl local-build build for x86_64 on aarch64"
 case_ geectl-chroot-emulated      2 emulated-build "a geectl local-build chroot for riscv64 on aarch64"

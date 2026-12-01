@@ -13250,5 +13250,26 @@
       "command": "f=2; ls ~/.claude/hooks >&$f"
     },
     "cwd": "@PLAIN@"
+  },
+  "prsubmit-home-factory": {
+    "tool_name": "Bash",
+    "tool_input": {
+      "command": "geectl pull-request submit --target-project openSUSE:Factory --title 'Update libpqxx to 7.10' --changes-entry '- Update to 7.10' --live"
+    },
+    "cwd": "@OSC@/spark/libpqxx"
+  },
+  "prsubmit-no-entry": {
+    "tool_name": "Bash",
+    "tool_input": {
+      "command": "geectl pull-request submit --target-project devel:libraries:c_c++ --title 'Update libpqxx to 7.10' --live"
+    },
+    "cwd": "@OSC@/spark/libpqxx"
+  },
+  "prsubmit-gitea": {
+    "tool_name": "Bash",
+    "tool_input": {
+      "command": "geectl pull-request submit --title 'Update libpqxx to 7.10' --body 'Fixes the build' --live"
+    },
+    "cwd": "@OSC@/spark/libpqxx"
   }
 }
