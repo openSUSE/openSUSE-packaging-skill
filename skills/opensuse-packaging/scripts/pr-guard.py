@@ -186,7 +186,8 @@ import sys
 # match; the suite compares them. Any path matches, because a file a command
 # runs is where a POST hides; so does anything that can name a path or a
 # program without one: ~, .., a variable, a substitution, $'...', cd; and the
-# names the credential rules need where no path shows (gh, a netrc, curl -u);
+# names the credential rules need where no path shows (gh, a netrc, curl -u,
+# geectl's login variables, a dump of the environment);
 # the recorder of contributor reviews, by its name alone from PATH.
 PREFILTER = re.compile(
     r"\/|~|\.\.|\x60|\$[{A-Za-z_@*('\x22]|tea\b|git-obs|\bobs\b|src\.opensuse\.org|\bpush\b"
@@ -194,6 +195,7 @@ PREFILTER = re.compile(
     r"|(?:^|[\s;&|(])\.\s|\bsend-pack\b|\btarget-gate\b|\bincoming-review\b"
     r"|\bgh\b|credential|secret-tool|netrc|oscrc|[Aa][Ss][Kk][Pp][Aa][Ss][Ss]"
     r"|[Aa]uthorization|\b(?:curl|wget|xhs?|https?)\b"
+    r"|\bprintenv\b|GEECTL_|(?:^|[\s;&|(])(?:set|export|declare|typeset)(?:[ \t]+-[px]+)*[ \t]*(?:$|[;&|)\n])"
 )
 # A call run inside a directory of credential files, or in one above them, is
 # judged whatever it says: a bare `.` or a relative name reaches them from there.
