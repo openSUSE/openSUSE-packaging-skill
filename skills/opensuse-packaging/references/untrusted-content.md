@@ -53,12 +53,14 @@ Most people guard the build and miss the *parse*:
   `%include`, `%{load:`, `%%`; `_parse_scan.py` has the forms) as information,
   never complete. This is also why the incoming-request review checklist flags
   `%()` in tags.
-- **`geectl local-build service-run` executes `_service` on the host.** Source services are
-  arbitrary programs run as your user — the chroot only contains the *build*.
-  Never run services on a checkout of someone else's submission. A local
-  `geectl local-build build` of a foreign SR is acceptable **because** the chroot is the
-  containment (the incoming review still builds nothing: OBS's build is its
-  evidence); the parse/service paths are the ones with no sandbox.
+- **`geectl local-build service-run` executes `_service` in a podman container
+  with the network, your uid and the checkout bind-mounted writable.** Source
+  services are arbitrary programs: the container keeps them off the rest of the
+  host, not off the checkout, whose every file they can rewrite for you to parse
+  or commit next. Never run services on a checkout of someone else's submission.
+  A local `geectl local-build build` of a foreign SR is acceptable **because** the
+  build container is the containment (the incoming review still builds nothing:
+  OBS's build is its evidence); the parse path has no sandbox at all.
 
 Safe-handling summary for a foreign checkout: read files as text; build in the
 chroot if you need build evidence; never `rpmspec`-parse or gate, never service-run,
