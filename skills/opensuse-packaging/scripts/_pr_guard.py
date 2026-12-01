@@ -2053,6 +2053,33 @@ def geectl_cleanup(run, ctx, cwd):
                 block("sr-cleanup", f"geectl {leaf} from {src}")
 
 
+def geectl_submit_as_file(run, ctx, cwd):
+    """pull-request submit on its OBS arm (--target-project) as the request
+    file it makes, the source named from the working copy, --title and --body
+    as its description; None on the Gitea arm."""
+    leaf, args = geectl_sub(run)
+    if leaf != "pull-request submit":
+        return None
+    opts, _pos = geectl_args(leaf, args)
+    if "--target-project" not in {k for k, _ in opts}:
+        return None
+    out = ["geectl", "request", "file"]
+    for what in ("project", "package"):
+        name = checkout_package(ctx, cwd, what)
+        if name:
+            out += [f"--source-{what}", name]
+    valued = long_names(GEETL_OPTS[leaf][1])[0] + long_names(GEETL_GLOBAL)[0]
+    title = [v for k, v in opts if k == "--title"]
+    body = [v for k, v in opts if k == "--body"]
+    for k, v in opts:
+        if k in ("--title", "--body"):
+            continue
+        out += [k, v] if k in valued else [k]
+    if title and "--description" not in {k for k, _ in opts}:
+        out += ["--description", "\n\n".join(title[:1] + body[:1])]
+    return out
+
+
 # Stands until the skill's minimum geectl refuses cleanup from a non-home: source itself.
 CLEANUP_SUBMITS = GEETL_SUBMITS | {"pull-request submit"}
 
@@ -8244,23 +8271,25 @@ def one_command(argv, redirs, stdin, ctx, cwd, depth, lit=(None, None)):
     elif name == "git":
         gparts = git_command(run, ctx, here, lrun, before)
     elif name == "geectl":
-        geectl_prefetch(run, ctx, here)
-        geectl_request_args(run, ctx, here)
-        geectl_arch(run, ctx, here)
-        geectl_home_factory(run, ctx, here)
-        geectl_message(run, (lrun, lit[1]), ctx, here)
-        bot_directives("geectl", run, (lrun, lit[1]), ctx, here)
-        geectl_writes(run, ctx, here)
-        geectl_target(run, ctx, here)
-        geectl_link(run, ctx, here)
-        geectl_cleanup(run, ctx, here)
-        geectl_devel_cleanup(run, ctx, here)
-        geectl_deletes(run, ctx, here)
-        comment_rules("geectl", run, ctx, here, lrun)
-        geectl_accept_forward(run, ctx, here)
-        geectl_live(run, ctx, here)
-        gate_commit(run, ctx, here)
-        gate_submit(run, ctx, here)
+        filed = geectl_submit_as_file(run, ctx, here)
+        for one, lone in [(run, lrun)] + ([(filed, None)] if filed else []):
+            geectl_prefetch(one, ctx, here)
+            geectl_request_args(one, ctx, here)
+            geectl_arch(one, ctx, here)
+            geectl_home_factory(one, ctx, here)
+            geectl_message(one, (lone, lit[1]), ctx, here)
+            bot_directives("geectl", one, (lone, lit[1]), ctx, here)
+            geectl_writes(one, ctx, here)
+            geectl_target(one, ctx, here)
+            geectl_link(one, ctx, here)
+            geectl_cleanup(one, ctx, here)
+            geectl_devel_cleanup(one, ctx, here)
+            geectl_deletes(one, ctx, here)
+            comment_rules("geectl", one, ctx, here, lone)
+            geectl_accept_forward(one, ctx, here)
+            geectl_live(one, ctx, here)
+            gate_commit(one, ctx, here)
+            gate_submit(one, ctx, here)
     elif name == "osc":
         # Retired: every osc invocation is refused, but a bare osc and
         # osc help only print usage, as -h/--help do.
