@@ -85,9 +85,8 @@ RUN set -eu; skill=/etc/opencode/skills/opensuse-packaging; \
 RUN printf '[credential "https://github.com"]\n\thelper =\n\thelper = !/usr/bin/gh auth git-credential\n' >> /etc/gitconfig
 
 # The agent runs as the caller's user: nothing baked here may be writable by it.
-# geectl keeps no state or trusted-certs directory, so nothing of its own needs
-# pre-creating here.
-RUN mkdir -p /work /home/agent/.config/tea \
+# .config/geectl is the mount point of geectl's login files.
+RUN mkdir -p /work /home/agent/.config/geectl /home/agent/.config/tea \
         /home/agent/.config/mcp-bugzilla /home/agent/.config/opencode \
         /home/agent/.local/share/mcp-memory /home/agent/.config/gh \
         /home/agent/.config/git /home/agent/.ssh \

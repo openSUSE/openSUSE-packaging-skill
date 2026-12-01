@@ -50,6 +50,14 @@ for _f in "$FIX"/secrets/*-server-password; do
   *"$_pw"*) printf '%s\n' "${0##*/}" >> "$FIX/env-leak" ;;
   esac
 done
+# What secrets stored as geectl's password: by its value, whatever it looks like.
+for _f in "$FIX"/secrets/*-geectl-obs-password; do
+  [ -s "$_f" ] || continue
+  _pw=$(< "$_f")
+  case "$(/usr/bin/env) $*" in
+  *"$_pw"*) printf '%s\n' "${0##*/}" >> "$FIX/geectl-leak" ;;
+  esac
+done
 EOF
 # Every control character the filter drops, between two marks: the C0 set
 # without tab and newline, DEL, and the C1 set as UTF-8. Builtins only.
@@ -1073,7 +1081,8 @@ missed=0
 for line in "UserNS=keep-id" "ReadOnly=true" "DropCapability=all" "NoNewPrivileges=true" "Pull=never" \
   "Secret=opensuse-packaging-%i-server-password,type=env,target=OPENCODE_PASSWORD" \
   "Secret=opensuse-packaging-geectl-obs-username,type=env,target=GEECTL_OBS_USERNAME" \
-  "Secret=opensuse-packaging-geectl-obs-password,type=env,target=GEECTL_OBS_PASSWORD" \
+  "Secret=opensuse-packaging-geectl-obs-password,target=/home/agent/.config/geectl/obs-password,uid=%U,gid=%G,mode=0400" \
+  "Environment=GEECTL_OBS_PASSWORD_FILE=/home/agent/.config/geectl/obs-password" \
   "Secret=opensuse-packaging-tea,target=/home/agent/.config/tea/config.yml,uid=%U,gid=%G,mode=0400" \
   "Secret=opensuse-packaging-github,target=/home/agent/.config/gh/hosts.yml,uid=%U,gid=%G,mode=0400" \
   "Secret=opensuse-packaging-bugzilla,target=/home/agent/.config/mcp-bugzilla/api-key,uid=%U,gid=%G,mode=0400" \
@@ -1089,6 +1098,23 @@ for line in "UserNS=keep-id" "ReadOnly=true" "DropCapability=all" "NoNewPrivileg
 done
 [ "$missed" = 0 ] && pass "the unit runs the container locked down, with its secrets and volumes" \
   || fail "the unit lost its lockdown"
+# A password or token in the environment reaches every child of the server and
+# a plain env: geectl gets its secrets as files only.
+unitfile="$HERE/../contrib/container/systemd/opensuse-packaging-agent@.container"
+! grep -E '^Secret=[^,]*,type=env,target=GEECTL_[A-Z_]*(PASSWORD|TOKEN|APIKEY)' "$unitfile" \
+  && ! grep -E '^Environment=.*GEECTL_[A-Z_]*(PASSWORD|TOKEN|APIKEY)(_[A-Z]+)?=' "$unitfile" | grep -qv '_FILE=' \
+  && pass "the unit hands geectl no password or token in its environment" \
+  || fail "the unit puts a geectl secret into the environment: $(grep -E 'GEECTL_' "$unitfile")"
+# The container's own rules keep the agent's commands and reads off those files.
+for rule in 'shell *.config/geectl*' 'read *.config/geectl/*'; do
+  jq -e --arg a "${rule%% *}" --arg r "${rule#* }" \
+    'any(.permissions[]; .action == $a and .resource == $r and .effect == "deny")' \
+    "$HERE/../contrib/container/opencode.json" > /dev/null \
+    && pass "the container denies $rule" || fail "the container does not deny $rule"
+done
+grep -q '^RUN mkdir -p .*/home/agent/\.config/geectl ' "$HERE/../contrib/container/Dockerfile" \
+  && pass "the image has the mount point of the geectl login files" \
+  || fail "the image lacks /home/agent/.config/geectl"
 ! grep -qF "$N-model" <<<"$out" && grep -qF MODEL-SECRET-6 "$FIX/imported" \
   && grep -q "^exec -i $N-obs-agent opencode auth import --server http://127.0.0.1:4096$" "$FIX/podman-calls" \
   && pass "the model credential is imported through a pipe, not mounted" \
@@ -2407,6 +2433,8 @@ rm "$FIX/want-locale"
   || fail "an opencode ran on the host: $(tail -n "+$((oc0 + 1))" "$FIX/opencode-calls")"
 [ ! -e "$FIX/env-leak" ] && pass "the server password is in the environment and the arguments of no command" \
   || fail "the server password reached: $(sort -u "$FIX/env-leak" | tr '\n' ' ')"
+[ ! -e "$FIX/geectl-leak" ] && pass "the stored geectl password is in the environment and the arguments of no command" \
+  || fail "the geectl password reached: $(sort -u "$FIX/geectl-leak" | tr '\n' ' ')"
 [ ! -e "$FIX/secret-leak" ] && pass "no login is in the arguments or the environment of a command" \
   || fail "a login reached: $(sort -u "$FIX/secret-leak" | tr '\n' ' ')"
 sib="$(mktemp -d -p /tmp)"; mkdir "$sib/fix"; : > "$sib/fix/envcheck"; echo OBS-SECRET-1 > "$sib/fix/imported"

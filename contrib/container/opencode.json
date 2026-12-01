@@ -139,6 +139,16 @@
     },
     {
       "action": "shell",
+      "resource": "*.config/geectl*",
+      "effect": "deny"
+    },
+    {
+      "action": "read",
+      "resource": "*.config/geectl/*",
+      "effect": "deny"
+    },
+    {
+      "action": "shell",
       "resource": "*git credential*",
       "effect": "deny"
     },
