@@ -10,9 +10,9 @@ ADD skill.tar /src/
 # release; no toolchain in the image. An unknown arch or a mismatch stops the
 # build. A version bump changes all three ARGs.
 FROM opensuse/tumbleweed:latest AS geectl
-ARG GEECTL_VERSION=0.3.0
-ARG GEECTL_SHA256_X86_64=920c85271b04e207a9b30927eee6b177d47dcd942681679a9636d91f59a7bff3
-ARG GEECTL_SHA256_AARCH64=dedfb60130c01d05a5824ce979ee39752616e11fdcf934f4ad36bf085b49ad64
+ARG GEECTL_VERSION=0.3.1
+ARG GEECTL_SHA256_X86_64=d2a6c1c088b711d4ca8d024f34ea81adabd144f8aa3df20c892f0fe9496dffcd
+ARG GEECTL_SHA256_AARCH64=203d0d285cad4dfae96ca364ea06b4411a330de550dd0e8c7158041795addde1
 RUN zypper -n in --no-recommends curl tar \
     && zypper clean -a
 RUN set -eu; \
