@@ -29,12 +29,12 @@
 # "RESOLVE" means the item left the watched set: "gone from the list" is not
 # "landed". --resolve fetches the final state of your outgoing ones, one search
 # call per 50 ids; without it the CALLER fetches it (geectl request show <id> /
-# tea api .../pulls/<n> — accepted/declined/revoked vs merged/closed). For NEW
+# geectl pull-request show gitea:<repo>#<n> — accepted/declined/revoked vs
+# merged/closed). For NEW
 # INCOMING the caller reviews the request
 # (geectl request diff <id>) and applies the accept/decline policy. Without
-# --resolve the watcher stays one API call per leg. A leg whose answer fills its
-# page (PRs 50) may be cut, so its diff is skipped rather than
-# reporting RESOLVE lines it cannot prove. The maintainer leg of incoming —
+# --resolve the watcher stays one call per leg (two for PRs without --login:
+# the account comes from geectl gitea whoami). The maintainer leg of incoming —
 # requests targeting packages you maintain, with no review assigned to you —
 # has no typed leaf, so it is not watched. maintenance_incident /
 # maintenance_release entries are the exception: they are the QAM/security
@@ -47,7 +47,8 @@
 #                             [--state-dir DIR] [--allow-empty] [--no-prs]
 #                             [--no-incoming] [--resolve]
 #   --user        OBS account (default: $GEECTL_OBS_USERNAME)
-#   --login       tea login name for the Gitea leg (default: src.opensuse.org)
+#   --login       src.opensuse.org account whose PRs are watched (default: the
+#                 owner of geectl's Gitea token)
 #   --state-dir   where the baseline JSON lives
 #                 (default: ${XDG_STATE_HOME:-~/.local/state}/geectl-submission-watch).
 #                 Every run replaces the baseline, so an ad-hoc "what changed?"
@@ -72,7 +73,7 @@
 # Exit: 0 = BASELINE-INIT / NOCHANGE / CHANGED, 2 = WATCH-ERROR or usage.
 set -o pipefail
 
-OBSUSER="" LOGIN="src.opensuse.org"
+OBSUSER="" LOGIN=""
 STATE_DIR="${XDG_STATE_HOME:-$HOME/.local/state}/geectl-submission-watch"
 ALLOW_EMPTY=0 NO_PRS=0 NO_INCOMING=0 RESOLVE=0
 while [ $# -gt 0 ]; do
@@ -118,9 +119,14 @@ fi
 
 GITEA_RC=1
 if [ "$NO_PRS" = 0 ]; then
-  tea api --login "$LOGIN" "/repos/issues/search?type=pulls&state=open&created=true&limit=50" \
-      >"$TMP/gitea.json" 2>"$TMP/gitea.err"
-  GITEA_RC=$?
+  [ -n "$LOGIN" ] || LOGIN=$(geectl --format json gitea whoami 2>"$TMP/gitea.err" \
+    | python3 -I -c 'import json,sys; u=json.load(sys.stdin).get("login"); assert isinstance(u, str) and u; print(u)' 2>/dev/null)
+  # geectl reads every page itself: the answer is the whole open set.
+  if [ -n "$LOGIN" ]; then
+    geectl --format json pull-request search --backend gitea --state open --creator "$LOGIN" \
+        >"$TMP/gitea.json" 2>>"$TMP/gitea.err"
+    GITEA_RC=$?
+  fi
 fi
 
 SCRIPT_DIR="$(cd "$(dirname "$0")" && pwd)"
@@ -137,7 +143,6 @@ allow_empty = os.environ["ALLOW_EMPTY"] == "1"
 no_prs = os.environ["NO_PRS"] == "1"
 no_incoming = os.environ["NO_INCOMING"] == "1"
 resolve = os.environ["RESOLVE"] == "1"
-GITEA_LIMIT = 50  # the PR query's limit= parameter
 obsuser = os.environ["OBSUSER"]
 
 def parse_requests(path):
@@ -212,20 +217,20 @@ if not no_incoming and os.environ["INCOMING_RC"] == "0":
         incoming_ok = False
 
 # ---- Gitea leg (soft: a failure skips the PR diff, never fakes RESOLVEs) ----
-gitea, gitea_ok, gitea_full = {}, False, False
+gitea, gitea_ok = {}, False
 if not no_prs and os.environ["GITEA_RC"] == "0":
     try:
-        prs = json.load(open(f"{tmp}/gitea.json"))
+        prs = json.load(open(f"{tmp}/gitea.json"))["pull_requests"]
         for it in prs:
-            repo = (it.get("repository") or {}).get("full_name", "?")
+            ref = it["reference"]
+            if not (isinstance(ref, str) and ref.startswith("gitea:")):
+                raise ValueError(ref)
             # PR titles are foreign-authored — sanitize at ingestion
-            gitea[f"{repo}#{it.get('number')}"] = {
+            gitea[ref[len("gitea:"):]] = {
                 "title": _sanitize.sanitize(it.get("title") or "")[:60]}
-        # a full page may be cut: diffing it would fake RESOLVE PR lines
-        gitea_full = len(prs) >= GITEA_LIMIT
-        gitea_ok = not gitea_full
+        gitea_ok = True
     except Exception:
-        gitea_ok = False
+        gitea, gitea_ok = {}, False
 
 base = None
 if os.path.exists(base_path):
@@ -343,9 +348,7 @@ if gitea_ok:
 print("CHANGED" if changes else "NOCHANGE")
 for c in changes:
     print("  * " + c)
-if gitea_full:
-    print(f"  ! gitea leg hit its {GITEA_LIMIT} limit (PR diff skipped; PR baseline kept)")
-elif not gitea_ok and not no_prs:
+if not gitea_ok and not no_prs:
     print("  ! gitea leg unavailable this run (PR diff skipped; PR baseline kept)")
 if not incoming_ok and not no_incoming:
     print("  ! incoming leg unavailable this run (diff skipped; baseline kept)")

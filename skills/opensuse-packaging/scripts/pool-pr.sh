@@ -16,10 +16,10 @@
 # else's open PR on the base (no double-filing), two of yours, and a head
 # branch that already heads a PR to another base (one head branch, one base).
 #
-# Requires: geectl for the open-PR listing, the user lookup and the fork,
-# a git-obs login for src.opensuse.org (the PR create/update: the
-# pull-request surface has no create leaf) and an SSH key there (geectl,
-# git-obs and ssh read their own credentials: this script reads none), git-lfs.
+# Requires: geectl for the open-PR listing, the user lookup, the fork and the
+# PR edit, a tea login for src.opensuse.org (the PR create: geectl opens a PR
+# only from a checkout of its own) and an SSH key there (geectl, tea and ssh
+# read their own credentials: this script reads none), git-lfs.
 #
 # Usage: pool-pr.sh DIR [--title T] [--body-file F] [--replace]
 #   --title      PR title (default: HEAD's commit subject)
@@ -87,11 +87,12 @@ oids=$(printf '%s\n' "$lfs" | awk 'NF {print $1}')
 tmpd=$(mktemp -d -p "${TMPDIR:-/var/tmp}" pool-pr.XXXXXX) || { echo "mktemp failed" >&2; exit 2; }
 trap 'rm -rf "$tmpd"' EXIT
 # The forge user, through geectl: the token owner of the configured Gitea
-# instance. The PR filing below stays on git-obs: pull-request submit
-# needs a fork checkout, not a pool clone. gapi reads its own login (-G:
-# the default one may be another forge's) and exits non-zero on an HTTP error.
-gapi() { timeout 60 git-obs -G src.opensuse.org -q api "$@" 2>"$tmpd/gerr" | sed -e '1{' -e '/^Response:$/d' -e '}'; }
-gerr() { local e; e=$(grep -v '^Response:$' "$tmpd/gerr" | tail -1); echo "${e:-no usable answer}"; }
+# instance. The PR create goes through tea (geectl opens a PR only from a
+# checkout of its own), run in the clone so that it takes the login of its
+# origin, not tea's default one. tea exits 0 on an HTTP error: the caller
+# reads the answer.
+gapi() { (cd "$dir" && timeout 60 tea api --remote origin "$@") 2>"$tmpd/gerr"; }
+gerr() { local e; e=$(tail -1 "$tmpd/gerr"); echo "${e:-no usable answer}"; }
 user=$(timeout 60 geectl --format json gitea whoami 2>"$tmpd/gerr" | python3 -I -c 'import json,sys; u=json.load(sys.stdin).get("login"); assert isinstance(u, str) and u; print(u)' 2>/dev/null) \
   || { echo "could not read your src.opensuse.org user through geectl: $(gerr) — nothing pushed" >&2; exit 6; }
 
@@ -250,20 +251,21 @@ if [ "$replace" = 1 ]; then
   [ -n "$bodyfile" ] || body="${body:+$body$'\n\n'}Head replaced by ${sha:0:12} (tree ${tree:0:12}); the commits of the previous head $old12 are no longer in this PR."
 fi
 if [ "$mode" = update ]; then
-  # EditPullRequestOption has no head field; the push above already moved it.
-  payload=$(python3 -I -c 'import json,sys; d={"title": sys.argv[1]}; sys.argv[2] and d.update(body=sys.argv[3]); print(json.dumps(d))' \
-    "$title" "$setbody" "$body")
-  method=PATCH; url="$api/pulls/$num"
+  # The push above already moved the head; only the title and body change.
+  edit=(--title "$title")
+  [ -z "$setbody" ] || edit+=(--body "$body")
+  timeout 60 geectl --live pull-request edit "gitea:pool/$pkg#$num" "${edit[@]}" >/dev/null 2>"$tmpd/gerr" \
+    || { echo "PR edit failed: $(gerr) — $hrepo:$head is pushed; re-run to finish" >&2; exit 6; }
 else
   payload=$(python3 -I -c 'import json,sys; print(json.dumps(dict(zip(("head", "base", "title", "body"), sys.argv[1:]))))' \
     "$user:$head" "$base" "$title" "$body")
   method=POST; url="$api/pulls"
+  resp=$(gapi -X "$method" --data "$payload" "$url") \
+    || { echo "PR $method failed: $(gerr) — $hrepo:$head is pushed; re-run to finish" >&2; exit 6; }
+  pr=$(printf '%s' "$resp" | python3 -I -c 'import json,sys; d=json.load(sys.stdin); print(int(d["number"])); print(d["html_url"])' 2>/dev/null) \
+    || { echo "PR $method rejected: $(printf '%s' "$resp" | head -c 300)" >&2; exit 6; }
+  { read -r num; read -r purl; } <<<"$pr"
 fi
-resp=$(gapi -X "$method" --data "$payload" "$url") \
-  || { echo "PR $method failed: $(gerr) — $hrepo:$head is pushed; re-run to finish" >&2; exit 6; }
-pr=$(printf '%s' "$resp" | python3 -I -c 'import json,sys; d=json.load(sys.stdin); print(int(d["number"])); print(d["html_url"])' 2>/dev/null) \
-  || { echo "PR $method rejected: $(printf '%s' "$resp" | head -c 300)" >&2; exit 6; }
-{ read -r num; read -r purl; } <<<"$pr"
 verb=opened; [ "$mode" = update ] && verb=updated; [ "$replace" = 1 ] && verb="updated (head replaced)"
 echo "PR $verb: $purl (head $hrepo:$head at ${sha:0:12}, tree ${tree:0:12}, base $base)"
 echo "next: $HERE/sr-status.py --pr pool/$pkg#$num — done only when that exits 0; never merge a pool PR"
