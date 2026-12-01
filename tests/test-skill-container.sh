@@ -1144,17 +1144,22 @@ done
 grep -q '^RUN mkdir -p .*/home/agent/\.config/geectl ' "$HERE/../contrib/container/Dockerfile" \
   && pass "the image has the mount point of the geectl login files" \
   || fail "the image lacks /home/agent/.config/geectl"
-# The geectl download is checked against SHA-256 values the Dockerfile pins, one
-# per arch, never against a sums file fetched from the same release; curl stays
-# on https.
+# The build has no network (OBS): the geectl stage fetches nothing and takes the
+# release tarball from the build context, checked against a SHA-256 the Dockerfile
+# pins per arch, never against a sums file from the same release.
 df="$HERE/../contrib/container/Dockerfile"
-[ "$(grep -cE '^ARG GEECTL_SHA256_(X86_64|AARCH64)=[0-9a-f]{64}$' "$df")" = 2 ] && ! grep -q SHA256SUMS "$df" \
+gstage="$(awk '/^FROM .* AS geectl$/ {s = 1; next} /^FROM / {s = 0} s' "$df")"
+[ -n "$gstage" ] && ! grep -qE '(^|[^[:alnum:]_-])(curl|wget)([[:space:]]|$)|^ADD |https?://|SHA256SUMS' <<<"$gstage" \
+  && grep -qE '^COPY geectl-\*-unknown-linux-gnu\.tar\.gz ' <<<"$gstage" \
+  && pass "the geectl stage fetches nothing from the network" \
+  || fail "the geectl stage fetches during the build: $(grep -nE 'curl|wget|^ADD|https?://|SHA256SUMS' <<<"$gstage")"
+[ "$(grep -cE '^ARG GEECTL_SHA256_(X86_64|AARCH64)=[0-9a-f]{64}$' "$df")" = 2 ] \
   && grep -qF 'echo "$sum  $asset" | sha256sum -c -' "$df" \
   && grep -qE '^ +\*\) echo "unsupported arch .*exit 1 ;;' "$df" \
-  && pass "the Dockerfile pins the geectl tarball's SHA-256 per arch and stops on any other" \
-  || fail "the geectl download is not pinned in the Dockerfile"
-[ "$(grep -c 'curl -' "$df")" = "$(grep -cF "curl -fsSL --proto '=https' --tlsv1.2 " "$df")" ] \
-  && pass "every curl of the build is https only" || fail "a curl of the build may leave https: $(grep -n 'curl -' "$df")"
+  && grep -qF '[ -f "$asset" ] || { echo "no $asset in the build context" >&2; exit 1; }' "$df" \
+  && [ "$(grep -n 'sha256sum -c' "$df" | cut -d: -f1)" -lt "$(grep -n 'tar -xzf "$asset"' "$df" | cut -d: -f1)" ] \
+  && pass "the tarball is verified against the pinned sum before it is unpacked" \
+  || fail "the geectl tarball is not checked against the pinned sum"
 ! grep -qF "$N-model" <<<"$out" && grep -qF MODEL-SECRET-6 "$FIX/imported" \
   && grep -q "^exec -i $N-obs-agent opencode auth import --server http://127.0.0.1:4096$" "$FIX/podman-calls" \
   && pass "the model credential is imported through a pipe, not mounted" \

@@ -5,16 +5,20 @@
 FROM opensuse/tumbleweed:latest AS src
 ADD skill.tar /src/
 
-# geectl is not shipped on OBS: download the pinned release tarball and check
-# it against the SHA-256 pinned here, not against a sums file from the same
-# release; no toolchain in the image. An unknown arch or a mismatch stops the
-# build. A version bump changes all three ARGs.
+# geectl is not shipped on OBS, and an OBS build has no network: the release
+# tarballs come with the build context (on OBS, download_url services of the
+# package), and the one for this arch is checked against the SHA-256 pinned
+# here, not against a sums file from the same release; no toolchain in the
+# image. An unknown arch, a missing tarball or a mismatch stops the build. A
+# version bump changes all three ARGs and the two tarballs together.
 FROM opensuse/tumbleweed:latest AS geectl
 ARG GEECTL_VERSION=0.3.1
 ARG GEECTL_SHA256_X86_64=d2a6c1c088b711d4ca8d024f34ea81adabd144f8aa3df20c892f0fe9496dffcd
 ARG GEECTL_SHA256_AARCH64=203d0d285cad4dfae96ca364ea06b4411a330de550dd0e8c7158041795addde1
-RUN zypper -n in --no-recommends curl tar \
+RUN zypper -n in --no-recommends tar gzip \
     && zypper clean -a
+# A glob: a build for one arch needs only that arch's tarball.
+COPY geectl-*-unknown-linux-gnu.tar.gz /tmp/geectl/
 RUN set -eu; \
     case "$(uname -m)" in \
       x86_64) sum=$GEECTL_SHA256_X86_64 ;; \
@@ -22,12 +26,11 @@ RUN set -eu; \
       *) echo "unsupported arch $(uname -m)" >&2; exit 1 ;; \
     esac; \
     asset=geectl-$GEECTL_VERSION-$(uname -m)-unknown-linux-gnu.tar.gz; \
-    cd /tmp; \
-    curl -fsSL --proto '=https' --tlsv1.2 -o "$asset" \
-        "https://github.com/geckonia/geectl/releases/download/v$GEECTL_VERSION/$asset"; \
+    cd /tmp/geectl; \
+    [ -f "$asset" ] || { echo "no $asset in the build context" >&2; exit 1; }; \
     echo "$sum  $asset" | sha256sum -c -; \
     tar -xzf "$asset" -C /usr/local/bin geectl; \
-    rm -f "$asset"
+    rm -rf /tmp/geectl
 
 FROM opensuse/tumbleweed:latest
 

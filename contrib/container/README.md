@@ -490,8 +490,26 @@ The package holds one `_service`, pinned to a commit of this repository:
     <param name="extract">contrib/container/image-check</param>
   </service>
   <service name="tar" mode="buildtime"/>
+  <service name="download_url">
+    <param name="protocol">https</param>
+    <param name="host">github.com</param>
+    <param name="path">/geckonia/geectl/releases/download/v0.3.1/geectl-0.3.1-x86_64-unknown-linux-gnu.tar.gz</param>
+  </service>
+  <service name="download_url">
+    <param name="protocol">https</param>
+    <param name="host">github.com</param>
+    <param name="path">/geckonia/geectl/releases/download/v0.3.1/geectl-0.3.1-aarch64-unknown-linux-gnu.tar.gz</param>
+  </service>
 </services>
 ```
+
+The build has no network: geectl, which OBS does not ship, comes from its two release
+tarballs, which the `download_url` services fetch into the package when it is committed.
+The Dockerfile copies them from the build context and checks the one for the build's
+arch against the SHA-256 it pins (`GEECTL_SHA256_X86_64`, `GEECTL_SHA256_AARCH64`). A
+geectl version bump changes `GEECTL_VERSION`, the two pinned sums and the two service
+paths together: a tarball of another version, or another file under the right name,
+stops the build.
 
 A changed package in Tumbleweed rebuilds the image without anyone asking. The skill
 changes only with `revision`, and there are two ways to set it:
@@ -509,6 +527,21 @@ changes only with `revision`, and there are two ways to set it:
   --operation runservice --project PRJ --package PKG`, or `geectl --live service trigger
   PRJ PKG` run by hand.
   Switch to it only once a release tag holds `contrib/container/`, or `extract` fails.
+
+To build it locally, put the three inputs next to the Dockerfile and build there:
+
+```
+cd contrib/container
+git -C ../.. archive --prefix=skill/ -o "$PWD/skill.tar" HEAD
+v=0.3.1   # GEECTL_VERSION of the Dockerfile
+for arch in x86_64 aarch64; do
+  curl -fLO --proto '=https' --tlsv1.2 \
+    "https://github.com/geckonia/geectl/releases/download/v$v/geectl-$v-$arch-unknown-linux-gnu.tar.gz"
+done
+podman build -t localhost/opensuse-packaging-agent:latest .
+```
+
+The tarball of the build's arch is enough; the Dockerfile checks it against its pinned sum.
 
 `podman run --rm --network=none IMAGE image-check` repeats the check on a built image; run as
 a user other than root, it skips the two checks that change user, and says so.
