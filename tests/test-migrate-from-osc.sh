@@ -37,7 +37,7 @@ chmod +x "$work/tools/uname" "$work/rust/rustc"
 cat >"$work/bin/geectl" <<'EOF'
 #!/bin/bash
 printf '%s\n' "$*" >>"$FIX/calls"
-[ "$1" = --version ] && { echo "geectl $(cat "$FIX/version" 2>/dev/null || echo 0.3.0)"; exit 0; }
+[ "$1" = --version ] && { echo "geectl $(cat "$FIX/version" 2>/dev/null || echo "$STUB_VERSION")"; exit 0; }
 case "$1 $2" in
   "config show")
     [ -e "$FIX/show-fail" ] && { echo '{"error":{"code":"config_error","context":"bad config"}}'; exit 9; }
@@ -92,7 +92,7 @@ setup() {
 # run_ <path> [args]: the script with the case's HOME and fixtures; sets out, rc
 run_() {
   local p=$1; shift
-  out="$(env -u XDG_CONFIG_HOME HOME="$C/home" FIX="$C" PATH="$p" bash "$MF" "$@" 2>&1)"; rc=$?
+  out="$(env -u XDG_CONFIG_HOME HOME="$C/home" FIX="$C" STUB_VERSION="$MIN" PATH="$p" bash "$MF" "$@" 2>&1)"; rc=$?
   printf '%s\n' "$out" >>"$C/outputs"
 }
 called() { grep -qF -- "$1" "$C/calls"; }
