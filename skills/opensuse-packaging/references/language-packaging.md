@@ -108,21 +108,7 @@ All learned packaging grok-build (a ~1270-crate Cargo workspace) — they genera
 
 ### Console scripts
 
-- **Console scripts (a `[project.scripts]` entry → `/usr/bin/NAME`) need the singlespec alternatives dance**, else the build fails with `Installed (but unpackaged) file(s) found: /usr/bin/NAME`. **Factory default is `libalternatives` (`alts`), not `update-alternatives`** — convert on sight (`references/shlib-alternatives.md` "Alternatives"). Pattern (Factory `python-uv` / `python-ruff`):
-  ```
-  %bcond_without libalternatives
-  BuildRequires:  alts
-  Requires:       alts
-  # %install
-  %python_clone -a %{buildroot}%{_bindir}/NAME
-  %python_group_libalternatives NAME
-  # no %post / %postun
-  %pre
-  %python_libalternatives_reset_alternative NAME
-  # %files
-  %python_alternative %{_bindir}/NAME
-  ```
-  `%python_clone -a` already writes the libalternatives conf when the bcond is on; `%python_group_libalternatives` is a no-op unless `%{with libalternatives}` — pass several names (`%python_group_libalternatives foo bar`) when they must switch together. Drop `Requires(post/postun): update-alternatives` and the `%python_install_alternative` / `%python_uninstall_alternative` scriptlets. **When several subpackages each ship a script**, every one needs its own `%python_clone -a` in the shared `%install` *and* its own subpackage-scoped `%pre <sub>` → `%python_libalternatives_reset_alternative NAME` (not one `%pre` covering all of them) plus `Requires: alts` on each subpackage. `rpmspec -P <spec> | grep -E '^%(package|pre|files)'` is the cheap way to confirm the singlespec machinery emitted `%pre -n python3NN-<name>-<sub>` where you meant it to. SLE-15 dual-path (only if the devel project still builds those targets): keep `%python_install_alternative` in `%post` as the `%{without libalternatives}` fallback, as Factory `python-mutmut` does.
+- **Console scripts (a `[project.scripts]` entry → `/usr/bin/NAME`) need the singlespec alternatives dance**, else the build fails with `Installed (but unpackaged) file(s) found: /usr/bin/NAME`. **Factory default is `libalternatives` (`alts`), not `update-alternatives`** — convert on sight. The pattern is `references/shlib-alternatives.md` "Alternatives", and rpmcrab `AlternativesCheck` flags a missing dance (`update-alternatives-post-call-missing`, `update-alternatives-postun-call-missing`, `update-alternatives-requirement-missing`, `alts-requirement-missed`).
 - **A man page shipped through alternatives is cloned too; libalternatives writes a `man=` key, not an update-alternatives `--slave`.** `%python_clone -a %{buildroot}%{_mandir}/man1/NAME.1%{?ext_man}` plus `%python_alternative %{_mandir}/man1/NAME.1%{?ext_man}` in `%files` is enough — `%python_clone -a` detects the man suffix and emits `man=` into the generic name's conf. The old `--slave` extra args (`%python_install_alternative NAME NAME.1`) exist only on the SLE-15 `update-alternatives` fallback; a Factory-only conversion drops that `%post` entirely. (Real case for the leftover fallback: archmage boo#1202977.)
 
 ### Flavours, version floors and renames

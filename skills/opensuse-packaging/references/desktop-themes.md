@@ -54,7 +54,7 @@ adwaita-icon-theme`, as every Factory theme does — the `.pc` file is a build-t
 
 - **`%icon_theme_cache_create_ghost <Theme>` in `%install` and `%ghost
   %{_datadir}/icons/<Theme>/icon-theme.cache` in `%files` — always as a pair**
-  (adwaita-icon-theme, kf6-breeze-icons). `%ghost` alone gives `W: zero-perms-ghost` (yaru);
+  (adwaita-icon-theme, kf6-breeze-icons). `%ghost` alone is rpmcrab `zero-perms-ghost` (yaru);
   `create_ghost` alone ships a real empty file, `E: zero-length` (mint-y).
 - The cache is rebuilt by gtk3's file trigger on `%{_datadir}/icons` (`%filetriggerin tools`);
   `%icon_theme_cache_post`/`_postun` are now no-ops. adwaita adds `Requires(post): (gtk3-tools
