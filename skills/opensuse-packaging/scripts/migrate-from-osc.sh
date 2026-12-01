@@ -205,8 +205,9 @@ install_hint() {
   echo "        1. your distribution's geectl package, where one exists (openSUSE Tumbleweed: zypper install geectl)"
   case $arch in
     x86_64 | aarch64)
-      echo "        2. the release tarball, no Rust needed: geectl-$min-$arch-unknown-linux-gnu.tar.gz from release v$min"
-      echo "           (repository linked at https://crates.io/crates/geectl); verify its .sha256 and .asc, put geectl on PATH"
+      echo "        2. the release tarball, no Rust needed:"
+      echo "           https://github.com/geckonia/geectl/releases/download/v$min/geectl-$min-$arch-unknown-linux-gnu.tar.gz"
+      echo "           verify it against its .sha256 (or SHA256SUMS) and .asc signature, put geectl on PATH"
       ;;
     *) echo "        2. no release tarball for $arch: only a package or cargo can install geectl here" ;;
   esac

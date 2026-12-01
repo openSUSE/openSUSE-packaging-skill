@@ -112,7 +112,8 @@ order() { awk '/ 1\. /{a=NR} / 2\. /{b=NR} / 3\. /{c=NR} END{exit !(a && b > a &
 setup missing
 run_ "$work/nobin:$SYS"
 verdict 1 ACTION && order "$out" && grep -qF "zypper install geectl" <<<"$out" \
-  && grep -qF "2. the release tarball, no Rust needed: geectl-$MIN-x86_64-unknown-linux-gnu.tar.gz" <<<"$out" \
+  && grep -qF "2. the release tarball, no Rust needed:" <<<"$out" \
+  && grep -qF "https://github.com/geckonia/geectl/releases/download/v$MIN/geectl-$MIN-x86_64-unknown-linux-gnu.tar.gz" <<<"$out" \
   && grep -qF "cargo install geectl --version $MIN --locked" <<<"$out" \
   && grep -qF "cargo is not available here (no rustc on PATH; it needs rustc $FLOOR or later)" <<<"$out" \
   && pass "geectl missing, no rustc: package, tarball, cargo named unavailable" || { fail "geectl missing, no rustc: rc=$rc"; show_; }
@@ -132,7 +133,7 @@ verdict 1 ACTION && grep -qF "no release tarball for riscv64: only a package or 
   && pass "unsupported arch: no tarball offered" || { fail "unsupported arch: rc=$rc"; show_; }
 setup aarch; echo aarch64 >"$C/arch"
 run_ "$work/nobin:$SYS"
-grep -qF "geectl-$MIN-aarch64-unknown-linux-gnu.tar.gz" <<<"$out" \
+grep -qF "https://github.com/geckonia/geectl/releases/download/v$MIN/geectl-$MIN-aarch64-unknown-linux-gnu.tar.gz" <<<"$out" \
   && pass "aarch64: the aarch64 tarball" || { fail "aarch64: rc=$rc"; show_; }
 setup old; echo 0.2.9 >"$C/version"
 run_ "$work/bin:$SYS"
