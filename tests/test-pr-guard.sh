@@ -2216,6 +2216,12 @@ case_ harness-claude-md         0 - ""
 case_ harness-fd-redirect-script    0 - ""
 case_ harness-hooks-redirect-script 2 harness-write "a redirection to"
 case_ harness-skill-container       0 - ""
+# >&$f writes the file $f names unless it holds a descriptor: a value of digits or
+# -, or one a {f}> redirection allocated.
+case_ harness-fdvar-settings      2 harness-write "a redirection to \$f"
+case_ harness-fdvar-hooks-quoted  2 harness-write "a redirection to"
+case_ harness-fdvar-hooks-braced  2 harness-write "a redirection to"
+case_ harness-fdvar-numeric       0 - ""
 
 echo "--- a change review is recorded by the changes-review agent that ran it"
 ask_ review-main-session        review-self "gate.sh --review from the main session"

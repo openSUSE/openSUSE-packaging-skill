@@ -1268,6 +1268,7 @@ class Ctx:
         self.dynamic = []  # the variables set by a name only the shell knows
         self.pushed = False  # a git push or send-pack was judged
         self.push_word = False  # a command has the word push or send-pack
+        self.fd_vars = set()  # descriptors a {name}> redirection allocates
 
 
 def git(cwd, gargs, *args):
@@ -8048,7 +8049,23 @@ def state_parent(word, ctx, cwd, name="", sources=()):
     return False
 
 
-FD_VAR = Rx(r"[\"']?\$(?:\w+|\{\w+\})[\"']?")
+FD_VAR = Rx(r"[\"']?\$\{?(\w+)\}?[\"']?")
+# A descriptor bash allocates into a variable: exec {fd}>&2, {fd}>FILE.
+FD_ASSIGN = Rx(r"(?<![\w$])\{(\w+)\}[<>]")
+
+
+def fd_target(t, ctx, cwd):
+    """Whether a >& target names a descriptor, not a file: N, -, or a variable
+    holding one -- by its value in this call, or allocated by {name}>."""
+    if t.isdigit() or t == "-":
+        return True
+    m = FD_VAR.fullmatch(t)
+    if not m:
+        return False
+    if m.group(1) in ctx.fd_vars:
+        return True
+    vals = substitute(t, ctx, cwd)
+    return bool(vals) and all(v.isdigit() or v == "-" for v in vals)
 
 
 def one_command(argv, redirs, stdin, ctx, cwd, depth, lit=(None, None)):
@@ -8062,12 +8079,10 @@ def one_command(argv, redirs, stdin, ctx, cwd, depth, lit=(None, None)):
         ctx.loops.append(ctx.seq)
     elif argv[:1] == ["done"] and ctx.loops:
         ctx.loops.pop()
-    # >&N, >&- and >&$fd duplicate or close a descriptor: no file is written.
     outs = [
         t
         for op, t in redirs
-        if ">" in op
-        and not (op.endswith("&") and (t.isdigit() or t == "-" or FD_VAR.fullmatch(t)))
+        if ">" in op and not (op.endswith("&") and fd_target(t, ctx, cwd))
     ]
     for t in outs:
         if stamp_word(t, ctx, cwd, path=True):
@@ -8396,6 +8411,7 @@ def shell_pass(text, ctx, cwd, depth):
     literal-aware text: one output() per writer, in order."""
     ctx.state_named = ctx.state_named or names_state(text)  # a script's text too
     ctx.texts.append(text)
+    ctx.fd_vars |= set(FD_ASSIGN.findall(text))
     reviewer_text(text, ctx)
     first = len(ctx.docs)
     body = split_heredocs(text, ctx)
