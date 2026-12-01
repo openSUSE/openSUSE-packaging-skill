@@ -4588,16 +4588,12 @@ def geectl_bodies(args, largs, ctx, cwd):
 
 def geectl_secret(run, ctx, cwd):
     """geectl printing a secret: remote create-token prints the token's
-    secret, so an agent never runs it; config import-oscrc reads osc's
-    credential file, dry run too. config show never prints a secret, and
-    --debug/--debug-body print redacted bodies, never headers."""
+    secret, so an agent never runs it. config show never prints a secret,
+    config import-oscrc reads osc's file itself and keeps only the instance
+    mapping, and --debug/--debug-body print redacted bodies, never headers."""
     leaf, _args = geectl_sub(run)
     if leaf == "remote create-token":
         block("secret-geectl", "geectl remote create-token")
-    if leaf == "config import-oscrc":
-        block(
-            "credential-read", "geectl config import-oscrc reads osc's credential file"
-        )
 
 
 def bot_directives(name, run, lit, ctx, cwd):

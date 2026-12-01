@@ -12739,7 +12739,7 @@
   "geectl-import-oscrc": {
     "tool_name": "Bash",
     "tool_input": {
-      "command": "geectl config import-oscrc --live"
+      "command": "geectl config import-oscrc --apiurl https://api.opensuse.org --live"
     },
     "cwd": "@PLAIN@"
   },
@@ -12996,6 +12996,13 @@
     "tool_name": "Bash",
     "tool_input": {
       "command": "geectl pull-request approve --commit 0123456789abcdef0123456789abcdef01234567 gitea:devel/foo#3 --live"
+    },
+    "cwd": "@PLAIN@"
+  },
+  "osc-config-read-direct": {
+    "tool_name": "Bash",
+    "tool_input": {
+      "command": "grep -i user ~/.config/osc/oscrc"
     },
     "cwd": "@PLAIN@"
   }

@@ -1439,9 +1439,11 @@ ask_ geectl-cleanup-forks-live    cleanup-forks "geectl gitea cleanup-forks --li
 case_ geectl-cleanup-forks-dry    0 - ""
 case_ geectl-branch-create        0 - ""
 case_ geectl-branch-create-maint  2 maintenance-write "a geectl branch create into openSUSE:Maintenance:12345"
-# Importing osc's config reads its credential file, dry run too.
-case_ geectl-import-oscrc         2 credential-read "geectl config import-oscrc reads osc's credential file"
-case_ geectl-import-oscrc-dry     2 credential-read "geectl config import-oscrc reads osc's credential file"
+# geectl's import of osc's config runs (it keeps no password); the agent's own
+# read of that file is still refused.
+case_ geectl-import-oscrc         0 - ""
+case_ geectl-import-oscrc-dry     0 - ""
+case_ osc-config-read-direct      2 credential-read "grep reads"
 
 echo "--- find -exec, watch and parallel run the command they carry"
 case_ find-exec-tea-merge        2 merge-tea     "tea PR merge"
