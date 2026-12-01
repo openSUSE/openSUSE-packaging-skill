@@ -106,7 +106,10 @@ directory that lies under `/var` on the host therefore needs `--as`.
 
 - **`secrets`: run it yourself, never from an agent.** It copies into podman secrets the
   api.opensuse.org login of geectl (read from the environment: `GEECTL_OBS_USERNAME` with
-  `GEECTL_OBS_PASSWORD` or `GEECTL_OBS_PASSWORD_FILE`), the
+  `GEECTL_OBS_PASSWORD` or `GEECTL_OBS_PASSWORD_FILE`; the container gets the user name as
+  `GEECTL_OBS_USERNAME` and the password as the file
+  `/home/agent/.config/geectl/obs-password`, which `GEECTL_OBS_PASSWORD_FILE` names, so
+  no process there inherits the password in its environment), the
   src.opensuse.org logins of tea, the github.com login of gh (read through gh, likewise),
   the Bugzilla API key file and what `opencode auth export <integration>` prints. Its
   first run also makes an SSH key of the container's own, for pushes to src.opensuse.org:
@@ -116,7 +119,7 @@ directory that lies under `/var` on the host therefore needs `--as`.
   its public half from your account. `--ssh-key FILE` copies a key of yours instead, one
   your account already knows. It must have no passphrase and need no hardware token:
   nobody types or touches one in the container. For a key with a passphrase, name a copy
-  without one and remove the copy afterwards. A later run keeps the key too. It prints the six secret names. No other server's login is copied. Which GitHub token
+  without one and remove the copy afterwards. A later run keeps the key too. It prints the secret names. No other server's login is copied. Which GitHub token
   the agent gets is yours to choose: `secrets` copies the one gh uses where you run it.
   That is your host login's, with all its scopes, unless `GH_CONFIG_DIR` names another
   gh config directory, whose login is then the one copied, or `GH_TOKEN` or

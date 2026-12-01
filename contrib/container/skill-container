@@ -307,8 +307,9 @@ cmd_secrets() {
 				die "no SSH private key without a passphrase at $ownkey"
 		fi
 	fi
-	# Two env secrets, no trailing newline: the unit hands them to geectl as
-	# GEECTL_OBS_USERNAME and GEECTL_OBS_PASSWORD.
+	# No trailing newline: the unit hands the user name to geectl as
+	# GEECTL_OBS_USERNAME and mounts the password as the file that
+	# GEECTL_OBS_PASSWORD_FILE names.
 	geectl_user=${geectl%%$'\n'*}
 	geectl_pass=${geectl#*$'\n'}
 	printf '%s' "$geectl_user" | store geectl-obs-username

@@ -74,7 +74,8 @@ for line in "user gitea" "identityfile /home/agent/.ssh/id_ed25519" "identitieso
 done
 ssh-keygen -F src.opensuse.org -f /etc/ssh/ssh_known_hosts >/dev/null ||
 	fail "no host key of src.opensuse.org in /etc/ssh/ssh_known_hosts"
-{ [ -d /home/agent/.ssh ] && [ -d /home/agent/.config/git ]; } || fail "no mount point for the SSH key or the git identity"
+{ [ -d /home/agent/.ssh ] && [ -d /home/agent/.config/git ] && [ -d /home/agent/.config/geectl ]; } ||
+	fail "no mount point for the SSH key, the git identity or the geectl login"
 # The launcher names another graph through this variable: no config pins one.
 [[ ${MEMORY_FILE_PATH:-} == /home/agent/.local/share/mcp-memory/* ]] || fail "MEMORY_FILE_PATH is ${MEMORY_FILE_PATH:-unset}"
 jq -e '.mcp.servers.memory | has("environment") | not' /etc/opencode/opencode.json >/dev/null ||
@@ -107,6 +108,7 @@ guard() {
 }
 guard 'geectl build results' || fail "pr-guard refuses a harmless command"
 ! guard 'cat /home/agent/.config/geectl/config.toml' || fail "pr-guard lets a credential file be read"
+! guard 'cat /home/agent/.config/geectl/obs-password' || fail "pr-guard lets the geectl password be read"
 ! guard 'cat /home/agent/.config/tea/config.yml' || fail "pr-guard lets a credential file be read"
 ! guard 'cat /home/agent/.config/gh/hosts.yml' || fail "pr-guard lets a credential file be read"
 ! guard 'cat /home/agent/.ssh/id_ed25519' || fail "pr-guard lets the SSH key be read"
@@ -200,6 +202,8 @@ shell */proc/*environ*
 read */proc/*environ*
 shell *.ssh/id_*
 read *.ssh/id_*
+shell *.config/geectl*
+read *.config/geectl/*
 shell *git credential*
 shell *git-credential*
 EOF
