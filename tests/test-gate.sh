@@ -110,6 +110,7 @@ case "$1 $2" in
     echo "{\"project\": \"openSUSE:Factory\", \"package\": \"foo\", \"files\": [{\"name\": \"foo.changes\", \"size\": 1, \"mtime\": 1, \"md5\": \"$m\"}, {\"name\": \"foo.spec\", \"size\": 1, \"mtime\": 1, \"md5\": \"00000000000000000000000000000000\"}]}"; exit 0 ;;
   "remote cat") [ "$3 $4" = "openSUSE:Factory foo" ] && [ -f "$FACTORY/$5" ] && { cat "$FACTORY/$5"; exit 0; } ;;
   "changelog validate") [ -n "${VALIDATE_FAIL:-}" ] && { echo "foo.changes:2: V11: author must be 'Name <email>'" >&2; exit 24; }
+    [ -n "${VALIDATE_ERR:-}" ] && { printf '%s\n' "$VALIDATE_ERR" >&2; exit 24; }
     exit 0 ;;
   "changelog identity") [ -n "${IDENTITY_FAIL:-}" ] && { echo "geectl changelog identity: no identity resolves" >&2; exit 1; }
     echo 'Jane Packager <jane@example.com>'; exit 0 ;;
@@ -212,6 +213,31 @@ out="$(VALIDATE_FAIL=1 FACTORY="$work/factory" PATH="$work/bin:$PATH" bash "$GAT
 grep -qF "## changelog-validate: rc=24" <<<"$out" \
   && pass "validate fails: changelog-validate red, gate red" \
   || { fail "validate fails: changelog-validate red"; printf '%s\n' "$out" | sed 's/^/    /'; }
+# validate reads every header, but old entries are never rewritten: a V5
+# finding in an entry older than the new one is not judged; one in the new
+# entry, or any other rule, still is. geectl's error is JSON on stderr.
+devel "$work/old-hdr" 1
+oh=$(grep -n '^-\{3,\}$' "$work/old-hdr/foo.changes" | sed -n 4p | cut -d: -f1); oh=$((oh + 1))
+sed -i "${oh}s/.*/Mon Jan 5 2026 - Jane Packager <jane@example.com>/" "$work/old-hdr/foo.changes"
+verr() { python3 -I -c 'import json, sys; f = sys.argv[1:]; print(json.dumps({"error": {"code": "validation_failed", "message": "the validation failed", "remediation": "fix the findings and retry", "context": "%d finding(s):\n" % len(f) + "\n".join(f)}}))' "$@"; }
+V5OLD="foo.changes:$oh: V5: header does not parse as 'Day Mon DD HH:MM:SS UTC YYYY - Name <email>': Mon Jan 5 2026 - Jane Packager <jane@example.com>"
+out="$(VALIDATE_ERR="$(verr "$V5OLD")" FACTORY="$work/factory" PATH="$work/bin:$PATH" bash "$GATE" "$work/old-hdr" 2>&1)"
+grep -qF "## changelog-validate: rc=0" <<<"$out" && grep -qF "not judged, in an older entry: foo.changes:$oh: V5" <<<"$out" \
+  && pass "an old time-less header, a correct new entry: changelog-validate green, the old finding named" \
+  || { fail "old time-less header"; printf '%s\n' "$out" | sed 's/^/    /'; }
+out="$(VALIDATE_ERR="$(verr "$V5OLD" "foo.changes:2: V11: author must be 'Name <email>'")" FACTORY="$work/factory" PATH="$work/bin:$PATH" bash "$GATE" "$work/old-hdr" 2>&1)"
+grep -qF "## changelog-validate: rc=24" <<<"$out" \
+  && pass "an old time-less header and a bad new entry: changelog-validate red" \
+  || { fail "old header plus a bad new entry"; printf '%s\n' "$out" | sed 's/^/    /'; }
+out="$(VALIDATE_ERR="$(verr "foo.changes:2: V5: header does not parse as 'Day Mon DD HH:MM:SS UTC YYYY - Name <email>': x")" FACTORY="$work/factory" PATH="$work/bin:$PATH" bash "$GATE" "$work/old-hdr" 2>&1)"
+grep -qF "## changelog-validate: rc=24" <<<"$out" \
+  && pass "a bad header in the new entry: changelog-validate red" \
+  || { fail "bad new header"; printf '%s\n' "$out" | sed 's/^/    /'; }
+oe=$(grep -n '^-\{3,\}$' "$work/old-hdr/foo.changes" | sed -n 2p | cut -d: -f1); oe=$((oe + 1))
+out="$(VALIDATE_ERR="$(verr "foo.changes:$oe: V5: entry headers are not strictly descending (this entry is not older than the one at line 2)")" FACTORY="$work/factory" PATH="$work/bin:$PATH" bash "$GATE" "$work/old-hdr" 2>&1)"
+grep -qF "## changelog-validate: rc=24" <<<"$out" \
+  && pass "a new entry dated before the one under it: changelog-validate red" \
+  || { fail "new entry out of order"; printf '%s\n' "$out" | sed 's/^/    /'; }
 
 # A fork-PR clone tracks the pushed fork branch, which already holds the
 # change, so changes-patches compares clean against it; --git-base names the

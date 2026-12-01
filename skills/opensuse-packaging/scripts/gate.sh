@@ -21,7 +21,8 @@
 #        gate.sh [DIR] --obs-build [--repos REGEX] [--arches REGEX]
 #   DIR          package checkout (default .)
 #   --entries N  entries the submission adds vs the target (`geectl changelog
-#                validate` and changes-patches, default 1)
+#                validate` and changes-patches, default 1); a header finding
+#                (V5) validate makes in an older entry is printed, not judged
 #   --amend-top  the .changes top entry is yours and still unaccepted (changes-guard)
 #   --squash-mine  the new top entry folds the run of your own unaccepted entries
 #                under it into one, when the user asks for it (changes-guard)
@@ -1796,8 +1797,52 @@ def hasfile(path, name):
     return 0 if name in files else 1
 
 
+FINDING = re.compile(r"^(\S+\.changes):(\d+): (V\d+): (.*)$")
+
+
+def oldentries(out, entries):
+    # 0 when every finding `geectl changelog validate` wrote to OUT is a V5
+    # (header) finding inside an entry older than the newest ENTRIES of its
+    # .changes: old entries are never rewritten, so those are not judged.
+    # Prints them. 1 otherwise, or when the findings cannot all be read.
+    try:
+        text = open(out, encoding="utf-8", errors="replace").read()
+    except OSError:
+        return 1
+    lines = text.splitlines()
+    for ln in text.splitlines():
+        try:
+            err = json.loads(ln).get("error")
+        except (ValueError, AttributeError):
+            continue
+        if isinstance(err, dict):
+            lines += (err.get("context") or "").splitlines()
+    count = next((int(m.group(1)) for m in (re.search(r"(\d+) finding\(s\):", ln) for ln in lines) if m), None)
+    found = list(dict.fromkeys(m.groups() for m in map(FINDING.match, lines) if m))
+    if not count or len(found) != count:
+        return 1
+    bounds = {}
+    for name, line, rule, msg in found:
+        if name not in bounds:
+            try:
+                with open(name, encoding="utf-8", errors="replace") as fh:
+                    seps = [i for i, s in enumerate(fh, 1) if len(s.rstrip()) >= 3 and set(s.rstrip()) == {"-"}]
+            except OSError:
+                return 1
+            bounds[name] = seps[int(entries)] if len(seps) > int(entries) else None
+        bound = bounds[name]
+        if rule != "V5" or bound is None or int(line) < bound:
+            return 1
+        prev = re.search(r"the one at line (\d+)", msg)
+        if prev and int(prev.group(1)) < bound:
+            return 1
+    for f in found:
+        print("not judged, in an older entry: %s:%s: %s: %s" % f)
+    return 0
+
+
 cmd, args = sys.argv[1], sys.argv[2:]
-fn = {"link": link, "tracked": tracked, "stamp": stamp, "review": review, "obsbuild": obsbuild,
+fn = {"oldentries": oldentries, "link": link, "tracked": tracked, "stamp": stamp, "review": review, "obsbuild": obsbuild,
       "buildlogs": buildlogs, "copyright": copyright, "tags": tags,
       "parse": parse, "cleaned": cleaned, "prepkey": prepkey, "hostonly": hostonly, "excerpt": excerpt,
       "need": need, "entry": entry, "comments": comments,
@@ -2247,6 +2292,8 @@ if [ -e "${changes[0]}" ]; then
   vargs=(--entries "$entries")
   if [ -n "$tprj" ] && [ "$tprj" != "$own" ]; then vargs+=(--target-project "$tprj" --target-package "$tpkg"); fi
   geectl changelog validate . "${vargs[@]}" > "$log/changelog-validate.txt" 2>&1; rc=$?
+  # validate reads every header (V5); only the entries being added are judged
+  [ $rc -eq 0 ] || ! py oldentries "$log/changelog-validate.txt" "$entries" >> "$log/changelog-validate.txt" || rc=0
   show changelog-validate $rc "$log/changelog-validate.txt"
   guard=(); [ -n "$amend" ] && guard+=(--amend-top "$amend"); [ -n "$squash" ] && guard+=(--squash-mine "$squash")
   if [ -n "$tprj" ] && [ "$tprj" != "$own" ]; then
