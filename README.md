@@ -54,7 +54,8 @@ plain text — no other file depends on it.
 Canonical repository: https://github.com/openSUSE/openSUSE-packaging-skill
 
 Requirements: `bash`, `python3`, `geectl` and `curl`. The helper scripts use only the Python
-standard library.
+standard library. On a host without `geectl`, use the `v3-osc` branch: the last osc-based
+release line (v3.28.x).
 
 With a skill installer:
 
