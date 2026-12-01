@@ -469,7 +469,8 @@ script written with Write or Edit is refused on any reference), pushing to a bra
 src.opensuse.org over HTTPS (a token would carry it; SSH carries the login), writing a
 `target-gate.sh` stamp or into the state directory `~/.local/state/opensuse-packaging/`
 (`gate.sh`'s stamps), posting a comment, review or request message with a line that starts
-with a bot directive (`merge ok`, `@group : approve`), running an emulated `geectl local-build build`,
+with a bot directive (`merge ok`, `@group : approve`), running an emulated `geectl local-build build`
+or `chroot` (an `--arch` other than the host's),
 filing a request against the scmsync'd `openSUSE:Backports:SLE-16.x` projects, filing a
 submit request with `--target-project openSUSE:Factory`, a request filed without `--description`, or
 accepted, declined, revoked or changed state (or a review added) without `--comment` (`geectl request

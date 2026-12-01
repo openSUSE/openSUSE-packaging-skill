@@ -12949,5 +12949,26 @@
       "content": "#!/bin/bash\ngeectl pull-request show gitea:pool/foo#3\n"
     },
     "cwd": "@PLAIN@"
+  },
+  "geectl-build-emulated": {
+    "tool_name": "Bash",
+    "tool_input": {
+      "command": "geectl local-build build --project devel:tools --repository openSUSE_Tumbleweed --arch x86_64 @OSC@/multi/termit"
+    },
+    "cwd": "@PLAIN@"
+  },
+  "geectl-chroot-emulated": {
+    "tool_name": "Bash",
+    "tool_input": {
+      "command": "geectl local-build chroot --arch=riscv64 --project devel:tools --repository openSUSE_Tumbleweed"
+    },
+    "cwd": "@PLAIN@"
+  },
+  "geectl-build-native": {
+    "tool_name": "Bash",
+    "tool_input": {
+      "command": "geectl local-build build --project devel:tools --repository openSUSE_Tumbleweed --arch aarch64 @OSC@/multi/termit"
+    },
+    "cwd": "@PLAIN@"
   }
 }
