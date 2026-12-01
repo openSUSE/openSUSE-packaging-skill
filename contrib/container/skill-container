@@ -441,7 +441,7 @@ api() {
 	[ "$rc" != 0 ] || return 0
 	# A pipe, not a here-string: bash writes one past 64 KiB to a temporary file,
 	# and a failed call's error stream may repeat what it read. sed reads the
-	# pipe in blocks, where read takes it a byte at a time.
+	# pipe in blocks, where read takes it a byte at a time; the script needs GNU sed.
 	code=$(printf '%s\n' "$err" | LC_ALL=C sed -nE -e '/^HTTP [0-9]{3}( |$)/h' -e '${x;s/^HTTP ([0-9]{3}).*/\1/p}')
 	apicode=$code
 	[ "$rc" = 1 ] && [[ $code == 4?? ]] && printf '%s' "$out" | jq -es 'length > 0' >/dev/null 2>&1 && return 2
