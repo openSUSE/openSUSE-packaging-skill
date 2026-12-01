@@ -780,7 +780,8 @@ def main(argv=None):
     if not table:
         print(
             "check-geectl.py: cannot run geectl; pass --geectl PATH to a "
-            "built binary (CI builds one from a pinned source commit)",
+            "geectl binary (CI installs the release with `cargo install "
+            "geectl --version …`)",
             file=sys.stderr,
         )
         return 2

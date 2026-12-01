@@ -3,7 +3,7 @@
 # exists to catch: every case copies the skill tree to a scratch dir, applies one
 # mutation, and expects the exit code plus the finding that names it. Each
 # negative case trips exactly one branch. Needs a geectl binary: GEectl_BIN, or
-# geectl on PATH (CI builds it from a pinned source commit).
+# geectl on PATH (CI installs the release with `cargo install geectl --version …`).
 # Exit 0 = all assertions hold.
 # shellcheck disable=SC2015  # `cond && pass ... || fail ...` is this suite's assertion
 # idiom: pass and fail both return 0, so exactly one verdict is ever printed.
