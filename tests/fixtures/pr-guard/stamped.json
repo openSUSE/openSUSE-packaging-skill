@@ -58,7 +58,8 @@
     ["home:tester:spark", "obsnofac"]
   ],
   "obs_added": [
-    ["home:tester:spark", "obsadded"]
+    ["home:tester:spark", "obsadded"],
+    ["devel:tools", "obsadded"]
   ],
   "obs_pre": [
     ["devel:tools", "obspre"],
