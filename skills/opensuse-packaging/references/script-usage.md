@@ -1,6 +1,8 @@
 # Script usage — every flag and exit code
 
-The exact usage of every bundled script: don't run `--help`. CI checks each line against the script's `--help`: long flags, `-x|--long` pairs, which flags take a value, and the exit codes (not positionals or the wording of meanings). Why each exists and the traps it encodes: `scripts/README.md`. A `--user U` defaults to `$GEECTL_OBS_USERNAME`; `sr-status.py`, `incoming-requests.py` and `forward-check.py` then ask `geectl remote whois`, which names no login for a token-only setup, so set the variable there.
+The exact usage of every bundled script: don't run `--help`. CI checks each line against the script's `--help`: long flags, `-x|--long` pairs, which flags take a value, and the exit codes (not positionals or the wording of meanings). Why each exists and the traps it encodes: `scripts/README.md`.
+
+A `--user U` defaults to `$GEECTL_OBS_USERNAME`; `sr-status.py`, `incoming-requests.py` and `forward-check.py` then ask `geectl remote whois`, which names no login for a token-only setup, so set the variable there.
 
 ## Triage
 
