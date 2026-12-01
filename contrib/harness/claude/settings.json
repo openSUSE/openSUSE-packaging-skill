@@ -76,8 +76,6 @@
       "Bash(git obs *api*/pulls/*/merge*)",
       "Bash(*src.opensuse.org*/pulls/*/merge*)",
       "Bash(*repos/pool/*/pulls/*/merge*)",
-      "Bash(geectl request file *--target-project*openSUSE:Factory*)",
-      "Bash(geectl request refile *--target-project*openSUSE:Factory*)",
       "Bash(sudo:*)"
     ]
   }

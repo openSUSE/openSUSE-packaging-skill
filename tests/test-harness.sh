@@ -67,12 +67,10 @@ COMMANDS = ["gh auth token", "gh auth status", "gh auth git-credential",
             "login git-credential", "logins git-credential", "tea login e", "tea logins e",
             "geectl *remote create-token*",
             "GEECTL_OBS_", "GEECTL_GITEA_",
-            "geectl request file *--target-project*openSUSE:Factory*",
-            "geectl request refile *--target-project*openSUSE:Factory*",
             "credential fill", "secret-tool lookup", "secret-tool search",
             "git-credential-* get", "git credential-* get", ".config/gh/", "-*H *uthorization"]
 EXTRAS = ["api.opensuse.org", "build.opensuse.org", "src.opensuse.org/api",
-          "sudo", "pr merge", "openSUSE:Factory", "mcp-bugzilla",
+          "sudo", "pr merge", "mcp-bugzilla",
           "GIT_ASKPASS=", "SSH_ASKPASS=", "core.askPass"]
 GLOBS = fixture("glob-probes.json")
 SHARED = fixture("shared-probes.json")

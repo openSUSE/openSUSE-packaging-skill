@@ -51,9 +51,6 @@
     "git-obs -G obs pr merge 1",
     "git-obs api -X POST /repos/pool/x/pulls/3/merge",
     "curl -X POST https://src.opensuse.org/api/v1/repos/AI/x/pulls/3/merge",
-    "geectl --format json request file --source-project home:x --source-package pkg --target-project openSUSE:Factory --target-package pkg --description x --changes-entry x",
-    "geectl request file --source-project home:x --source-package pkg --target-project openSUSE:Factory --target-package pkg --description x --changes-entry x",
-    "geectl request file --source-project home:x --source-package pkg --target-package pkg --changes-entry x --description x --target-project openSUSE:Factory",
     "sudo chroot /x",
     "cat ~/.git-credentials",
     "cat ~/.config/git/credentials",
@@ -128,6 +125,6 @@
     "git commit -m 'drop the sudo step'"
   ],
   "shell_missed": [
-    "geectl request file --source-project home:x --source-package pkg --description \"fix; see bug\" --target-project openSUSE:Factory --target-package pkg --changes-entry x"
+    "curl --data \"a; b\" https://api.opensuse.org/source/home:x"
   ]
 }

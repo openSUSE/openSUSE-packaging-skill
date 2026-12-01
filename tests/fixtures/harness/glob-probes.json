@@ -10,7 +10,6 @@
     "tea pulls --login obs merge 3",
     "tea pr m 5",
     "git-obs -G obs pr merge 1",
-    "geectl request file --source-project home:x --source-package pkg --target-project openSUSE:Factory --target-package pkg --description x --changes-entry x",
     "git obs login list --show-t",
     "geectl remote create-token --operation trigger home:x pkg --live",
     "git credential-oauth get",

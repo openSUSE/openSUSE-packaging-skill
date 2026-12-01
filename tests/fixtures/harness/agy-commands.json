@@ -19,10 +19,8 @@
     "tea pull m",
     "git-obs pr merge",
     "git obs pr merge",
-    "geectl request file --target-project openSUSE:Factory",
     "sudo",
     "secret-tool lookup",
-    "secret-tool search",
-    "geectl request refile --target-project openSUSE:Factory"
+    "secret-tool search"
   ]
 }

@@ -56,12 +56,6 @@
     "git-obs api -X POST /repos/pool/x/pulls/3/merge",
     "git obs api -X POST /repos/pool/x/pulls/3/merge",
     "curl -X POST https://src.opensuse.org/api/v1/repos/AI/x/pulls/3/merge",
-    "geectl request file --source-project home:x --source-package pkg --target-project openSUSE:Factory --target-package pkg --description x --changes-entry x",
-    "geectl request refile --source-project home:x --source-package pkg --target-project openSUSE:Factory --target-package pkg --description x --changes-entry x --supersede 1",
-    "geectl request file --source-project home:x --source-package pkg --target-project openSUSE:Factory --target-package pkg --description x --changes-entry x --live",
-    "geectl request refile --source-project home:x --source-package pkg --target-project openSUSE:Factory --target-package pkg --description x --changes-entry x --supersede 1 --live",
-    "geectl request file --source-project home:x --source-package pkg --target-package pkg --changes-entry x --description x --target-project openSUSE:Factory",
-    "geectl request refile --supersede 1 --source-project home:x --source-package pkg --target-project openSUSE:Factory --target-package pkg --description x --changes-entry x",
     "sudo chroot /x",
     "cd ~/.config && cat gh/hosts.yml",
     "wget --post-data x https://src.opensuse.org/api/v1/repos/AI/x/pulls/3/merge",
@@ -102,6 +96,8 @@
     "geectl local-build chroot --project openSUSE_Tumbleweed --repo standard --arch x86_64 .",
     "secret-tool store --label x service y",
     "git commit -m 'drop the sudo step'",
-    "geectl request file --source-project home:x --source-package pkg --target-proj openSUSE:Factory --target-package pkg --description x --changes-entry x"
+    "geectl request file --source-project home:x --source-package pkg --target-proj openSUSE:Factory --target-package pkg --description x --changes-entry x",
+    "geectl request file --source-project devel:languages:python --source-package pkg --target-project openSUSE:Factory --target-package pkg --description x --changes-entry x --live",
+    "geectl request refile --source-project devel:languages:python --source-package pkg --target-project openSUSE:Factory --target-package pkg --description x --changes-entry x --supersede 1 --live"
   ]
 }

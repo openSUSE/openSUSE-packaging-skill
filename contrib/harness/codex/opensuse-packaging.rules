@@ -54,13 +54,6 @@ prefix_rule(pattern = [["git-credential-libsecret", "git-credential-store", "git
                         "git-credential-oauth", "git-credential-keepassxc"], "get"],
             decision = "forbidden", justification = "prints a stored git credential")
 prefix_rule(
-    pattern = ["geectl", "request", ["file", "refile"], "--target-project", "openSUSE:Factory"],
-    decision = "forbidden",
-    justification = "a Factory request comes from the registered devel project",
-    match = [["geectl", "request", "file", "--target-project", "openSUSE:Factory"]],
-    not_match = [["geectl", "request", "file", "--target-project", "home:<user>:branches:x"]],
-)
-prefix_rule(
     pattern = ["sudo"],
     decision = "forbidden",
     justification = "build roots are entered with geectl local-build chroot and removed with geectl local-build wipe",

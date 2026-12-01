@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 # Kimi Code PreToolUse hook: refuse tool calls that read credential files, print secrets, call
-# the OBS or Gitea API past geectl/tea/git-obs, merge a PR on src.opensuse.org, file a
-# request that targets openSUSE:Factory directly, or run sudo.
+# the OBS or Gitea API past geectl/tea/git-obs, merge a PR on src.opensuse.org, or run
+# sudo.
 """Exit 2 blocks the call and its stderr becomes the tool result; exit 0 lets it run.
 
 Any error inside the hook blocks too (fail closed). It matches text, so a path built at run time,
@@ -59,13 +59,6 @@ COMMANDS = [
     (
         r"\b(?:curl|wget)\b",
         r"\b(?:api|build)\.opensuse\.org\b|\bsrc\.opensuse\.org/api\b",
-    ),
-    (
-        r"\bgeectl\b",
-        r"\brequest\b",
-        r"\b(?:file|refile)\b",
-        r"--target-project\b",
-        r"openSUSE:Factory\b",
     ),
     (r"\bsudo\b", r"(?<!local-build )\bchroot\b"),
     (

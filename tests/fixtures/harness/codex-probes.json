@@ -61,7 +61,7 @@
       "jobs"
     ],
     [
-      "forbidden",
+      "none",
       "geectl",
       "request",
       "file",
@@ -69,7 +69,7 @@
       "openSUSE:Factory"
     ],
     [
-      "forbidden",
+      "none",
       "geectl",
       "request",
       "refile",
