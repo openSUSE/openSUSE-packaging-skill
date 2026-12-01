@@ -28,7 +28,7 @@ Only for what no Source-Binary-Exception covers: a prebuilt file the Linux
 build would link, run or load, or one the package ships, which the build then
 also takes from the system or the source. A file for another OS or CPU (ring's
 pregenerated Windows objects, the windows_* import libraries) stays, declared
-other-platform (source-binaries.py). cargo_vendor writes the files back on
+other-platform. cargo_vendor writes the files back on
 every run: redo the strip after each re-vendor. A spec or .changes never names
 this script, which Factory reviewers can neither see nor run: the spec comment
 says what was removed (the tar members, and their keys dropped from
