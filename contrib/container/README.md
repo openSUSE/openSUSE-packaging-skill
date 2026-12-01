@@ -274,6 +274,20 @@ start with: the login secrets and the default image
 password and its volumes. Another name is another skill, with secrets of its
 own.
 
+The `opencode.json` there is the one layer of the server's configuration you edit,
+below the image's `/etc/opencode`, which outranks it. So that it can decide them, the
+image sets neither `experimental` nor `compaction`, and `up` adds what the file lacks:
+`"experimental": {"subagent_depth": 2, "automations": true}` and
+`"compaction": {"auto": true, "background": true}`. opencode reads the whole
+`experimental` object from that file, so keep `subagent_depth` at 2 there: the update
+playbook starts its review agent one level deeper. An automation is an agent prompt the
+server runs on a schedule, unattended, with the container's stored logins. The container's
+rules refuse every command that would ask, so an automation can read and report, but it
+cannot accept, decline or file anything that needs your go. Pause and resume each one
+from the client; `"automations": false` under `experimental` switches them all off. With
+compaction, a long session is summarised in the background before its context fills;
+`"compaction": {"auto": false}` switches that off.
+
 ## Upgrading from the osc image
 
 The image no longer holds osc or git-obs, and geectl now has a src.opensuse.org login

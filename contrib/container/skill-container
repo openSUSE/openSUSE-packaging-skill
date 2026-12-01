@@ -979,6 +979,14 @@ start_wait() {
 	fi
 	trap - INT TERM HUP
 }
+# The image leaves experimental and compaction to the settings file, the one
+# layer below /etc/opencode you edit: up gives it the container's defaults for
+# what it lacks, and keeps what it has.
+upconf='
+(if has("experimental") then . else .experimental = {subagent_depth: 2, automations: true} end)
+| (if has("compaction") then . else .compaction = {auto: true, background: true} end)
+| (if $m == "" then . else .model = $m end)
+'
 cmd_up() {
 	local model='' out='' json
 	while (($#)); do
@@ -997,11 +1005,9 @@ cmd_up() {
 		podman secret exists "$name-$s" || die "no secret $name-$s: run 'skill-container secrets' first"
 	done
 	mkdir -p "$userconf"
-	if [ -n "$model" ]; then
-		[ -s "$userconf/opencode.json" ] || echo '{}' >"$userconf/opencode.json"
-		json=$(jq --arg m "$model" '.model = $m' "$userconf/opencode.json") || die "not JSON: $userconf/opencode.json"
-		printf '%s\n' "$json" >"$userconf/opencode.json"
-	fi
+	[ -s "$userconf/opencode.json" ] || echo '{}' >"$userconf/opencode.json"
+	json=$(jq --arg m "$model" "$upconf" "$userconf/opencode.json") || die "not JSON: $userconf/opencode.json"
+	printf '%s\n' "$json" >"$userconf/opencode.json"
 	# The server asks every client for a password; it was created on the first
 	# start by ensure_password and keeps that value afterwards.
 	ensure_password
