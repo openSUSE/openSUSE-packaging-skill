@@ -35,8 +35,9 @@ The full set is in `macros.kf6` (`geectl remote cat openSUSE:Factory kf6-filesys
 (`…/KF6`, `…/kf6`); an app keeps `%{_includedir}` and `%{_libexecdir}`.
 
 - **`%cmake_kf6` is not a drop-in `%cmake`: it passes `-DBUILD_TESTING:BOOL=FALSE`**, so a
-  kept `%ctest` prints `No tests were found!!!` and passes. When upstream has tests
-  (`if(BUILD_TESTING)`, `autotests/`, `ecm_add_test`), configure with
+  kept `%ctest` prints `No tests were found!!!` and passes — rpmcrab flags it as
+  `ctest-with-testing-disabled`. When upstream has tests (`if(BUILD_TESTING)`,
+  `autotests/`, `ecm_add_test`), configure with
   `%cmake_kf6 -DBUILD_TESTING:BOOL=ON` and run `%ctest` in `%check`, as kaidan does. Judge
   "no upstream tests" from the source tree, never from a `%ctest` run after a bare
   `%cmake_kf6`; then leave `%check` out
