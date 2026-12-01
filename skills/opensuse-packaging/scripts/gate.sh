@@ -69,11 +69,11 @@
 #                the tree the last GREEN run printed (a scmsync checkout's or a
 #                geectl working copy's git rev-parse HEAD^{tree} too); needs that GREEN run
 #   --obs-build  record OBS's build of the committed tree instead (gate 1 in
-#                OBS-ONLY mode): OBS's expanded files are the stamped tree, one
+#                OBS-ONLY mode): OBS's expanded files are the stamped tree, every
 #                judged repo/arch/flavor succeeded from them (its log's srcmd5),
-#                and build-summary.sh reads its log GREEN; the still-building
-#                remainder is a note, never pending, and so is a log of older
-#                sources. A red build drops the
+#                and build-summary.sh reads each log GREEN; one still building,
+#                scheduled or built from older sources is pending, never green.
+#                A red build drops the
 #                tree's recorded build. Judged: the Tumbleweed and Leap 16 repos
 #                (openSUSE_Factory*, openSUSE_Tumbleweed, an openSUSE:Factory
 #                project's standard; 16.N and openSUSE_Leap_16.N unless the
@@ -81,7 +81,7 @@
 #                other repo/arch is a note with its state, never red or pending.
 #                A red (failed, unresolvable, broken) the link origin has at the
 #                same repo/arch is PRE-EXISTING: listed, not red, and GREEN needs
-#                one judged build that succeeded; a repo/arch the origin disables
+#                at least one judged build that succeeded; a repo/arch the origin disables
 #                is not judged (one it excludes is). The stamp records the repos
 #                judged, the green ones --repos added, whether a Tumbleweed build
 #                succeeded, and the PRE-EXISTING ones
@@ -127,8 +127,8 @@
 #       tree; --obs-build: a red build, OBS holds other files, or a lookup failed),
 #       2 = usage, or DIR is not a package checkout (no *.spec, no geectl working copy),
 #       3 = --review, --obs-build: no GREEN gate run of the current tree,
-#       4 = --obs-build: nothing green yet — still building, or built from
-#       older sources: wait (obs-wait.py), then rerun.
+#       4 = --obs-build: a judged build still building, scheduled or built
+#       from older sources: wait (obs-wait.py), then rerun.
 set -uo pipefail
 unset GATE_SANDBOX   # set below, only when a sandbox starts
 # Only the absolute entries of PATH: in the checkout an empty, . or relative one
@@ -944,16 +944,19 @@ def obsbuild(path, d, prj, pkg, tmp, outdir, summary, repos="", arches=""):
         print("note: PRE-EXISTING, red in %s too (reported, not red): %s" % (origin[0], ", ".join(pre)))
     if reds:
         return red("build-summary.sh: %s (summaries: %s)" % ("; ".join(reds), outdir))
-    if not done:
-        if older:
-            return pending("built from older sources: " + ", ".join(older[:6]))
+    # Every judged repo/arch/flavor must be green from the current sources:
+    # one green build with the rest still building is not the evidence.
+    if waiting or older:
+        why = []
         if waiting:
-            return pending(", ".join(waiting[:6]) + (" +%d more" % (len(waiting) - 6) if len(waiting) > 6 else ""))
+            why.append(", ".join(waiting[:6]) + (" +%d more" % (len(waiting) - 6) if len(waiting) > 6 else ""))
+        if older:
+            why.append("built from older sources: " + ", ".join(older[:6]) + (" +%d more" % (len(older) - 6) if len(older) > 6 else ""))
+        if done:
+            why.append("green so far: " + ", ".join(done[:6]) + (" +%d more" % (len(done) - 6) if len(done) > 6 else ""))
+        return pending("; ".join(why))
+    if not done:
         return unknown("no judged build succeeded, only reds %s has too" % origin[0])
-    if waiting:
-        print("note: still building: %s" % (", ".join(waiting[:6]) + (" +%d more" % (len(waiting) - 6) if len(waiting) > 6 else "")))
-    if older:
-        print("note: built from older sources: %s" % (", ".join(older[:6]) + (" +%d more" % (len(older) - 6) if len(older) > 6 else "")))
     cur = load(path)  # as it is now: a review recorded meanwhile stays
     if not cur or cur.get("verdict") != "GREEN" or cur.get("tree") != t:
         print("VERDICT: UNKNOWN — the stamp of %s changed during the run: rerun --obs-build" % who)
@@ -964,10 +967,8 @@ def obsbuild(path, d, prj, pkg, tmp, outdir, summary, repos="", arches=""):
     save(path, cur)
     shown = ", ".join(done[:6]) + (" +%d more" % (len(done) - 6) if len(done) > 6 else "")
     pe = "; PRE-EXISTING: %s" % ", ".join(pre) if pre else ""
-    wb = "; still building: %s" % (", ".join(waiting[:6]) + (" +%d more" % (len(waiting) - 6) if len(waiting) > 6 else "")) if waiting else ""
-    ob = "; built from older sources: %s" % (", ".join(older[:6]) + (" +%d more" % (len(older) - 6) if len(older) > 6 else "")) if older else ""
-    print("VERDICT: GREEN — OBS build of tree %s recorded: sources %s, %s%s%s%s (summaries: %s)"
-          % (t[:12], (srcmd5 or built_srcmd5 or "?")[:12], shown, pe, wb, ob, outdir))
+    print("VERDICT: GREEN — OBS build of tree %s recorded: sources %s, %s%s (summaries: %s)"
+          % (t[:12], (srcmd5 or built_srcmd5 or "?")[:12], shown, pe, outdir))
     return 0
 
 

@@ -29,25 +29,24 @@ A call takes about --timeout plus that last geectl check; --timeout 0 asks geect
 once. Prints one VERDICT line. Read-only; geectl authenticates from its
 configured credentials, no credential file is read.
 
-A build with nothing green yet whose only unfinished repos/arches are
-"scheduled" is QUEUED-STUCK once 30 minutes have passed since both the last
+A build whose only unfinished repos/arches are "scheduled" is QUEUED-STUCK once 30 minutes have passed since both the last
 commit and the last build job that ended in each such repo/arch (a package
 scheduled because its dependency just built is not stuck): those arches wait
 for a worker, which no wait shortens. Report it and come back later; it is
 not green.
 
-In the default scope, a build with nothing green yet whose only unfinished
-repos/arches are "blocked", with the link origin blocked at the same repo/arch
+In the default scope, a build whose only unfinished repos/arches are
+"blocked", with the link origin blocked at the same repo/arch
 too, is BLOCKED-UPSTREAM: a dependency rebuild outside this change holds both.
 Report it and come back later; it is not green either.
 
 Exit:
-  0 = one judged build green from the current sources, the still-building remainder and any red the link origin has too named; request accepted
-  1 = still pending at --timeout, nothing green yet, a source service still running included: repeat the same call
+  0 = every judged build green from the current sources, any red the link origin has too named; request accepted
+  1 = still pending at --timeout (any judged build still building, scheduled or of older sources), a source service still running included: repeat the same call
   2 = settled failure: a NEW failed/unresolvable/broken/unknown code in the default scope, any red with --all, --repo or --arch, or nothing to build (with --all, --repo or --arch); request declined/revoked/superseded/deleted
   3 = no answer: usage, a geectl lookup failed, was empty or did not parse, or no repo/arch in scope
-  4 = QUEUED-STUCK: nothing green yet, only scheduled arches left, 30+ min after the last commit and their repo's last finished job; not green, check back later
-  5 = BLOCKED-UPSTREAM: nothing green yet, only blocked arches left, blocked in the link origin too; not green, check back later
+  4 = QUEUED-STUCK: only scheduled arches left, 30+ min after the last commit and their repo's last finished job; not green, check back later
+  5 = BLOCKED-UPSTREAM: only blocked arches left, blocked in the link origin too; not green, check back later
 """
 
 import argparse
@@ -76,6 +75,11 @@ BUILD_TOPICS = {
     "opensuse.obs.package.build_fail",
     "opensuse.obs.package.build_unchanged",
     "opensuse.obs.repo.build_finished",
+}
+# a finished source service run carries no repo or arch
+SERVICE_TOPICS = {
+    "opensuse.obs.package.service_success",
+    "opensuse.obs.package.service_fail",
 }
 GEectl_TIMEOUT = 30
 POLL = 30  # --recheck default without the feed
@@ -116,6 +120,19 @@ def clip(text, n=120):
     return text if len(text) <= n else text[: n - 1] + "…"
 
 
+def geectl_error(stderr):
+    """What a failed geectl run said: the context (else the message) of its
+    JSON error on stderr, else its last stderr line."""
+    for line in reversed(stderr.strip().splitlines()):
+        try:
+            err = json.loads(line).get("error")
+        except (ValueError, AttributeError):
+            continue
+        if isinstance(err, dict):
+            return f"{err.get('code')}: {err.get('context') or err.get('message')}"
+    return (stderr.strip().splitlines() or ["no error text"])[-1]
+
+
 def geectl(args):
     """A geectl JSON read, parsed. A failure, a timeout or an unparseable
     answer is a Lookup (exit 3), never an empty answer."""
@@ -129,10 +146,11 @@ def geectl(args):
     except FileNotFoundError:
         raise Lookup("geectl: command not found")
     if r.returncode != 0:
-        last = (r.stderr.strip().splitlines() or ["no error text"])[-1]
         # the backend's own words while it runs the package's _service
         err = ServiceRunning if "service in progress" in r.stderr else Lookup
-        raise err(f"geectl {what} failed: {clip(last)}")
+        raise err(
+            f"geectl {what} failed (exit {r.returncode}): {clip(geectl_error(r.stderr))}"
+        )
     try:
         return json.loads(r.stdout)
     except json.JSONDecodeError as e:
@@ -424,8 +442,7 @@ def build_verdict(t, notes):
     pre_note = f"; PRE-EXISTING: {summary(pre)}" if pre else ""
     if red:
         return 2, f"FAILED — {who}: {summary(red)}{pre_note}"
-    # One judged build green from the current sources is the evidence: the
-    # still-building remainder is named, not waited on.
+    # Green only when every judged build is green from the current sources.
     current = []
     for res, name, label in ok:
         job = last_job(t, res.get("repository"), res.get("arch"), name)
@@ -449,16 +466,11 @@ def build_verdict(t, notes):
             )
         else:
             current.append((res, name, label))
+    green = summary([("succeeded", x[2], "") for x in current], 8)
+    if current and not pending:
+        return 0, f"GREEN — {who}: {green}{pre_note}"
     if current:
-        green = summary([("succeeded", x[2], "") for x in current], 8)
-        still = [p for p in pending if p[0] != older]
-        old = [p for p in pending if p[0] == older]
-        rest = f"; still building: {summary(still)}" if still else ""
-        rest += f"; {summary(old)}" if old else ""
-        rest += pre_note
-        return 0, f"GREEN — {who}: {green}{rest}"
-    # Nothing green from the current sources: queued-stuck and
-    # blocked-upstream return at once, as before; otherwise still pending.
+        pre_note = f"; green so far: {green}{pre_note}"
     if pending and all(state == "scheduled" for state, _, _ in pending):
         try:
             now, since = time.time(), last_commit(t)
@@ -480,8 +492,8 @@ def build_verdict(t, notes):
         for state, label, _ in pending
     ):
         return 5, (
-            f"BLOCKED-UPSTREAM — {who}: {summary(pending)}{pre_note}, blocked in {upstream[0]} "
-            "too; not green: a dependency rebuild outside this change, "
+            f"BLOCKED-UPSTREAM — {who}: {summary(pending)}, blocked in {upstream[0]} "
+            f"too{pre_note}; not green: a dependency rebuild outside this change, "
             "report it and check back later"
         )
     if pending:
@@ -492,6 +504,8 @@ def build_verdict(t, notes):
 
 
 def build_event(t, key, p):
+    if key in SERVICE_TOPICS:
+        return (p.get("project") == t.prj and p.get("package") == t.pkg) or None
     if key not in BUILD_TOPICS or p.get("project") != t.prj:
         return None
     if key.endswith(".repo.build_finished"):
