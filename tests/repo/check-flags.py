@@ -58,7 +58,6 @@ FOREIGN = {
     "my-requests.sh": {"--brief", "--creator", "--no-prs"},
     "pr-guard.py": {"--changes-entry", "--description"},
     "scm-snapshot.sh": {"--mode", "--outdir"},
-    "soname-check.sh": {"--provides"},
     "watch-submissions.sh": {"--reviewer"},
 }
 # Flags of other commands a script's --help may quote or not: the guard's help
