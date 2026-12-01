@@ -367,6 +367,13 @@ for f in python3 jq realpath head base64 tr id mkdir seq sleep cat ls cp cmp mkt
   fi
   printf '%s\n' '#!/bin/bash' '. "$FIX/envcheck"' "exec $real \"\$@\"" > "$tools/bin/$f"
 done
+# geectl of the host: what `config show` prints is $FIX/geectl-config; without
+# it geectl has no config file to read. It records the VC_* it was given.
+printf '%s\n' '#!/bin/bash' '. "$FIX/envcheck"' \
+  'printf "%s|%s|%s\n" "$*" "${VC_REALNAME-unset}" "${VC_MAILADDR-unset}" >> "$FIX/geectl-calls"' \
+  '[ "$*" = "--format json config show" ] || exit 99' \
+  '[ -e "$FIX/geectl-config" ] || { echo "error: no config" >&2; exit 2; }' \
+  'cat "$FIX/geectl-config"' > "$tools/bin/geectl"
 # The launcher's pauses are recorded; with $FIX/sleep-fast they take no time.
 printf '%s\n' '#!/bin/bash' '. "$FIX/envcheck"' 'printf "%s\n" "$*" >> "$FIX/sleep-calls"' \
   '[ ! -e "$FIX/sleep-fast" ] || exit 0' "exec $(command -v sleep) \"\$@\"" > "$tools/bin/sleep"
@@ -2398,6 +2405,54 @@ sc uninstall gid > /dev/null
 [ ! -e "$gidconf" ] && pass "uninstall removes the instance's git identity" || fail "uninstall leaves the git identity"
 rm "$work/home/.gitconfig"
 sc uninstall gi2 > /dev/null
+# The .changes identity geectl uses in the container: the caller's VC_* when both
+# are set, else the [identity] of geectl's config file, never git's.
+vcconf() { python3 -c 'import json,sys; print(json.dumps({"identity": sys.argv[1], "identity_source": sys.argv[2]}))' "$1" "${2:-config}" > "$FIX/geectl-config"; }
+vcdrop="$pubdir/$N-agent@vci.container.d/10-workdir.conf"
+vclines() { grep '^Environment="VC_' "$vcdrop" 2>/dev/null; }
+vcwant() { printf 'Environment="VC_REALNAME=%s"\nEnvironment="VC_MAILADDR=%s"\n' "$1" "$2"; }
+git config --file "$work/home/.gitconfig" user.name "Pat Packager"
+git config --file "$work/home/.gitconfig" user.email pat@example.org
+vcconf 'Ann Example <ann@example.org>'
+: > "$FIX/geectl-calls"
+out="$(VC_REALNAME="Half Set" sc install vci --workdir "$work/ws" 2>&1)"; rc=$?
+[ "$rc" = 0 ] && [ "$(vclines)" = "$(vcwant "Ann Example" ann@example.org)" ] && ! grep -q 'changelog identity' <<<"$out" \
+  && grep -qxF -- "--format json config show||" "$FIX/geectl-calls" \
+  && pass "install takes the changelog identity from geectl's config file, not git's" \
+  || fail "changelog identity from the config: rc=$rc $out / $(vclines) / $(cat "$FIX/geectl-calls")"
+vcconf 'Ann Other <ann@other.example>'
+out="$(sc install vci --workdir "$work/ws" 2>&1)"; rc=$?
+[ "$rc" = 0 ] && [ "$(vclines)" = "$(vcwant "Ann Other" ann@other.example)" ] \
+  && pass "a later install takes the changed changelog identity" || fail "changelog identity re-install: rc=$rc $(vclines)"
+out="$(VC_REALNAME="Vic Env" VC_MAILADDR=vic@example.org sc install vci --workdir "$work/ws" 2>&1)"; rc=$?
+[ "$rc" = 0 ] && [ "$(vclines)" = "$(vcwant "Vic Env" vic@example.org)" ] \
+  && pass "install takes VC_REALNAME and VC_MAILADDR of the caller first" || fail "changelog identity from VC_*: rc=$rc $(vclines)"
+for gone in env none; do
+  if [ "$gone" = env ]; then vcconf 'Vic Env <vic@example.org>' env; else rm -f "$FIX/geectl-config"; fi
+  out="$(sc install vci --workdir "$work/ws" 2>&1)"; rc=$?
+  [ "$rc" = 0 ] && [ -z "$(vclines)" ] && grep -qF "no changelog identity found" <<<"$out" \
+    && grep -qF "[identity] in ~/.config/geectl/config.toml" <<<"$out" \
+    && pass "no changelog identity in geectl's config file ($gone): none passed on, and said how to set one" \
+    || fail "no changelog identity ($gone): rc=$rc $out / $(vclines)"
+done
+vcconf 'Ann Example <ann@example.org>'
+sc install vci --workdir "$work/ws" > /dev/null 2>&1
+before="$(cat "$vcdrop")"
+n=0
+for bad in $'Ann\nEvil <ann@example.org>' $'Ann\aBell <ann@example.org>' 'Ann Two <ann@x@example.org>' \
+  'Ann "Quote" <ann@example.org>' 'Ann <ann@example.org>%n'; do
+  n=$((n+1)); vcconf "$bad"
+  out="$(sc install vci --workdir "$work/ws" 2>&1)"; rc=$?
+  [ "$rc" != 0 ] && grep -qF "the changelog identity" <<<"$out" && ! grep -qF -e Evil -e Bell -e Quote -e 'x@example' <<<"$out" \
+    && [ "$(cat "$vcdrop")" = "$before" ] \
+    && pass "a changelog identity that is no one line of a name and one address is refused, not quoted ($n)" \
+    || fail "hostile changelog identity ($n): rc=$rc $out / $(vclines)"
+done
+out="$(VC_REALNAME="Vic Env" VC_MAILADDR=vic@a@example.org sc install vci --workdir "$work/ws" 2>&1)"; rc=$?
+[ "$rc" != 0 ] && grep -qF "the changelog identity" <<<"$out" && [ "$(cat "$vcdrop")" = "$before" ] \
+  && pass "VC_MAILADDR with two @ is refused" || fail "VC_MAILADDR with two @: rc=$rc $out"
+rm -f "$FIX/geectl-config" "$work/home/.gitconfig"
+sc uninstall vci > /dev/null
 # import copies the project, its graph and its sessions into the instance.
 # From here on the host's opencode runs again: the count starts over after.
 mkdir -p "$work/from/proj" "$work/impws" "$work/impws2" "$work/home/.local/share/mcp-memory"

@@ -261,6 +261,45 @@ if not any(login.get("default") for login in logins):
 yaml.dump({"logins": logins}, sys.stdout)
 EOF
 }
+# The changelog identity geectl writes into a .changes entry: VC_REALNAME and
+# VC_MAILADDR of the caller when both are set, else the [identity] of geectl's
+# config file. Never git's identity or the OBS account: many packagers sign
+# .changes with another address. Prints the name, then the address, one per
+# line, nothing when there is none; fails with 3 on one that is no single line
+# of a name and one address. The empty VC_* make geectl report its config file.
+vcprog='
+import json, re, sys
+if sys.argv[1] == "env":
+    name, mail = sys.argv[2], sys.argv[3]
+else:
+    try:
+        d = json.loads(sys.stdin.read())
+    except ValueError:
+        sys.exit(0)
+    if not isinstance(d, dict) or d.get("identity_source") != "config":
+        sys.exit(0)
+    m = re.fullmatch(r"(.*?)\s*<([^<>]*)>", str(d.get("identity") or ""), re.S)
+    if not m:
+        sys.exit(3)
+    name, mail = m.groups()
+name, mail = name.strip(), mail.strip()
+# A unit file reads %, $, \ and " itself.
+bad = re.compile("[\x00-\x1f\x7f-\x9f%$\\\\\"]")
+if (not name or len(name) > 128 or bad.search(name) or len(mail) > 254 or bad.search(mail)
+        or not re.fullmatch(r"[^\s@<>]+@[^\s@<>]+", mail)):
+    sys.exit(3)
+print(name)
+print(mail)
+'
+vc_identity() {
+	local out
+	if [ -n "${VC_REALNAME-}" ] && [ -n "${VC_MAILADDR-}" ]; then
+		python3 -I -c "$vcprog" env "$VC_REALNAME" "$VC_MAILADDR"
+		return
+	fi
+	out=$(VC_REALNAME='' VC_MAILADDR='' geectl --format json config show 2>/dev/null </dev/null) || return 0
+	python3 -I -c "$vcprog" config <<<"$out"
+}
 # gh's hosts file with the github.com login alone. gh reads its own store, so a
 # token it keeps in a keyring comes out as well.
 gh_login() {
@@ -756,7 +795,7 @@ check_memory() {
 # ("bin" is quoted: the test suite refuses an absolute command path here.)
 fixedcopy=$HOME/.local/"bin"/skill-container
 cmd_install() {
-	local memdir image_arg='' as='' memory='' gitname gitmail v over top covers
+	local memdir image_arg='' as='' memory='' gitname gitmail vc vcname vcmail v over top covers
 	workdir='' inside=''
 	while (($#)); do
 		case $1 in
@@ -824,6 +863,10 @@ cmd_install() {
 	done
 	cmp -s "$self" "$fixedcopy" || die "copy the launcher to $fixedcopy first, then run install again"
 	[ -x "$fixedcopy" ] || die "$fixedcopy is not executable"
+	vc=$(vc_identity) ||
+		die "the changelog identity (VC_REALNAME and VC_MAILADDR, or [identity] of geectl's config file) is not one line of a name and an address with one @, without %, \$, a backslash or a double quote: nothing of $inst was written"
+	vcname=${vc%%$'\n'*}
+	vcmail=${vc#*$'\n'}
 	# The units this skill ships: the agent, what its service needs, the
 	# relay and the nightly update. The timer stays disabled until you
 	# enable it after one watched run. Beside the fixed copy of the launcher,
@@ -898,10 +941,17 @@ cmd_install() {
 		# The image update pulls is the one the unit runs, whatever the template names.
 		echo "Image=$image"
 		[ ! -s "$userconf/$inst.gitconfig" ] || echo "Volume=$userconf/$inst.gitconfig:/home/agent/.config/git/config:ro,Z"
+		# geectl's .changes identity: no secret, the host's own.
+		if [ -n "$vc" ]; then
+			echo "Environment=\"VC_REALNAME=$vcname\""
+			echo "Environment=\"VC_MAILADDR=$vcmail\""
+		fi
 	} >"$dropfile"
 	printf '%s\n' "$workdir" "$inside" "$image" >"$statefile"
 	systemctl --user daemon-reload >/dev/null ||
 		die "systemd would not reload: the files of $inst are written and not loaded yet; run install again"
+	[ -n "$vc" ] ||
+		echo "no changelog identity found: geectl in $inst falls back to the OBS account. Set name and email under [identity] in ~/.config/geectl/config.toml, or VC_REALNAME and VC_MAILADDR, and run install again"
 	echo "$inst is installed: work directory $workdir, mounted at $inside"
 }
 # Starts the unit and waits until the server has loaded both guard plugins;
