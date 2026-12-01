@@ -66,7 +66,7 @@ COMMANDS = ["gh auth token", "gh auth status", "gh auth git-credential",
             "login list", "gitcredentials-helper", "login helper", "logins helper",
             "login git-credential", "logins git-credential", "tea login e", "tea logins e",
             "geectl *remote create-token*",
-            "GEECTL_OBS_", "GEECTL_GITEA_",
+            "GEECTL_OBS_", "GEECTL_GITEA_", "--debug-body",
             "credential fill", "secret-tool lookup", "secret-tool search",
             "git-credential-* get", "git credential-* get", ".config/gh/", "-*H *uthorization"]
 EXTRAS = ["api.opensuse.org", "build.opensuse.org", "src.opensuse.org/api",

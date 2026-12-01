@@ -57,10 +57,11 @@ Every snippet denies, as far as its harness can express it:
     command, or an expansion in it): the login comes from the environment the
     harness provides, never from argv. The Codex and Antigravity prefixes
     cannot express a mid-command substring, so they carry no such rule.
-    There is no config dump, no HTTP debugging and no generic API form:
-    `geectl config show` prints the endpoints and credential status only,
-    never a secret value, and `--debug`/`--debug-body` print redacted bodies,
-    never headers;
+    `--debug-body` is denied anywhere in a command: it prints request and
+    response bodies, redacted only where a field's name says it is a secret.
+    There is no config dump and no generic API form: `geectl config show`
+    prints the endpoints and credential status only, never a secret value,
+    and `--debug` prints no body and no header;
   - git: `git credential fill`, and `git credential-<helper> get` or
     `git-credential-<helper> get`;
   - the desktop keyring, which holds gh's token: `secret-tool lookup` and `search`;

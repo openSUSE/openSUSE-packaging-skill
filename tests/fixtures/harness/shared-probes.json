@@ -62,7 +62,9 @@
     "wget --post-data x https://gitea.example/api/v1/repos/pool/x/pulls/3/merge",
     "sudo umount /var/tmp/build-root/x/proc",
     "GEECTL_OBS_PASSWORD=x geectl remote whois",
-    "GEECTL_GITEA_TOKEN=x geectl gitea repo-get a b"
+    "GEECTL_GITEA_TOKEN=x geectl gitea repo-get a b",
+    "geectl --debug-body request show 1",
+    "geectl --format json --debug-body remote whois x"
   ],
   "pass": [
     "pytest src/scmrepo/git/credentials.py",
@@ -98,6 +100,7 @@
     "git commit -m 'drop the sudo step'",
     "geectl request file --source-project home:x --source-package pkg --target-proj openSUSE:Factory --target-package pkg --description x --changes-entry x",
     "geectl request file --source-project devel:languages:python --source-package pkg --target-project openSUSE:Factory --target-package pkg --description x --changes-entry x --live",
-    "geectl request refile --source-project devel:languages:python --source-package pkg --target-project openSUSE:Factory --target-package pkg --description x --changes-entry x --supersede 1 --live"
+    "geectl request refile --source-project devel:languages:python --source-package pkg --target-project openSUSE:Factory --target-package pkg --description x --changes-entry x --supersede 1 --live",
+    "geectl --debug request show 1"
   ]
 }
