@@ -13271,5 +13271,33 @@
       "command": "geectl pull-request submit --title 'Update libpqxx to 7.10' --body 'Fixes the build' --live"
     },
     "cwd": "@OSC@/spark/libpqxx"
+  },
+  "geectl-push-pr-head": {
+    "tool_name": "Bash",
+    "tool_input": {
+      "command": "geectl push --live"
+    },
+    "cwd": "@ONPR@"
+  },
+  "geectl-push-dry": {
+    "tool_name": "Bash",
+    "tool_input": {
+      "command": "geectl push"
+    },
+    "cwd": "@ONPR@"
+  },
+  "geectl-push-other": {
+    "tool_name": "Bash",
+    "tool_input": {
+      "command": "geectl push --live"
+    },
+    "cwd": "@OTHER@"
+  },
+  "geectl-team-list": {
+    "tool_name": "Bash",
+    "tool_input": {
+      "command": "geectl gitea team-list --org pool --live"
+    },
+    "cwd": "@PLAIN@"
   }
 }
