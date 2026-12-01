@@ -42,8 +42,6 @@
       "command(tea pull m)",
       "command(git-obs pr merge)",
       "command(git obs pr merge)",
-      "command(geectl request file --target-project openSUSE:Factory)",
-      "command(geectl request refile --target-project openSUSE:Factory)",
       "command(sudo)"
     ]
   }

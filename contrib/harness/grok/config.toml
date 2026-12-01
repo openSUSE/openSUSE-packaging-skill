@@ -78,9 +78,6 @@ deny = [
   "Bash(git obs *api*/pulls/*/merge*)",
   "Bash(*src.opensuse.org*/pulls/*/merge*)",
   "Bash(*repos/pool/*/pulls/*/merge*)",
-  # A Factory request comes from the registered devel project.
-  "Bash(geectl request file *--target-project*openSUSE:Factory*)",
-  "Bash(geectl request refile *--target-project*openSUSE:Factory*)",
   # An agent never runs sudo: build roots are entered with geectl local-build
   # chroot and removed with geectl local-build wipe.
   "Bash(sudo *)",

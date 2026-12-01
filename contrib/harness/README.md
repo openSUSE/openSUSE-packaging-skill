@@ -6,7 +6,9 @@ Drafts, installed by hand, one directory per harness:
   rule of the skill's `references/geectl-usage.md` "Tool discipline": no agent reads a geectl,
   tea or gh credential file or `.netrc`, prints a token, passes a key on a command line or
   talks to the OBS or Gitea API past geectl, tea and git-obs. They also refuse a PR merge on
-  src.opensuse.org, a Factory request with `--target-project openSUSE:Factory` and `sudo`.
+  src.opensuse.org and `sudo`. A request to `openSUSE:Factory` is left to the pool PR
+  guard and to geectl, which files one only from the recorded devel project and has no
+  option to bypass it.
 - **The pool PR guard**, for Claude Code and opencode (1.x and 2.x): `scripts/pr-guard.py`
   as a hook.
 - **The bugzilla hand-back guard**, for Claude Code and opencode 2.x:
@@ -68,8 +70,7 @@ Every snippet denies, as far as its harness can express it:
 - handing git a credential by hand (`GIT_ASKPASS=`, `SSH_ASKPASS=`, `core.askPass`), and
   `curl` to `api.opensuse.org`, `build.opensuse.org` or `src.opensuse.org/api`;
 - merging a PR on src.opensuse.org, pool or not, with `tea`, `git-obs` or `git obs` or
-  through the API (`gh` is not matched), a `geectl request file` or `refile` with
-  `--target-project openSUSE:Factory`, and `sudo` where a command starts (the Kimi hook
+  through the API (`gh` is not matched), and `sudo` where a command starts (the Kimi hook
   and the Gemini CLI rules also anywhere before `chroot`): build roots are entered with
   `geectl local-build chroot` and removed with `geectl local-build wipe`.
 
@@ -329,8 +330,8 @@ for all future sessions" answers; only the admin tier outranks it.
   pathological input. The parts may come in any order within one simple command, so
   `geectl build results && grep -H x` runs.
 - A regex cannot track quotes, so a quoted `;`, `&` or `|` ends a row's scan like a real
-  one: `geectl request file --description "fix; see bug" --target-project openSUSE:Factory`
-  passes (the suite checks that it does), and so does a backslash-continued line.
+  one: `curl --data "a; b" https://api.opensuse.org/source/home:x` passes (the suite
+  checks that it does), and so does a backslash-continued line.
 - Pool PR creation is not gated: the guard is not wired for Gemini.
 
 ### Antigravity CLI (`agy`)
@@ -343,8 +344,7 @@ not that each rule is valid. Check `/permissions`, Global, deny after merging.
 - Targets are absolute: replace `/home/USER` with your home directory.
 - `command()` rules match a command prefix, so the snippet lists the prefixes the set has:
   the gh, git-obs, tea, geectl and git printers, the known `git-credential-<helper> get`
-  forms, the merges and `--target-project openSUSE:Factory` right after the filing
-  subcommand, and `sudo`.
+  forms, the merges, and `sudo`.
   They cannot catch a path anywhere in a command, an option before the subcommand, a
   header or a key in a URL, the HTTP-debug environment and config forms, or a `curl`
   to the APIs.

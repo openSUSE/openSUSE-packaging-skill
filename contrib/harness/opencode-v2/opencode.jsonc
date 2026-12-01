@@ -101,10 +101,6 @@
     { "action": "shell", "resource": "curl *build.opensuse.org*", "effect": "deny" },
     { "action": "shell", "resource": "curl *src.opensuse.org/api*", "effect": "deny" },
 
-    // A Factory request comes from the registered devel project.
-    { "action": "shell", "resource": "geectl request file *--target-project*openSUSE:Factory*", "effect": "deny" },
-    { "action": "shell", "resource": "geectl request refile *--target-project*openSUSE:Factory*", "effect": "deny" },
-
     // An agent never runs sudo: build roots are entered with geectl local-build
     // chroot and removed with geectl local-build wipe.
     { "action": "shell", "resource": "sudo *", "effect": "deny" },

@@ -98,10 +98,6 @@
       "curl *build.opensuse.org*": "deny",
       "curl *src.opensuse.org/api*": "deny",
 
-      // A Factory request comes from the registered devel project.
-      "geectl request file *--target-project*openSUSE:Factory*": "deny",
-      "geectl request refile *--target-project*openSUSE:Factory*": "deny",
-
       // An agent never runs sudo: build roots are entered with geectl local-build
       // chroot and removed with geectl local-build wipe.
       "sudo *": "deny"
