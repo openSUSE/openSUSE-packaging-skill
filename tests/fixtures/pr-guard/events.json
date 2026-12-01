@@ -13005,5 +13005,26 @@
       "command": "grep -i user ~/.config/osc/oscrc"
     },
     "cwd": "@PLAIN@"
+  },
+  "harness-fd-redirect-script": {
+    "tool_name": "Bash",
+    "tool_input": {
+      "command": "ls ~/.claude/hooks; bash @WORK@/fd-redirect.sh"
+    },
+    "cwd": "@PLAIN@"
+  },
+  "harness-hooks-redirect-script": {
+    "tool_name": "Bash",
+    "tool_input": {
+      "command": "bash @WORK@/hooks-redirect.sh"
+    },
+    "cwd": "@PLAIN@"
+  },
+  "harness-skill-container": {
+    "tool_name": "Bash",
+    "tool_input": {
+      "command": "@REPO@/contrib/container/skill-container idle obs"
+    },
+    "cwd": "@PLAIN@"
   }
 }
