@@ -17,7 +17,8 @@
 #   e.g. ghc-file-embed/texlive-embedall). Eyeball-filter the obvious noise, or
 #   pass a more distinctive needle when the family name allows it.
 # Exit: 0 = listed (no consumers is noted on stderr), 1 = no _builddepinfo
-#       (wrong repo/arch, project not built, or the API failed), 2 = usage.
+#       (wrong repo/arch, or project not built), 2 = usage, 3 = geectl failed
+#       or is missing (no answer; its error is named on stderr).
 set -uo pipefail
 case "${1:-}" in
   -h|--help) awk 'NR>1 { if (!/^#/) exit; print }' "$0"; exit 0;;
@@ -31,7 +32,23 @@ needle="$1"; project="${2:-openSUSE:Factory}"; repo="${3:-standard}"; arch="${4:
 # dependson with no --package reads the whole _builddepinfo (view=pkgnames),
 # so the substring match runs client-side over every package's dependencies.
 # whatdependson takes one exact package and cannot do the substring pass.
-geectl build dependson "$project" "$repo" "$arch" 2>/dev/null | python3 -I -c '
+gerr="$(mktemp)"; trap 'rm -f "$gerr"' EXIT
+deps="$(geectl build dependson "$project" "$repo" "$arch" 2>"$gerr")"; rc=$?
+if [ $rc -ne 0 ]; then
+  echo "UNKNOWN: geectl build dependson $project $repo $arch failed (exit $rc): $(python3 -I -c '
+import json, sys
+lines = open(sys.argv[1], errors="replace").read().strip().splitlines()
+for ln in reversed(lines):
+    try:
+        e = json.loads(ln).get("error")
+    except (ValueError, AttributeError):
+        continue
+    if isinstance(e, dict):
+        print("%s: %s" % (e.get("code"), e.get("context") or e.get("message"))); sys.exit()
+print(lines[-1] if lines else "no error text")' "$gerr")" >&2
+  exit 3
+fi
+printf '%s' "$deps" | python3 -I -c '
 import sys, json
 needle, scope = sys.argv[1], sys.argv[2]
 try:
