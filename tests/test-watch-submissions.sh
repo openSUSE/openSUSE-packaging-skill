@@ -24,10 +24,11 @@ cat > "$work/bin/geectl" <<'EOF'
 echo "geectl $*" >> "$FIX/calls"
 if [ "$1 $2 $3" = "--format json gitea" ]; then
   [ "$4" = whoami ] || { echo "fake geectl: unexpected $*" >&2; exit 99; }
+  [ ! -e "$FIX/whoami-fails" ] || { echo "ERROR: no Gitea token configured" >&2; exit 1; }
   echo '{"login": "gtester", "full_name": "", "email": ""}'; exit 0
 fi
 if [ "$1 $2 $3 $4" = "--format json pull-request search" ]; then
-  [ "${*:5}" = "--backend gitea --state open --creator ${FAKE_LOGIN:-gtester}" ] \
+  [ "${*:5}" = "--backend gitea --state open --creator gtester" ] \
     || { echo "fake geectl: unexpected search $*" >&2; exit 99; }
   [ ! -e "$FIX/gitea-fails" ] || { echo "ERROR: no Gitea token configured" >&2; exit 1; }
   cat "$FIX/gitea.json"; exit 0
@@ -169,12 +170,32 @@ pulls $(printf 'g/r#%s ' $(seq 2 60))
 run 0 "RESOLVE PR g/r#1 't' (no longer open"
 grep -qF "NEW PR g/r#60" <<<"$LAST" && ! grep -q 'limit\|unavailable' <<<"$LAST" \
   && pass "PR leg: 59 open PRs diffed in full" || fail "PR leg past 50: $LAST"
-FAKE_LOGIN=other run 0 NOCHANGE --login other
-! grep -qF 'gitea whoami' <<<"$CALLS" && pass "--login names the account: no whoami" || fail "--login: $CALLS"
+run 0 NOCHANGE --login GTester
+grep -qF -- '--creator gtester' <<<"$CALLS" && pass "--login of the token owner, in any case: searched" || fail "--login: $CALLS"
+# Another name would read as an empty set and resolve every PR.
+run 0 "! gitea leg unavailable this run" --login other
+! grep -q "RESOLVE PR" <<<"$LAST" && ! grep -qF -- '--creator other' <<<"$CALLS" \
+  && pass "--login of another account: no search, baseline kept" || fail "--login other: $LAST"
+run 0 NOCHANGE
+pass_skipped() { # the open set with one more entry geectl could not read back
+  python3 -I -c 'import json,sys; d=json.load(open(sys.argv[1])); d[sys.argv[2]]=[{"reference": "gitea:g/r#99", "kind": "not_found", "error": "x"}] if sys.argv[2] == "skipped_items" else ["gitea"]; d["pull_requests"]=[]; json.dump(d, open(sys.argv[1], "w"))' "$FIX/gitea.json" "$1"
+}
+cp "$FIX/gitea.json" "$FIX/gitea.keep"
+for field in skipped_items skipped; do
+  cp "$FIX/gitea.keep" "$FIX/gitea.json"; pass_skipped "$field"
+  run 0 "! gitea leg unavailable this run"
+  ! grep -q "RESOLVE PR" <<<"$LAST" && pass "a search with $field: no RESOLVE PR" || fail "$field: $LAST"
+done
+cp "$FIX/gitea.keep" "$FIX/gitea.json"
 : > "$FIX/gitea-fails"; pulls
 run 0 "! gitea leg unavailable this run"
 ! grep -q "RESOLVE PR" <<<"$LAST" && pass "failed PR leg: no RESOLVE PR" || fail "failed PR leg: $LAST"
 rm "$FIX/gitea-fails"
+: > "$FIX/whoami-fails"
+run 0 "! gitea leg unavailable this run" --login gtester
+! grep -q "RESOLVE PR" <<<"$LAST" && ! grep -qF 'pull-request search' <<<"$CALLS" \
+  && pass "whoami fails: no search, even with --login" || fail "whoami fails: $LAST"
+rm "$FIX/whoami-fails"
 echo '{"pull_requests": [{"reference": 5}]}' > "$FIX/gitea.json"
 run 0 "! gitea leg unavailable this run"
 ! grep -q "RESOLVE PR" <<<"$LAST" && pass "odd PR entry: no RESOLVE PR" || fail "odd PR entry: $LAST"

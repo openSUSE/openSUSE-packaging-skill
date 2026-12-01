@@ -47,8 +47,9 @@
 #                             [--state-dir DIR] [--allow-empty] [--no-prs]
 #                             [--no-incoming] [--resolve]
 #   --user        OBS account (default: $GEECTL_OBS_USERNAME)
-#   --login       src.opensuse.org account whose PRs are watched (default: the
-#                 owner of geectl's Gitea token)
+#   --login       src.opensuse.org account whose PRs are watched; it must be the
+#                 owner of geectl's Gitea token (the default), or the Gitea leg
+#                 is unavailable: another name would read as an empty set
 #   --state-dir   where the baseline JSON lives
 #                 (default: ${XDG_STATE_HOME:-~/.local/state}/geectl-submission-watch).
 #                 Every run replaces the baseline, so an ad-hoc "what changed?"
@@ -119,11 +120,12 @@ fi
 
 GITEA_RC=1
 if [ "$NO_PRS" = 0 ]; then
-  [ -n "$LOGIN" ] || LOGIN=$(geectl --format json gitea whoami 2>"$TMP/gitea.err" \
+  ME=$(geectl --format json gitea whoami 2>"$TMP/gitea.err" \
     | python3 -I -c 'import json,sys; u=json.load(sys.stdin).get("login"); assert isinstance(u, str) and u; print(u)' 2>/dev/null)
-  # geectl reads every page itself: the answer is the whole open set.
-  if [ -n "$LOGIN" ]; then
-    geectl --format json pull-request search --backend gitea --state open --creator "$LOGIN" \
+  # geectl reads every page itself: the answer is the whole open set. A creator
+  # that is not the token owner, a typo say, would answer an empty set.
+  if [ -n "$ME" ] && { [ -z "$LOGIN" ] || [ "${LOGIN,,}" = "${ME,,}" ]; }; then
+    geectl --format json pull-request search --backend gitea --state open --creator "$ME" \
         >"$TMP/gitea.json" 2>>"$TMP/gitea.err"
     GITEA_RC=$?
   fi
@@ -220,7 +222,11 @@ if not no_incoming and os.environ["INCOMING_RC"] == "0":
 gitea, gitea_ok = {}, False
 if not no_prs and os.environ["GITEA_RC"] == "0":
     try:
-        prs = json.load(open(f"{tmp}/gitea.json"))["pull_requests"]
+        answer = json.load(open(f"{tmp}/gitea.json"))
+        # A skipped arm or item is a PR the set may lack: no diff from it.
+        if answer.get("skipped") or answer.get("skipped_items"):
+            raise ValueError("skipped")
+        prs = answer["pull_requests"]
         for it in prs:
             ref = it["reference"]
             if not (isinstance(ref, str) and ref.startswith("gitea:")):
