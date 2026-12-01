@@ -1571,6 +1571,16 @@ ask_ geectl-review-accept-own     accept-forward "accepting request 1390004"
 case_ geectl-review-accept-others 2 incoming-accept "accepting request 1390007"
 ask_ geectl-review-decline        accept-forward "geectl request change-review-state declined: a decline is the user's call"
 case_ geectl-review-accept-dry    0 - ""
+# An accept never forwards: a live accept without --no-forward, and a live merge
+# of an OBS request (which always forwards), ask; --no-forward keeps the accept's ask.
+ask_ geectl-accept-live-forwards   accept-forwards "geectl request accept 1390004 --live forwards to the link parent"
+ask_ geectl-accept-live-no-forward accept-forward "accepting request 1390004"
+out="$(ev geectl-accept-live-no-forward | python3 "$GUARD" 2>&1)"
+! grep -qF 'accept-forwards' <<<"$out" && pass "an accept with --no-forward does not ask as a forward" \
+  || fail "an accept with --no-forward asks as a forward: $out"
+ask_ geectl-merge-obs-live         accept-forwards "geectl pull-request merge obs:1390004 --live forwards to the link parent"
+# geectl's approve of a Gitea PR is refused with --commit too: git-obs is the reviewed route.
+case_ geectl-approve-gitea-commit  2 incoming-approve "approving gitea:devel/foo#3 with geectl: approve it with git-obs at the head reviewed"
 
 echo "--- a submit request goes to the devel project Factory's _meta names"
 case_ sr-target-swept            2 retired-osc "an osc command"
