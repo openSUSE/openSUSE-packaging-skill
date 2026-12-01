@@ -83,6 +83,11 @@ ssh-keygen -F src.opensuse.org -f /etc/ssh/ssh_known_hosts >/dev/null ||
 jq -e '.mcp.servers.memory | has("environment") | not' /etc/opencode/opencode.json >/dev/null ||
 	fail "the memory server's config pins its environment"
 [ -s /home/agent/.config/gh/config.yml ] || fail "gh has no config.yml beside the mounted login"
+# /etc/opencode outranks the user's settings file, which decides experimental
+# (automations, subagent_depth) and compaction: no managed file may set them.
+{ ! grep -qE '^ *"(experimental|compaction)"' /etc/opencode/opencode.jsonc &&
+	jq -e 'has("experimental") or has("compaction") | not' /etc/opencode/opencode.json >/dev/null; } ||
+	fail "/etc/opencode sets experimental or compaction, which the user's settings file then cannot change"
 # No key is mounted here: the server must stop at the key, not at its own options.
 mapfile -t mcp < <(jq -r '.mcp.servers.bugzilla.command[]' /etc/opencode/opencode.json)
 out=$("${mcp[@]}" </dev/null 2>&1 || true)

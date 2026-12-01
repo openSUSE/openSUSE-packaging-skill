@@ -1167,10 +1167,35 @@ gstage="$(awk '/^FROM .* AS geectl$/ {s = 1; next} /^FROM / {s = 0} s' "$df")"
   && [ "$(grep -n 'sha256sum -c' "$df" | cut -d: -f1)" -lt "$(grep -n 'tar -xzf "$asset"' "$df" | cut -d: -f1)" ] \
   && pass "the tarball is verified against the pinned sum before it is unpacked" \
   || fail "the geectl tarball is not checked against the pinned sum"
+# /etc/opencode outranks the user's settings file, and opencode reads the whole
+# experimental object from the highest layer that has one: the image sets neither
+# experimental nor compaction, so the settings file decides both.
+ocjsonc="$HERE/../contrib/harness/opencode-v2/opencode.jsonc"
+ocsed="$(grep -o "^RUN sed -i '[^']*' /etc/opencode/opencode.jsonc" "$df" | cut -d"'" -f2)"
+jq -e 'has("experimental") or has("compaction") | not' "$HERE/../contrib/container/opencode.json" > /dev/null \
+  && [ -n "$ocsed" ] && grep -q '^ *"experimental"' "$ocjsonc" \
+  && ! sed "$ocsed" "$ocjsonc" | grep -qE '^ *"(experimental|compaction)"' \
+  && pass "the image's /etc/opencode sets neither experimental nor compaction" \
+  || fail "the image sets experimental or compaction above the settings file"
+# up keeps the user's own experimental and compaction and fills in only what is missing.
+upconf="$(sed -n "/^upconf='$/,/^'$/p" "$SC" | sed '1d;$d')"
+[ -n "$upconf" ] \
+  && [ "$(jq -c --arg m '' "$upconf" <<<'{"experimental":{"automations":false},"compaction":{"auto":false},"model":"a/b"}')" \
+    = '{"experimental":{"automations":false},"compaction":{"auto":false},"model":"a/b"}' ] \
+  && [ "$(jq -c --arg m '' "$upconf" <<<'{}')" \
+    = '{"experimental":{"subagent_depth":2,"automations":true},"compaction":{"auto":true,"background":true}}' ] \
+  && pass "up keeps the user's own experimental and compaction settings and fills in only what is missing" \
+  || fail "up's settings filter: $upconf"
 ! grep -qF "$N-model" <<<"$out" && grep -qF MODEL-SECRET-6 "$FIX/imported" \
   && grep -q "^exec -i $N-obs-agent opencode auth import --server http://127.0.0.1:4096$" "$FIX/podman-calls" \
   && pass "the model credential is imported through a pipe, not mounted" \
   || fail "the model import: $(grep 'auth import' "$FIX/podman-calls")"
+# The settings file decides experimental and compaction; up gives it the
+# container's defaults where it has none.
+jq -e '.experimental == {subagent_depth: 2, automations: true} and .compaction == {auto: true, background: true}' \
+  "$work/config/skill-container/$N/opencode.json" > /dev/null \
+  && pass "up gives the settings file automations, subagent_depth 2 and background compaction" \
+  || fail "the settings file after up: $(cat "$work/config/skill-container/$N/opencode.json")"
 [ "$(jq -r .model "$work/config/skill-container/$N/opencode.json")" = prov/model ] \
   && pass "the model choice is in the user config" || fail "the user config"
 [ -z "$(leaks "$FIX/podman-calls")" ] && [ -z "$(leaks <<<"$out")" ] && ! grep -qF "$pw" <<<"$out" \

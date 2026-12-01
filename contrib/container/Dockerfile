@@ -63,6 +63,13 @@ COPY --from=geectl /usr/local/bin/geectl /usr/local/bin/geectl
 COPY opencode.json /etc/opencode/
 COPY image-check /usr/local/bin/
 
+# opencode reads the whole "experimental" object from the highest layer that has
+# one, and /etc/opencode outranks your settings file: the harness's is taken out,
+# so that experimental (subagent_depth, automations) and compaction come from the
+# settings file `up` seeds, where you can change them.
+RUN sed -i '/^  "experimental": {/d' /etc/opencode/opencode.jsonc \
+    && ! grep -q '^ *"experimental"' /etc/opencode/opencode.jsonc
+
 # opencode drops an agent file whose frontmatter it cannot read, and the playbooks
 # carry another harness's: each gets a wrapper that points at it.
 RUN set -eu; skill=/etc/opencode/skills/opensuse-packaging; mkdir /etc/opencode/agent; \
