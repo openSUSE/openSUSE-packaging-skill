@@ -1,7 +1,7 @@
 # Request text — SR and PR messages, replies to reviewers, comments
 
 What a reviewer reads of your work besides the diff. Every piece is written for a person
-scanning a queue: short, specific, and free of your own work notes.
+scanning a queue: short, specific, and free of your own work notes (pr-guard `request-message` refuses a work note).
 
 ## SR and PR messages
 

@@ -16,7 +16,7 @@ Call osc exactly as below: don't guess a form and don't run `osc <cmd> --help`. 
 - **Maintained products only through `osc mbranch` + `osc mr`** (or a `home:` branch + `osc sr`) — never a commit, an `osc api` write or another direct write (copypac, linkpac, aggregatepac, rdelete, undelete, a meta `-F`/`-e`) into a `*:Update` or maintenance project: `references/maintenance-updates.md` "Maintenance updates (Backports / Leap)".
 - **Non-interactive forms only** — without a TTY a prompt hangs or takes its default:
   - `osc ci -m MSG`, never a bare `osc ci` (it opens an editor);
-  - `osc sr … -s ID` names the one request to supersede; never `--yes`, which supersedes every open request from the same source, other people's included (`references/submit-watch.md` "Triaging your declined submit requests"), and never an answer piped in (`echo y | osc sr`): pr-guard refuses it;
+  - `osc sr … -s ID` names the one request to supersede; never `--yes` — pr-guard `osc-yes` refuses it (`references/submit-watch.md` "Triaging your declined submit requests") — and never an answer piped in (`echo y | osc sr`);
   - a long job runs in the background as `CMD </dev/null >LOG 2>&1 &`, so a prompt fails instead of waiting;
   - find a running build with `pgrep -f '[o]sc build'`: the brackets keep the pattern from matching the shell that runs it.
 
@@ -61,7 +61,7 @@ Call osc exactly as below: don't guess a form and don't run `osc <cmd> --help`. 
 
 ## Requests
 
-- `osc sr SRC_PRJ SRC_PKG DST_PRJ [DST_PKG] -m MSG` (submitrequest) — file a submit request; `-m "$(cat FILE)"` for shell safety (quotes, `$` and backticks in the text), with FILE written in an earlier call: the pr-guard hook reads it and holds it to one headline of ≤160 characters of prose with no work notes (`references/request-text.md` "SR and PR messages"); `-s ID` / `--supersede ID` replaces exactly that one; never `--yes` ("Tool discipline" above). From a checkout, `osc sr DST_PRJ -m MSG`. From a `home:<you>:<sub>` project always add `--cleanup` (OBS deletes the branch on accept; pr-guard refuses the SR without it); never from a devel project.
+- `osc sr SRC_PRJ SRC_PKG DST_PRJ [DST_PKG] -m MSG` (submitrequest) — file a submit request; `-m "$(cat FILE)"` for shell safety (quotes, `$` and backticks in the text), with FILE written in an earlier call: the pr-guard hook reads it and holds it to one headline of ≤160 characters of prose with no work notes (`references/request-text.md` "SR and PR messages"); `-s ID` / `--supersede ID` replaces exactly that one; never `--yes` ("Tool discipline" above). From a checkout, `osc sr DST_PRJ -m MSG`. From a `home:<you>:<sub>` project always add `--cleanup` — pr-guard `sr-cleanup` refuses the SR without it; never from a devel project.
 - `osc creq -a change_devel PRJ PKG DEVEL_PRJ [DEVEL_PKG] -m MSG` (createrequest) · `osc changedevelrequest PRJ PKG DEVEL_PRJ -m MSG` — change a package's devel project.
 - `osc deletereq PRJ PKG -m MSG` (deleterequest) — request deletion.
 - `osc mr [SRC_PRJ [PKGS RELEASE_PRJ]] -m MSG` (maintenancerequest) — maintenance incident request; `-s ID` supersedes exactly that one.
