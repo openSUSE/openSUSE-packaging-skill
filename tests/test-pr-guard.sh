@@ -1411,11 +1411,14 @@ case_ request-api-list              2 retired-osc "an osc command"
 case_ request-sr-supersede          2 retired-osc "an osc command"
 
 echo "--- geectl"
-# A filing into Backports is refused. A filing naming Factory as its target,
-# and a foreign-arch local build, are not refused here: geectl itself refuses
-# them (its Factory devel check and its UnsupportedArch).
+# A filing into Backports is refused. A filing naming Factory as its target is
+# not refused here: geectl's own Factory devel check refuses it.
 case_ geectl-backports            2 backports "a geectl request to openSUSE:Backports:SLE-16.x"
 case_ geectl-backports-refile     2 backports "a geectl request to openSUSE:Backports:SLE-16.x"
+# A local build or chroot for an --arch the host does not run natively is emulated.
+case_ geectl-build-emulated       2 emulated-build "a geectl local-build build for x86_64 on aarch64"
+case_ geectl-chroot-emulated      2 emulated-build "a geectl local-build chroot for riscv64 on aarch64"
+case_ geectl-build-native         0 - ""
 # Maintenance and update projects take no direct write, by commit or by a remote leaf;
 # a target the guard cannot place is refused too.
 case_ geectl-maintenance-write    2 maintenance-write "a geectl remote set-project-meta into openSUSE:Maintenance:12345"

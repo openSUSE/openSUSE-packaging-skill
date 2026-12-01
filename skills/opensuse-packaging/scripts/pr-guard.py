@@ -15,7 +15,8 @@ target-gate.sh stamp or into the skill's state directory (gate.sh's stamps;
 only the pinned gate.sh writes there; in a call that names that directory,
 any write the guard cannot place), post a comment, review or request message
 with a line or list item that starts with "merge ok" or "@group : approve",
-run an emulated geectl local-build, file a request against the
+run a geectl local-build build or chroot for an --arch the host does not
+run natively (emulated), file a request against the
 scmsync'd openSUSE:Backports:SLE-16.x projects, file a submit
 request that targets openSUSE:Factory directly,
 file a submit request to a project other than the package's devel project in
