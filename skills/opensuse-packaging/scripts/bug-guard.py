@@ -27,7 +27,9 @@ Usage: bug-guard.py < EVENT
          "bugzilla_<tool>".
 
 Environment:
-  BUG_GUARD_OBS_USER  your OBS account (default: $GEECTL_OBS_USERNAME)
+  BUG_GUARD_OBS_USER  your OBS account (default: $GEECTL_OBS_USERNAME, else
+                      the login `geectl remote whois` names; with API-key-only
+                      auth geectl cannot name it, so set one of the two)
 
 A failed or unreadable geectl lookup, lookups past 40 s in all, or a malformed
 event answers "ask", never "allow". geectl authenticates itself; no credential
@@ -83,7 +85,7 @@ def geectl(*args, text=False, missing=None):
     except (OSError, subprocess.TimeoutExpired) as e:
         raise Doubt(f"geectl {args[0]} could not run ({type(e).__name__})")
     if r.returncode != 0:
-        if missing is not None and r.returncode == 3:
+        if missing is not None and not_found(r):
             return missing
         raise Doubt(f"geectl {' '.join(args[:2])} failed (exit {r.returncode})")
     if text:
@@ -94,57 +96,88 @@ def geectl(*args, text=False, missing=None):
         raise Doubt(f"geectl {' '.join(args[:2])} did not parse")
 
 
+def not_found(r):
+    """Whether a failed geectl run is its not_found error: exit 3, and the
+    JSON error on stderr, when it is JSON, says not_found."""
+    if r.returncode != 3:
+        return False
+    try:
+        err = json.loads(r.stderr)
+    except ValueError:
+        return r.stderr.lstrip().startswith("error:")
+    err = err.get("error") if isinstance(err, dict) else None
+    return isinstance(err, dict) and err.get("code") == "not_found"
+
+
 def me():
     user = os.environ.get("BUG_GUARD_OBS_USER") or os.environ.get(
         "GEECTL_OBS_USERNAME", ""
     )
     user = user.strip()
-    if not user:
-        raise Doubt("cannot tell your OBS account")
-    return user
+    if user:
+        return user
+    try:
+        who = geectl("remote", "whois")
+    except Doubt as e:
+        raise Doubt(f"cannot tell your OBS account: set BUG_GUARD_OBS_USER ({e})")
+    login = who.get("login") if isinstance(who, dict) else None
+    if not isinstance(login, str) or not login.strip():
+        raise Doubt("cannot tell your OBS account: geectl remote whois named none")
+    return login.strip()
 
 
-def link_tag(data):
-    """(project, package, rev) a _link file names, else None."""
-    m = re.search(r"<link[^>]*project=\"([^\"]+)\"[^>]*package=\"([^\"]+)\"", data)
-    if not m:
+def link_tag(data, prj, pkg):
+    """(project, package, rev) a _link file names, rev "" when unpinned;
+    None when it is unreadable or patches its target, which only the
+    server can expand."""
+    data = re.sub(r"<!--.*?-->", "", data, flags=re.S)
+    m = re.search(r"<link\b([^>]*)>", data)
+    if not m or re.search(r"<(apply|add|delete|topadd)\b", data):
         return None
-    rev = re.search(r"\brev=\"([^\"]+)\"", data)
-    return m.group(1), m.group(2), rev.group(1) if rev else ""
+    attrs = dict(re.findall(r"(\w+)=\"([^\"]*)\"", m.group(1)))
+    return (
+        attrs.get("project") or prj,
+        attrs.get("package") or pkg,
+        attrs.get("rev", ""),
+    )
+
+
+def rev_args(rev):
+    return ("--rev", str(rev)) if rev else ()
 
 
 def listing(prj, pkg, rev, depth=0):
-    """(names, origin) of the package at rev: the .changes names of an
-    expanded listing, and (project, package, rev) the files actually come
-    from — the link target at its pin when the source is a _link, else the
-    package itself. `remote list-files` never expands a link, so one is
-    resolved by hand."""
-    payload = geectl("remote", "list-files", prj, pkg, "--rev", str(rev))
+    """{name: (project, package, rev)} of the package expanded at rev: where
+    each file is read from. `remote list-files` never expands a link, so one
+    is resolved by hand: the package's own files, over those of the link
+    target at its pin (its latest when unpinned)."""
+    payload = geectl("remote", "list-files", prj, pkg, *rev_args(rev))
     if not isinstance(payload, dict) or not isinstance(payload.get("files"), list):
         raise Doubt(f"the source listing of {prj}/{pkg} did not parse")
     names = [e.get("name") for e in payload["files"] if isinstance(e, dict)]
-    if "_link" in names:
-        if depth >= 5:
-            raise Doubt(f"a _link chain past 5 in {prj}/{pkg}")
-        tag = link_tag(
-            geectl(
-                "remote",
-                "cat",
-                "--rev",
-                str(rev),
-                "--format",
-                "text",
-                prj,
-                pkg,
-                "_link",
-                text=True,
-            )
-        )
-        if tag is None:
-            raise Doubt(f"an unreadable _link in {prj}/{pkg}")
-        tprj, tpkg, trev = tag
-        return listing(tprj, tpkg, trev or rev, depth + 1)
-    return names, (prj, pkg, rev)
+    own = {n: (prj, pkg, rev) for n in names if isinstance(n, str) and n != "_link"}
+    if "_link" not in names:
+        return own
+    if depth >= 5:
+        raise Doubt(f"a _link chain past 5 in {prj}/{pkg}")
+    data = geectl(
+        "remote",
+        "cat",
+        *rev_args(rev),
+        "--format",
+        "text",
+        prj,
+        pkg,
+        "_link",
+        text=True,
+    )
+    tag = link_tag(data, prj, pkg)
+    if tag is None:
+        raise Doubt(f"the _link in {prj}/{pkg} is unreadable or patches its target")
+    tprj, tpkg, trev = tag
+    files = listing(tprj, tpkg, trev, depth + 1)
+    files.update(own)
+    return files
 
 
 def check_request(n, user):
@@ -193,15 +226,13 @@ def added_changes(req, n):
         tpkg = a.get("target_package") or spkg
         info = a.get("acceptinfo") or {}
         orev = info.get("osrcmd5")
-        names, (oprj, opkg, orev2) = listing(sprj, spkg, rev)
-        for name in names:
+        for name, (oprj, opkg, orev2) in listing(sprj, spkg, rev).items():
             if not name.endswith(".changes"):
                 continue
             new = geectl(
                 "remote",
                 "cat",
-                "--rev",
-                str(orev2),
+                *rev_args(orev2),
                 "--format",
                 "text",
                 oprj,
