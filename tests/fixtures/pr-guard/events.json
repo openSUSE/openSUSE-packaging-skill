@@ -12672,5 +12672,82 @@
       "command": "geectl request change-review-state 1390004 accepted"
     },
     "cwd": "@PLAIN@"
+  },
+  "geectl-unknown-live": {
+    "tool_name": "Bash",
+    "tool_input": {
+      "command": "geectl remote frobnicate home:tester:x pkg --live"
+    },
+    "cwd": "@PLAIN@"
+  },
+  "geectl-unknown-dry": {
+    "tool_name": "Bash",
+    "tool_input": {
+      "command": "geectl remote frobnicate home:tester:x pkg"
+    },
+    "cwd": "@PLAIN@"
+  },
+  "geectl-known-live": {
+    "tool_name": "Bash",
+    "tool_input": {
+      "command": "geectl remote lock home:tester:x pkg --comment parked --live"
+    },
+    "cwd": "@PLAIN@"
+  },
+  "geectl-new-leaf-live": {
+    "tool_name": "Bash",
+    "tool_input": {
+      "command": "geectl prjconf clean home:tester:x --live"
+    },
+    "cwd": "@PLAIN@"
+  },
+  "geectl-build-comment": {
+    "tool_name": "Bash",
+    "tool_input": {
+      "command": "geectl gitea build-comment --project home:tester:branches:devel:tools --package termit gitea:tester/termit#4 --live"
+    },
+    "cwd": "@PLAIN@"
+  },
+  "geectl-cleanup-forks-live": {
+    "tool_name": "Bash",
+    "tool_input": {
+      "command": "geectl gitea cleanup-forks --live"
+    },
+    "cwd": "@PLAIN@"
+  },
+  "geectl-cleanup-forks-dry": {
+    "tool_name": "Bash",
+    "tool_input": {
+      "command": "geectl gitea cleanup-forks"
+    },
+    "cwd": "@PLAIN@"
+  },
+  "geectl-branch-create": {
+    "tool_name": "Bash",
+    "tool_input": {
+      "command": "geectl branch create --project devel:tools --package termit --live"
+    },
+    "cwd": "@PLAIN@"
+  },
+  "geectl-branch-create-maint": {
+    "tool_name": "Bash",
+    "tool_input": {
+      "command": "geectl branch create --project devel:tools --package termit --target-project openSUSE:Maintenance:12345 --live"
+    },
+    "cwd": "@PLAIN@"
+  },
+  "geectl-import-oscrc": {
+    "tool_name": "Bash",
+    "tool_input": {
+      "command": "geectl config import-oscrc --live"
+    },
+    "cwd": "@PLAIN@"
+  },
+  "geectl-import-oscrc-dry": {
+    "tool_name": "Bash",
+    "tool_input": {
+      "command": "geectl config import-oscrc"
+    },
+    "cwd": "@PLAIN@"
   }
 }

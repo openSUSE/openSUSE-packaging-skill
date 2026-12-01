@@ -70,7 +70,7 @@ The agent's own commands (not the scripts or program code they run) are also
 refused when they read a credential file (tea's, geectl's, osc's, gh's, netrc,
 git's credential stores, osc's cookie jar, an MCP server's api-key, the
 opencode server's service.json) other than by
-listing it, set or run an askpass program, run one of the tools' own secret
+listing it, or osc's through geectl config import-oscrc, set or run an askpass program, run one of the tools' own secret
 printers (gh auth, tea login helper/edit, git-obs login list, git credential
 helpers, secret-tool, geectl remote create-token),
 put a credential on an HTTP tool's, tea api's or git-obs api's command line,
@@ -109,7 +109,8 @@ build recorded; a review recorded with gate.sh from a call the event names no
 changes-review agent for (agent_type: the harness sets it, the model cannot), or
 gate.sh arguments it cannot read where that review option could stand; a
 recursive rm, or a find -delete with no name test, of two or more geectl
-checkouts at once (one per rm passes). A commit after the call writes into its
+checkouts at once (one per rm passes); geectl gitea cleanup-forks --live, and
+a --live run of a geectl leaf the guard does not know. A commit after the call writes into its
 checkout, and a submit after a write that can change what OBS holds (a
 commit, a script, a write into a checkout), are refused: the agent splits the
 call. A failed lookup there asks too, and so does an eval or trap string it cannot

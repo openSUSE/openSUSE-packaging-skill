@@ -1416,6 +1416,20 @@ case_ geectl-maintenance-commit   2 maintenance-commit "a geectl commit into ope
 case_ geectl-rebuild-package      0 - ""
 case_ geectl-restart-build        0 - ""
 case_ geectl-abort-build          0 - ""
+# A leaf the guard does not know asks with --live, since what it changes is
+# unknown; its dry run, and a known leaf's --live, pass.
+ask_ geectl-unknown-live          geectl-unknown-live "geectl remote frobnicate --live"
+case_ geectl-unknown-dry          0 - ""
+case_ geectl-known-live           0 - ""
+case_ geectl-new-leaf-live        0 - ""
+ask_ geectl-build-comment         comment "geectl gitea build-comment"
+ask_ geectl-cleanup-forks-live    cleanup-forks "geectl gitea cleanup-forks --live"
+case_ geectl-cleanup-forks-dry    0 - ""
+case_ geectl-branch-create        0 - ""
+case_ geectl-branch-create-maint  2 maintenance-write "a geectl branch create into openSUSE:Maintenance:12345"
+# Importing osc's config reads its credential file, dry run too.
+case_ geectl-import-oscrc         2 credential-read "geectl config import-oscrc reads osc's credential file"
+case_ geectl-import-oscrc-dry     2 credential-read "geectl config import-oscrc reads osc's credential file"
 
 echo "--- find -exec, watch and parallel run the command they carry"
 case_ find-exec-tea-merge        2 merge-tea     "tea PR merge"
