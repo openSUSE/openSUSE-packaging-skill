@@ -1416,11 +1416,22 @@ pys tracked "$work/t-scm"
   && pass "scmsync checkout, a failed listing: UNKNOWN, red" || { fail "scmsync listing failed: rc=$rc"; printf '%s\n' "$out" | sed 's/^/    /'; }
 rm "$O/fail-list"
 # Without .git there is no working copy at all: no tree, whatever the directory holds.
+# Each stray: the fixture's one change, run in the checkout.
+# shellcheck disable=SC2317,SC2329  # called by name from the loops below
+{
+stray_dir() { mkdir extra; }
+stray_dirfile() { mkdir extra && : > extra/x; }
+stray_dot() { : > .hidden.patch; }
+stray_link() { ln -s /etc/hostname fix2.patch; }
+stray_ignored() { printf 'build/\n' >> .gitignore && git add .gitignore && g commit -qm ign && mkdir build && : > build/a; }
+flag_assume() { printf 'y\n' >> .gitignore && git update-index --assume-unchanged .gitignore; }
+flag_skip() { ln -sf /etc/hostname link && git update-index --skip-worktree link; }
+}
 n=0
-for x in "mkdir extra" ": > .hidden.patch" "ln -s /etc/hostname fix2.patch"; do
+for x in stray_dir stray_dot stray_link; do
   n=$((n+1)); rm -rf "$work/t-scm"; mkdir -p "$work/t-scm"
   cp "$O/devel:example/scmpkg/scmpkg.spec" "$O/devel:example/scmpkg/scmpkg.changes" "$work/t-scm/"
-  ( cd "$work/t-scm" && eval "$x" )
+  ( cd "$work/t-scm" && "$x" )
   pys tracked "$work/t-scm"
   [ "$rc" = 0 ] && grep -qF "note: no geectl working copy, no tree to stamp" <<<"$out" \
     && pass "scmsync checkout without .git, case $n ($x): no tree" || { fail "scmsync stray $n: rc=$rc"; printf '%s\n' "$out" | sed 's/^/    /'; }
@@ -1438,9 +1449,8 @@ pys tracked "$work/t-scm"
 grep -qF "no tree to stamp: the checkout is at $(git -C "$work/t-scm" rev-parse HEAD | cut -c1-12), OBS synced devel:example/scmpkg at 0123456789ab" <<<"$out" \
   && pass "scmsync git checkout at another commit: no tree" || { fail "scmsync other commit"; printf '%s\n' "$out" | sed 's/^/    /'; }
 n=0
-for x in "mkdir extra && : > extra/x" ": > .hidden.patch" "ln -s /etc/hostname fix2.patch" \
-  "printf 'build/\n' >> .gitignore && git add .gitignore && g commit -qm ign && mkdir build && : > build/a"; do
-  n=$((n+1)); scmgit "$work/t-scm"; ( cd "$work/t-scm" && eval "$x" ) || fail "stray fixture $n"
+for x in stray_dirfile stray_dot stray_link stray_ignored; do
+  n=$((n+1)); scmgit "$work/t-scm"; ( cd "$work/t-scm" && "$x" ) || fail "stray fixture $n"
   printf 'mtime: 1\ncommit: %s\n' "$(git -C "$work/t-scm" rev-parse HEAD)" > "$O/devel:example/scmpkg/_scmsync.obsinfo"
   pys tracked "$work/t-scm"
   [ "$rc" = 0 ] && grep -qF "note: no tree to stamp: git sees what the commit lacks" <<<"$out" \
@@ -1449,12 +1459,11 @@ done
 # An index flag hides an edit from git status: assume-unchanged (a lowercase tag)
 # on a tracked dotfile, skip-worktree (S) on a tracked symlink.
 n=0
-for x in "printf 'y\n' >> .gitignore && git update-index --assume-unchanged .gitignore" \
-  "ln -sf /etc/hostname link && git update-index --skip-worktree link"; do
+for x in flag_assume flag_skip; do
   n=$((n+1)); scmgit "$work/t-scm"
   ( cd "$work/t-scm" && ln -s scmpkg.spec link && git add link && g commit -qm link ) || fail "index flag fixture $n"
   printf 'mtime: 1\ncommit: %s\n' "$(git -C "$work/t-scm" rev-parse HEAD)" > "$O/devel:example/scmpkg/_scmsync.obsinfo"
-  ( cd "$work/t-scm" && eval "$x" ) || fail "index flag fixture $n"
+  ( cd "$work/t-scm" && "$x" ) || fail "index flag fixture $n"
   [ -z "$(git -C "$work/t-scm" status --porcelain -- .)" ] || fail "index flag fixture $n: git status sees it"
   pys tracked "$work/t-scm"
   [ "$rc" = 0 ] && grep -qF "note: no tree to stamp: git's index hides changes to $( [ $n = 1 ] && echo .gitignore || echo link ) (assume-unchanged or skip-worktree)" <<<"$out" \
