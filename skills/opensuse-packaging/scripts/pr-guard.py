@@ -3,7 +3,8 @@
 
 Reads one tool-call event on stdin and refuses (exit 2) a call that would open,
 update or merge a pool/ PR outside pool-pr.sh, merge any src.opensuse.org PR
-(tea, git-obs, a merge URL on pool, or elsewhere an API call that does not
+(tea, git-obs, a merge or approve by geectl's pull-request leaves in program
+code or a written script, a merge URL on pool, or elsewhere an API call that does not
 provably only read; gh is not judged), push to a branch that heads an open pool
 PR (where git runs and where a GIT_DIR or GIT_WORK_TREE assigned on git itself
 places it; any other setting of those, GIT_COMMON_DIR or GIT_CONFIG* in the
