@@ -93,7 +93,14 @@ start by systemd is not `up`: see "Limits".
 `install` writes its drop-in (the work directory, where it is mounted, the
 image, and the name and e-mail address of your git configuration, without which git
 commits nothing in the container), the state the launcher reads, and seeds the memory
-volume; it refuses
+volume. The drop-in also carries your changelog identity, the name and address geectl
+writes into a `.changes` entry, as `VC_REALNAME` and `VC_MAILADDR`: taken from those two
+variables when both are set where you run `install`, else from the `[identity]` section
+(`name`, `email`) of `~/.config/geectl/config.toml`, read through `geectl config show`
+(the geectl on the launcher's `PATH`, see below). It is never taken from git or the OBS
+account, whose address may be another; without one `install` says so and geectl in the
+container falls back to the OBS account. A later `install` takes the current one. It
+refuses
 until `~/.local/bin/skill-container` is an identical copy of the launcher you
 run, so the update timer and your shell run the code you reviewed. Copy it
 and its `systemd/` directory there yourself: `install` takes the units from
@@ -272,7 +279,18 @@ own.
 The image no longer holds osc or git-obs, and geectl now has a src.opensuse.org login
 of its own. Copy the launcher and its `systemd/` directory to `~/.local/bin` again, run
 `secrets` with `GEECTL_GITEA_TOKEN` (or `GEECTL_GITEA_TOKEN_FILE`) set beside the
-geectl api.opensuse.org login, then `install` and `up` each instance. The token needs
+geectl api.opensuse.org login, then `install` and `up` each instance. For the name and
+address of your `.changes` entries, give geectl an identity before `install`, which
+copies it into the instance:
+
+```
+[identity]
+name = "Your Name"
+email = "you@example.org"
+```
+
+in `~/.config/geectl/config.toml`, or `VC_REALNAME` and `VC_MAILADDR` set where you run
+`install`. The token needs
 the `read:issue` scope for the pull-request search, and what the agent does with it on
 src.opensuse.org besides. `image-check` cannot try a login: the build has none. The
 first `geectl gitea whoami` and `geectl request search --creator <you>` in the container
