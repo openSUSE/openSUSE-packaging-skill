@@ -75,6 +75,7 @@ Call geectl exactly as below: don't guess a form and don't run `geectl <cmd> --h
 - `geectl build download-binary --output PATH PRJ PKG REPO ARCH FILE` — download one built file.
 - `geectl build download-binary --all --output DIR PRJ PKG REPO ARCH` — download every listed binary into the directory.
 - `geectl build whatdependson PRJ PKG REPO ARCH` — reverse build deps (`scripts/rdeps.sh` wraps it).
+- `geectl build check-sonames [RPMS]...` — audit built RPMs for the cross-version soname trap: a versioned symlink whose name is not the SONAME; without `--build-root`, the newest local-build root’s built RPMs are audited instead; `--against <SET>` also reports paths owned by packages in both sets.
 - `geectl local-build service-run --service source_validator DIR --live` — the validator gate. `--mode manualrun` runs the `mode="manual"` services; `--mode precommit` the precommit gate. `--mode runall` is refused (no such mode).
 - `geectl local-build precommit DIR --live` — run the precommit gate directly.
 - `geectl remote create-token --operation OP --project PRJ --package PKG --live` — a trigger token (e.g. for Gitea PR builds). The maintainer runs it: it prints the token's secret, so an agent never does, in any spelling.
@@ -91,6 +92,7 @@ Call geectl exactly as below: don't guess a form and don't run `geectl <cmd> --h
 - `geectl maintenance maintained-instances --package PKG` — lists the maintained products carrying the package, branches nothing.
 - `geectl maintenance maintenance-branch --package PKG [--target-project TGT_PRJ] --live` — branch every maintained product's copy of the package.
 - `geectl request search --creator USER --state new --state review --type submit [--project PRJ] [--package PKG]` — list requests; `--request-id ID`, `--source-project PRJ`, `--target-project PRJ`, `--since DATE`, `--limit N`, `--reviewer USER` narrow it. With no `--state` only new, review and declined requests are listed.
+- `geectl request forward-check [PACKAGES]...` — check whether a devel package’s current sources are already on their way to Factory, and who may forward them: one verdict per package, from the open forwards, the Factory copy and the maintainer roles; one `<project> <package>` pair, or `--batch FILE`, or `--mine [--since DATE] [--user U]`; file a forward only on DUE, or on MINE-DECLINED once the decline is fixed.
 - `geectl request show ID` · `geectl request log ID` · `geectl request diff ID [--xml]` — one request · its history · its diff.
 - `geectl request list-comments ID` — a request's comments.
 - `geectl request add-comment --comment TEXT [--parent COMMENT_ID] ID --live` — post one, `--parent` as a reply in that thread; `--comment "$(cat FILE)"` for the same shell safety as `--description` (`references/request-text.md` "Answering a reviewer").
