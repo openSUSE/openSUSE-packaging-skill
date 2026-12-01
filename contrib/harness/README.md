@@ -468,7 +468,8 @@ The guard keeps every agent from opening, updating or merging a `pool/` PR on
 src.opensuse.org outside `pool-pr.sh` (through `tea`, `git-obs` or `git obs`, or the API),
 merging any other src.opensuse.org PR the same ways (`gh` is not judged; a merge URL on a
 pool or unnamed repository is refused however it is sent, and elsewhere counts unless the
-call provably only reads), pushing to a branch that heads an open pool PR or to
+call provably only reads; a `geectl pull-request merge` or `approve` in program code or a
+script written with Write or Edit is refused on any reference), pushing to a branch that heads an open pool PR or to
 src.opensuse.org over HTTPS (a token would carry it; SSH carries the login), writing a
 `target-gate.sh` stamp or into the state directory `~/.local/state/opensuse-packaging/`
 (`gate.sh`'s stamps), posting a comment, review or request message with a line that starts
