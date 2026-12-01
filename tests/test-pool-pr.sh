@@ -132,6 +132,8 @@ path=$1
 printf 'api %s %s %s\n' "$m" "$path" "$data" >> "$EV"
 # A failure tea reports: exit 1 and one ERROR line.
 [ "${FAKE_API_FAIL:-}" = "$m" ] && { echo "ERROR: 409 Conflict: b'{\"message\":\"refused\"}'" >&2; exit 1; }
+# Or exit 1 with the server's answer alone, on stdout.
+[ "${FAKE_API_FAIL:-}" = "$m-body" ] && { echo '{"message": "refused by the forge"}'; exit 1; }
 case "$m $path" in
   POST*) if [ -n "${FAKE_RESP:-}" ]; then echo "$FAKE_RESP"
          else echo '{"number": 12, "html_url": "https://src.opensuse.org/pool/foo/pulls/12"}'; fi;;
@@ -288,6 +290,8 @@ pp push-fails 6 "push to tester/foo:$NEWHEAD failed" FAKE_PUSH_RC=1 -- "$C"
 [ "$(n_of '^(api POST|edit) ')" = 0 ] && pass "push-fails: no PR opened over a failed push" || fail "push-fails: PR written"
 pp post-rejected 6 "PR POST rejected" 'FAKE_RESP={"message": "pull request already exists"}' -- "$C"
 pp post-http-error 6 "PR POST failed: ERROR: 409 Conflict" FAKE_API_FAIL=POST -- "$C"
+# tea may report an HTTP error by its exit status, by its answer, or both.
+pp post-error-exit-body 6 'PR POST failed: {"message": "refused by the forge"}' FAKE_API_FAIL=POST-body -- "$C"
 pp lfs-push-fails 6 "LFS object push to tester/foo failed" "FAKE_OID=$OID" "FAKE_GIT_FAIL=lfs push" -- "$C"
 nopush lfs-push-fails
 # A fork error is shown, then the push decides; geectl reuses an existing fork.

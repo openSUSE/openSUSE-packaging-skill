@@ -89,10 +89,11 @@ trap 'rm -rf "$tmpd"' EXIT
 # The forge user, through geectl: the token owner of the configured Gitea
 # instance. The PR create goes through tea (geectl opens a PR only from a
 # checkout of its own), run in the clone so that it takes the login of its
-# origin, not tea's default one. tea exits 0 on an HTTP error: the caller
-# reads the answer.
+# origin, not tea's default one. Whether tea reports an HTTP error by its exit
+# status or only in its answer, the caller stops on either; gerr names the
+# error from tea's error stream, else from the answer $1.
 gapi() { (cd "$dir" && timeout 60 tea api --remote origin "$@") 2>"$tmpd/gerr"; }
-gerr() { local e; e=$(tail -1 "$tmpd/gerr"); echo "${e:-no usable answer}"; }
+gerr() { local e; e=$(tail -1 "$tmpd/gerr"); [ -n "$e" ] || e=$(printf '%s' "${1-}" | head -c 300); echo "${e:-no usable answer}"; }
 user=$(timeout 60 geectl --format json gitea whoami 2>"$tmpd/gerr" | python3 -I -c 'import json,sys; u=json.load(sys.stdin).get("login"); assert isinstance(u, str) and u; print(u)' 2>/dev/null) \
   || { echo "could not read your src.opensuse.org user through geectl: $(gerr) — nothing pushed" >&2; exit 6; }
 
@@ -261,7 +262,7 @@ else
     "$user:$head" "$base" "$title" "$body")
   method=POST; url="$api/pulls"
   resp=$(gapi -X "$method" --data "$payload" "$url") \
-    || { echo "PR $method failed: $(gerr) — $hrepo:$head is pushed; re-run to finish" >&2; exit 6; }
+    || { echo "PR $method failed: $(gerr "$resp") — $hrepo:$head is pushed; re-run to finish" >&2; exit 6; }
   pr=$(printf '%s' "$resp" | python3 -I -c 'import json,sys; d=json.load(sys.stdin); print(int(d["number"])); print(d["html_url"])' 2>/dev/null) \
     || { echo "PR $method rejected: $(printf '%s' "$resp" | head -c 300)" >&2; exit 6; }
   { read -r num; read -r purl; } <<<"$pr"
