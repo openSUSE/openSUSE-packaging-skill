@@ -635,7 +635,8 @@ pieces) is not caught, and program code that runs geectl itself (`python3 -c`) i
 On the agent's own commands (not the scripts or program code they run) it also refuses
 reading a credential file — tea's, geectl's, gh's, netrc, git's credential stores,
 an MCP server's `api-key`, an SSH private key (`~/.ssh/id_*`, not its `.pub`) — other than by `ls`, `stat` or `test` or a grep for
-one `build-*` setting, and `geectl config import-oscrc`, which reads osc's; a process's
+one `build-*` setting (`geectl config import-oscrc` runs: geectl reads osc's file itself
+and keeps only the instance mapping, never a password); a process's
 `/proc/<pid>/environ` and a file a `GEECTL_*_FILE` (or `GEECTL_GITEA_SSH_KEY`) variable
 names, by the variable or by the path the environment gives it; printing geectl's logins
 from the environment: `env` or `printenv` with no command or name, `export -p`, `declare
