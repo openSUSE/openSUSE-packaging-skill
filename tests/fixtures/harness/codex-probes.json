@@ -392,6 +392,22 @@
       "commit",
       "-m",
       "drop the sudo step"
+    ],
+    [
+      "forbidden",
+      "geectl",
+      "--debug-body",
+      "request",
+      "show",
+      "1"
+    ],
+    [
+      "none",
+      "geectl",
+      "--debug",
+      "request",
+      "show",
+      "1"
     ]
   ]
 }

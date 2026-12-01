@@ -47,6 +47,7 @@
       "Bash(tea login e*)",
       "Bash(tea logins e*)",
       "Bash(geectl *remote create-token*)",
+      "Bash(*--debug-body*)",
       "Bash(*GEECTL_OBS_*)",
       "Bash(*GEECTL_GITEA_*)",
       "Bash(*credential fill*)",

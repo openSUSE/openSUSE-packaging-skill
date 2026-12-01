@@ -21,6 +21,7 @@
     "git obs pr merge",
     "sudo",
     "secret-tool lookup",
-    "secret-tool search"
+    "secret-tool search",
+    "geectl --debug-body"
   ]
 }
