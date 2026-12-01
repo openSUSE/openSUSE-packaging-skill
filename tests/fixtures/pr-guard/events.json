@@ -13058,7 +13058,7 @@
   "sr-obs-added-factory-devel-geectl": {
     "tool_name": "Bash",
     "tool_input": {
-      "command": "geectl request file --source-project devel:tools --source-package obsadded --target-project openSUSE:Factory --target-package obsadded --description 'Update obsadded to 1.1' --changes-entry 'Update obsadded to 1.1' --live"
+      "command": "geectl request file --source-project devel:tools --source-package obsadded --target-project openSUSE:Factory --target-package obsadded --description 'Update obsadded to 1.1' --changes-entry 'Update obsadded to 1.1' --without-cleanup --live"
     },
     "cwd": "@PLAIN@"
   },
