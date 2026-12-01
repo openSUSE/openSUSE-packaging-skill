@@ -50,8 +50,8 @@ for _f in "$FIX"/secrets/*-server-password; do
   *"$_pw"*) printf '%s\n' "${0##*/}" >> "$FIX/env-leak" ;;
   esac
 done
-# What secrets stored as geectl's password: by its value, whatever it looks like.
-for _f in "$FIX"/secrets/*-geectl-obs-password; do
+# What secrets stored as geectl's password and token: by value, whatever it looks like.
+for _f in "$FIX"/secrets/*-geectl-obs-password "$FIX"/secrets/*-geectl-gitea-token; do
   [ -s "$_f" ] || continue
   _pw=$(< "$_f")
   case "$(/usr/bin/env) $*" in
@@ -460,7 +460,7 @@ approval() {
 # its commands among the checked ones alone: one it takes from elsewhere fails.
 ownpath="$tools/bin"
 callerpath="$tools/evilbin:$tools/userbin:$PATH"
-scenv=(env -u OPENCODE -u OPENCODE_PASSWORD XDG_CONFIG_HOME="$work/config" XDG_RUNTIME_DIR="$work/run" GEECTL_OBS_USERNAME=packager GEECTL_OBS_PASSWORD=OBS-SECRET-1
+scenv=(env -u OPENCODE -u OPENCODE_PASSWORD XDG_CONFIG_HOME="$work/config" XDG_RUNTIME_DIR="$work/run" GEECTL_OBS_USERNAME=packager GEECTL_OBS_PASSWORD=OBS-SECRET-1 GEECTL_GITEA_TOKEN=GITEA-SECRET-2
   "SKILL_CONTAINER_NAME=$N" "SKILL_CONTAINER_PATH=$ownpath" PATH="$callerpath")
 sc() { "${scenv[@]}" HOME="${SC_HOME:-$work/home}" bash "$SC" "$@"; }
 # A command on a terminal of its own, whose output a pipe reads: attach wants one.
@@ -492,7 +492,7 @@ pwfiles() {
 }
 # The files that hold a made-up login and are not the fixtures: those the
 # launcher left, in the temporary directories or beside what it reads.
-fixtures=("$work/config/tea/config.yml" "$work/config/mcp-bugzilla/api-key"
+fixtures=("$work/config/tea/config.yml" "$work/config/mcp-bugzilla/api-key" "$work/gitea-token"
   "$work/planted/key" "$work/mem-key/memory.json" "$work/mem-mixed/memory.json" "$tools/userbin/opencode")
 leakfiles() {
   {
@@ -579,8 +579,8 @@ out="$(GH_CONFIG_DIR="$FIX/ghalt" sc secrets --model-auth prov 2>&1)"; rc=$?
   || fail "secrets with GH_CONFIG_DIR: rc=$rc $(leaks <<<"$out" | wc -l) $(secret github | sed 's/token:.*/token: …/')"
 
 out="$(sc secrets --model-auth prov 2>&1)"; rc=$?
-[ "$rc" = 0 ] && [ "$out" = "$(printf '%s\n' $N-geectl-obs-username $N-geectl-obs-password $N-tea $N-github $N-model $N-bugzilla $N-ssh)" ] \
-  && pass "secrets prints the seven names only" || fail "secrets: rc=$rc $out"
+[ "$rc" = 0 ] && [ "$out" = "$(printf '%s\n' $N-geectl-obs-username $N-geectl-obs-password $N-geectl-gitea-token $N-tea $N-github $N-model $N-bugzilla $N-ssh)" ] \
+  && pass "secrets prints the eight names only" || fail "secrets: rc=$rc $out"
 # The SSH key: made by the first run, with no file of it left behind.
 key1="$(secret ssh)"
 grep -q 'BEGIN OPENSSH PRIVATE KEY' <<<"$key1" && [ -z "$(find "$work/run" -name 'tmp.*')" ] \
@@ -626,6 +626,8 @@ out="$(GH_CONFIG_DIR="$FIX/ghalt" sc secrets --model-auth prov --ssh-key "$work/
 [ "$(secret geectl-obs-username)" = packager ] \
   && [ "$(secret geectl-obs-password)" = OBS-SECRET-1 ] \
   && pass "geectl reads its secret: the one login" || fail "the geectl secret"
+[ "$(secret geectl-gitea-token)" = GITEA-SECRET-2 ] && pass "geectl's src.opensuse.org token is stored, without a newline" \
+  || fail "the geectl Gitea secret: $(secret geectl-gitea-token | wc -c) bytes"
 secret tea | grep -qF TEA-SECRET-4 && ! secret tea | grep -q 'TEA-OTHER\|example\.com\|preferences' \
   && secret tea | grep -q 'default: true' && pass "the tea secret holds the one login, as default" \
   || fail "the tea secret: $(secret tea | sed 's/token:.*/token: …/')"
@@ -696,6 +698,21 @@ mkdir "$work/pw-dir"
 out="$("${scenv[@]}" GEECTL_OBS_PASSWORD= GEECTL_OBS_PASSWORD_FILE="$work/pw-dir" HOME="$work/home" bash "$SC" secrets --model-auth prov 2>&1)"; rc=$?
 [ "$rc" != 0 ] && grep -qF "cannot read GEECTL_OBS_PASSWORD_FILE" <<<"$out" && [ -z "$(leaks <<<"$out")" ] && [ "$(stored)" = "$before" ] \
   && pass "a broken password file: nothing replaced, nothing quoted" || fail "broken password file: rc=$rc $out"
+# geectl's src.opensuse.org token: from the variable or its file, one word, never quoted.
+out="$("${scenv[@]}" GEECTL_GITEA_TOKEN= HOME="$work/home" bash "$SC" secrets --model-auth prov 2>&1)"; rc=$?
+[ "$rc" != 0 ] && grep -qF "geectl has no src.opensuse.org login" <<<"$out" && [ "$(stored)" = "$before" ] \
+  && pass "no geectl token for src.opensuse.org: nothing replaced" || fail "no geectl Gitea token: rc=$rc $out"
+out="$("${scenv[@]}" GEECTL_GITEA_TOKEN= GEECTL_GITEA_TOKEN_FILE="$work/pw-dir" HOME="$work/home" bash "$SC" secrets --model-auth prov 2>&1)"; rc=$?
+[ "$rc" != 0 ] && grep -qF "cannot read GEECTL_GITEA_TOKEN_FILE" <<<"$out" && [ -z "$(leaks <<<"$out")" ] && [ "$(stored)" = "$before" ] \
+  && pass "a broken token file: nothing replaced, nothing quoted" || fail "broken token file: rc=$rc $out"
+out="$("${scenv[@]}" "GEECTL_GITEA_TOKEN=GITEA-SECRET-3 x" HOME="$work/home" bash "$SC" secrets --model-auth prov 2>&1)"; rc=$?
+[ "$rc" != 0 ] && grep -qF "token is not one word" <<<"$out" && [ -z "$(leaks <<<"$out")" ] && [ "$(stored)" = "$before" ] \
+  && pass "a geectl token of two words: nothing replaced, nothing quoted" || fail "two-word token: rc=$rc $out"
+printf 'GITEA-SECRET-2\n' > "$work/gitea-token"
+out="$("${scenv[@]}" GEECTL_GITEA_TOKEN= GEECTL_GITEA_TOKEN_FILE="$work/gitea-token" HOME="$work/home" bash "$SC" secrets --model-auth prov 2>&1)"; rc=$?
+[ "$rc" = 0 ] && [ "$(secret geectl-gitea-token)" = GITEA-SECRET-2 ] \
+  && pass "the geectl token from GEECTL_GITEA_TOKEN_FILE, without its newline" || fail "token file: rc=$rc $out"
+before="$(stored)"
 : > "$work/empty-key"; mkdir "$work/key-dir"
 for key in "$work/no-key" "$work/empty-key" "$work/key-dir"; do
   out="$(sc secrets --model-auth prov --bugzilla-key "$key" 2>&1)"; rc=$?
@@ -760,6 +777,11 @@ out="$(sc install obs --workdir "$work/ws" 2>&1)"; rc=$?
 [ "$rc" != 0 ] && grep -qF "no secret $N-ssh" <<<"$out" && ! grep -q '^run ' "$FIX/podman-calls" \
   && pass "install without the SSH key starts nothing" || fail "install without the SSH key: rc=$rc $out"
 mv "$FIX/ssh.kept" "$FIX/secrets/$N-ssh"
+mv "$FIX/secrets/$N-geectl-gitea-token" "$FIX/gitea.kept"
+out="$(sc install obs --workdir "$work/ws" 2>&1)"; rc=$?
+[ "$rc" != 0 ] && grep -qF "no secret $N-geectl-gitea-token" <<<"$out" && ! grep -q '^run ' "$FIX/podman-calls" \
+  && pass "install without geectl's src.opensuse.org token starts nothing" || fail "install without the geectl token: rc=$rc $out"
+mv "$FIX/gitea.kept" "$FIX/secrets/$N-geectl-gitea-token"
 mv "$FIX/secrets/$N-github" "$FIX/github.kept"
 out="$(sc install obs --workdir "$work/ws" 2>&1)"; rc=$?
 [ "$rc" != 0 ] && grep -qF "no secret $N-github" <<<"$out" && ! grep -q '^run ' "$FIX/podman-calls" \
@@ -1083,6 +1105,8 @@ for line in "UserNS=keep-id" "ReadOnly=true" "DropCapability=all" "NoNewPrivileg
   "Secret=opensuse-packaging-geectl-obs-username,type=env,target=GEECTL_OBS_USERNAME" \
   "Secret=opensuse-packaging-geectl-obs-password,target=/home/agent/.config/geectl/obs-password,uid=%U,gid=%G,mode=0400" \
   "Environment=GEECTL_OBS_PASSWORD_FILE=/home/agent/.config/geectl/obs-password" \
+  "Secret=opensuse-packaging-geectl-gitea-token,target=/home/agent/.config/geectl/gitea-token,uid=%U,gid=%G,mode=0400" \
+  "Environment=GEECTL_GITEA_TOKEN_FILE=/home/agent/.config/geectl/gitea-token" \
   "Secret=opensuse-packaging-tea,target=/home/agent/.config/tea/config.yml,uid=%U,gid=%G,mode=0400" \
   "Secret=opensuse-packaging-github,target=/home/agent/.config/gh/hosts.yml,uid=%U,gid=%G,mode=0400" \
   "Secret=opensuse-packaging-bugzilla,target=/home/agent/.config/mcp-bugzilla/api-key,uid=%U,gid=%G,mode=0400" \

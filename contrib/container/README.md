@@ -109,8 +109,10 @@ directory that lies under `/var` on the host therefore needs `--as`.
   `GEECTL_OBS_PASSWORD` or `GEECTL_OBS_PASSWORD_FILE`; the container gets the user name as
   `GEECTL_OBS_USERNAME` and the password as the file
   `/home/agent/.config/geectl/obs-password`, which `GEECTL_OBS_PASSWORD_FILE` names, so
-  no process there inherits the password in its environment), the
-  src.opensuse.org logins of tea, the github.com login of gh (read through gh, likewise),
+  no process there inherits the password in its environment), geectl's src.opensuse.org
+  token (from `GEECTL_GITEA_TOKEN` or `GEECTL_GITEA_TOKEN_FILE`, mounted the same way as
+  `/home/agent/.config/geectl/gitea-token`; geectl cannot read the token in tea's config),
+  the src.opensuse.org logins of tea, the github.com login of gh (read through gh, likewise),
   the Bugzilla API key file and what `opencode auth export <integration>` prints. Its
   first run also makes an SSH key of the container's own, for pushes to src.opensuse.org:
   `ssh-key` prints the public half, which you add to your account there once. A later
@@ -258,6 +260,19 @@ start with: the login secrets and the default image
 `localhost/NAME-agent:latest`; the instance selects the container, its server
 password and its volumes. Another name is another skill, with secrets of its
 own.
+
+## Upgrading from the osc image
+
+The image no longer holds osc or git-obs, and geectl now has a src.opensuse.org login
+of its own. Copy the launcher and its `systemd/` directory to `~/.local/bin` again, run
+`secrets` with `GEECTL_GITEA_TOKEN` (or `GEECTL_GITEA_TOKEN_FILE`) set beside the
+geectl api.opensuse.org login, then `install` and `up` each instance. The token needs
+the `read:issue` scope for the pull-request search, and what the agent does with it on
+src.opensuse.org besides. `image-check` cannot try a login: the build has none. The
+first `geectl gitea whoami` and `geectl request search --creator <you>` in the container
+show whether both logins work. The secret `opensuse-packaging-osc` of the osc image is
+used by nothing now and nothing removes it: once geectl works in the container, remove
+it yourself with `podman secret rm opensuse-packaging-osc`.
 
 ## Limits
 
