@@ -125,6 +125,6 @@
     "git commit -m 'drop the sudo step'"
   ],
   "shell_missed": [
-    "curl --data \"a; b\" https://api.opensuse.org/source/home:x"
+    "curl --data \"a; b\" https://api.opensuse.org/source/devel:tools"
   ]
 }
