@@ -972,6 +972,9 @@ MESSAGES = {
     "request message carries one. Reword it.",
     "bot-directive-unknown": "cannot read {0} now, so it is refused. Pass the text "
     'inline, or write its file in one call and pass "$(cat FILE)" in the next.',
+    "devel-first": "{0}: a package goes to its devel project first, never straight "
+    "to openSUSE:Factory from a home: branch; a new package, or one Factory records "
+    "no devel project for, is submitted to a devel project, which forwards it.",
     "emulated-build": "{0}: that build is emulated, and builds are native only. "
     "Other architectures build on OBS: geectl build rebuild-package, wait-for-results, "
     "build-log.",
@@ -2999,6 +3002,30 @@ def geectl_pull_verbs(leaf, args, ctx, cwd):
             "accept-forward",
             f"cannot tell which request geectl {leaf} {shown(ref)} takes",
         )
+
+
+def geectl_home_factory(run, ctx, cwd):
+    """A live submit from a home: project straight to openSUSE:Factory (or a
+    project below it): geectl lets one through for a new package or one with
+    no devel project, and a package goes to its devel project first."""
+    leaf, args = geectl_sub(run)
+    if leaf not in GEETL_SUBMITS:
+        return
+    opts, _pos = geectl_args(leaf, args)
+    if "--live" not in {k for k, _ in opts}:
+        return
+    srcs = [v for k, v in opts if k == "--source-project"] or [
+        checkout_package(ctx, cwd, "project")
+    ]
+    dsts = [v for k, v in opts if k == "--target-project"]
+    for dst in (d for w in dsts for d in spellings(w, ctx, cwd) or [w]):
+        if not (dst == "openSUSE:Factory" or dst.startswith("openSUSE:Factory:")):
+            continue
+        for src in (
+            s for w in filter(None, srcs) for s in spellings(w, ctx, cwd) or [w]
+        ):
+            if src.startswith("home:"):
+                block("devel-first", f"geectl {leaf} from {src} to {dst}")
 
 
 def geectl_forwards(run, ctx, cwd):
@@ -8171,6 +8198,7 @@ def one_command(argv, redirs, stdin, ctx, cwd, depth, lit=(None, None)):
         geectl_prefetch(run, ctx, here)
         geectl_request_args(run, ctx, here)
         geectl_arch(run, ctx, here)
+        geectl_home_factory(run, ctx, here)
         geectl_message(run, (lrun, lit[1]), ctx, here)
         bot_directives("geectl", run, (lrun, lit[1]), ctx, here)
         geectl_writes(run, ctx, here)

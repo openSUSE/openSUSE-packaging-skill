@@ -13026,5 +13026,40 @@
       "command": "@REPO@/contrib/container/skill-container idle obs"
     },
     "cwd": "@PLAIN@"
+  },
+  "geectl-home-to-factory": {
+    "tool_name": "Bash",
+    "tool_input": {
+      "command": "geectl request file --source-project home:tester:branches:devel:tools --source-package newpkg --target-project openSUSE:Factory --description 'Add newpkg' --changes-entry '- Initial package' --live"
+    },
+    "cwd": "@PLAIN@"
+  },
+  "geectl-home-refile-nonfree": {
+    "tool_name": "Bash",
+    "tool_input": {
+      "command": "geectl request refile --source-project home:tester --source-package newpkg --target-project openSUSE:Factory:NonFree --description 'Add newpkg' --changes-entry '- Initial package' --supersede 1390004 --live"
+    },
+    "cwd": "@PLAIN@"
+  },
+  "geectl-home-to-factory-dry": {
+    "tool_name": "Bash",
+    "tool_input": {
+      "command": "geectl request file --source-project home:tester:branches:devel:tools --source-package newpkg --target-project openSUSE:Factory --description 'Add newpkg' --changes-entry '- Initial package'"
+    },
+    "cwd": "@PLAIN@"
+  },
+  "geectl-home-to-devel": {
+    "tool_name": "Bash",
+    "tool_input": {
+      "command": "geectl request file --source-project home:tester:branches:devel:tools --source-package newpkg --target-project devel:tools --description 'Add newpkg' --changes-entry '- Initial package' --live"
+    },
+    "cwd": "@PLAIN@"
+  },
+  "sr-obs-added-factory-devel-geectl": {
+    "tool_name": "Bash",
+    "tool_input": {
+      "command": "geectl request file --source-project devel:tools --source-package obsadded --target-project openSUSE:Factory --target-package obsadded --description 'Update obsadded to 1.1' --changes-entry 'Update obsadded to 1.1' --live"
+    },
+    "cwd": "@PLAIN@"
   }
 }

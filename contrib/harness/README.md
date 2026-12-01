@@ -476,7 +476,9 @@ src.opensuse.org over HTTPS (a token would carry it; SSH carries the login), wri
 with a bot directive (`merge ok`, `@group : approve`), running an emulated `geectl local-build build`
 or `chroot` (an `--arch` other than the host's),
 filing a request against the scmsync'd `openSUSE:Backports:SLE-16.x` projects, filing a
-submit request with `--target-project openSUSE:Factory`, a request filed without `--description`, or
+live submit request from a `home:` project straight to `openSUSE:Factory` or a project below
+it (`[devel-first]`: geectl lets a new package, or one with no devel project, through; a
+dry run passes), a request filed without `--description`, or
 accepted, declined, revoked or changed state (or a review added) without `--comment` (`geectl request
 diff` passes; `request supersede` takes no message, so supersede with one through `request refile
 --supersede`, and a bare supersede has no dry run, so it needs `--live`), a request through the API, a
