@@ -1452,6 +1452,7 @@ out="$(ev prsubmit-gitea | python3 "$GUARD" 2>&1)"
 case_ geectl-build-emulated       2 emulated-build "a geectl local-build build for x86_64 on aarch64"
 case_ geectl-chroot-emulated      2 emulated-build "a geectl local-build chroot for riscv64 on aarch64"
 case_ geectl-build-native         0 - ""
+ask_ geectl-build-arch-unknown    build-arch "geectl local-build build --arch \$ARCH"
 # Maintenance and update projects take no direct write, by commit or by a remote leaf;
 # a target the guard cannot place is refused too.
 case_ geectl-maintenance-write    2 maintenance-write "a geectl remote set-project-meta into openSUSE:Maintenance:12345"
@@ -2710,6 +2711,8 @@ case_ env-set-options         0 - ""
 case_ env-export-assign       0 - ""
 case_ env-printenv-other      0 - ""
 case_ env-echo-other          0 - ""
+# ${NAME:+word} prints word, never the value.
+case_ env-echo-set-test       0 - ""
 # The same alone in a call, with nothing else the prefilter would match.
 case_ env-bare-printenv        2 credential-read "printenv prints the environment"
 case_ env-bare-printenv-login  2 credential-read "printenv GEECTL_OBS_PASSWORD"
