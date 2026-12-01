@@ -972,6 +972,8 @@ MESSAGES = {
     "request message carries one. Reword it.",
     "bot-directive-unknown": "cannot read {0} now, so it is refused. Pass the text "
     'inline, or write its file in one call and pass "$(cat FILE)" in the next.',
+    "cleanup-devel-source": "{0}: cleanup would delete the source package on accept: "
+    "pass --without-cleanup when the source is not a home: project.",
     "devel-first": "{0}: a package goes to its devel project first, never straight "
     "to openSUSE:Factory from a home: branch; a new package, or one Factory records "
     "no devel project for, is submitted to a devel project, which forwards it.",
@@ -1139,6 +1141,8 @@ ASKS = {
     "its own, judged after {s}/forward-check.py, and an accepted FIXABLE review holds "
     "it. Pass --no-forward (geectl request accept ID --no-forward; pull-request "
     "merge cannot) and file the forward separately.",
+    "cleanup-devel-source": "{0}: cleanup would delete the source package on accept: "
+    "pass --without-cleanup when the source is not a home: project.",
     "cleanup-forks": "{0}: it deletes Gitea forks and their OBS test projects, which "
     "other work may still use; that is the user's call. Its dry run (no --live) "
     "lists what it would delete.",
@@ -2046,6 +2050,36 @@ def geectl_cleanup(run, ctx, cwd):
         for src in values:
             if src and HOME_SUB.fullmatch(src):
                 block("sr-cleanup", f"geectl {leaf} from {src}")
+
+
+# Stands until the skill's minimum geectl refuses cleanup from a non-home: source itself.
+CLEANUP_SUBMITS = GEETL_SUBMITS | {"pull-request submit"}
+
+
+def geectl_devel_cleanup(run, ctx, cwd):
+    """A live submit with cleanup (the default) from a source outside home:,
+    which OBS deletes on accept; pull-request submit files one only on its
+    OBS arm, which --target-project selects. A source the guard cannot read
+    asks."""
+    leaf, args = geectl_sub(run)
+    if leaf not in CLEANUP_SUBMITS:
+        return
+    opts, _pos = geectl_args(leaf, args)
+    keys = {k for k, _ in opts}
+    if "--live" not in keys or "--without-cleanup" in keys:
+        return
+    if leaf == "pull-request submit" and "--target-project" not in keys:
+        return
+    srcs = [v for k, v in opts if k == "--source-project"]
+    srcs = srcs or [checkout_package(ctx, cwd, "project")]
+    for w in srcs:
+        values = substitute(w, ctx, cwd) if VARIABLE.search(w or "") else [w]
+        if not values or not all(values):
+            ask(ctx, "cleanup-devel-source", f"geectl {leaf}: its source is unknown")
+            continue
+        for src in values:
+            if not src.startswith("home:"):
+                block("cleanup-devel-source", f"geectl {leaf} from {src}")
 
 
 def geectl_submit_operands(run):
@@ -8205,6 +8239,7 @@ def one_command(argv, redirs, stdin, ctx, cwd, depth, lit=(None, None)):
         geectl_target(run, ctx, here)
         geectl_link(run, ctx, here)
         geectl_cleanup(run, ctx, here)
+        geectl_devel_cleanup(run, ctx, here)
         geectl_deletes(run, ctx, here)
         comment_rules("geectl", run, ctx, here, lrun)
         geectl_accept_forward(run, ctx, here)

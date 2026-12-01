@@ -1425,6 +1425,21 @@ out="$(ev geectl-home-to-factory-dry | python3 "$GUARD" 2>&1)"
 out="$(ev geectl-home-to-devel | python3 "$GUARD" 2>&1)"
 ! grep -qF 'devel-first' <<<"$out" && pass "a filing from home: to a devel project is not refused as devel-first" \
   || fail "a filing from home: to a devel project is refused as devel-first: $out"
+# geectl 0.3.0 files with cleanup by default, and OBS then deletes the source on
+# accept: a live submit from outside home: needs --without-cleanup (named, from
+# the working copy, or asked when unknown). home: sources and dry runs are untouched.
+case_ cleanup-devel-factory      2 cleanup-devel-source "geectl request file from devel:tools"
+case_ cleanup-devel-refile       2 cleanup-devel-source "geectl request refile from devel:tools"
+case_ cleanup-devel-eq-spelling  2 cleanup-devel-source "geectl request file from devel:x"
+case_ cleanup-checkout-source    2 cleanup-devel-source "geectl request file from devel:tools"
+case_ cleanup-pr-submit-obs      2 cleanup-devel-source "geectl pull-request submit from devel:tools"
+ask_ cleanup-unknown-source      cleanup-devel-source "geectl request file: its source is unknown"
+used="$used cleanup-devel-factory-kept cleanup-home-source cleanup-devel-dry "
+for n in cleanup-devel-factory-kept cleanup-home-source cleanup-devel-dry; do
+  out="$(ev "$n" | python3 "$GUARD" 2>&1)"
+  ! grep -qF 'cleanup-devel-source' <<<"$out" && pass "$n: no cleanup-devel-source" \
+    || fail "$n: cleanup-devel-source fired: $out"
+done
 # A local build or chroot for an --arch the host does not run natively is emulated.
 case_ geectl-build-emulated       2 emulated-build "a geectl local-build build for x86_64 on aarch64"
 case_ geectl-chroot-emulated      2 emulated-build "a geectl local-build chroot for riscv64 on aarch64"
