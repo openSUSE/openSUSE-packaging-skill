@@ -34,7 +34,8 @@ Usage:
     --deadline  start no per-item lookup after this many seconds (default 80):
                 the rest print as UNKNOWN, so a long queue still prints
     --no-prs    skip the src.opensuse.org PR leg (OBS-only view)
-    --user      OBS account (default: $GEECTL_OBS_USERNAME)
+    --user      OBS account (default: $GEECTL_OBS_USERNAME, else the login
+                `geectl remote whois` names)
 
 The PR leg reads src.opensuse.org through `geectl pull-request search
 --backend gitea`: PRs you created (`--creator`) and PRs awaiting your review
@@ -1456,14 +1457,18 @@ def main():
     if a.limit is not None and a.limit < 0:
         ap.error("--limit takes 0 (no cap) or a positive number")
     limit = a.limit if a.limit is not None else (0 if a.brief or a.summary else 40)
-    user = a.user or os.environ.get("GEECTL_OBS_USERNAME", "")
+    user = a.user or os.environ.get("GEECTL_OBS_USERNAME", "").strip()
     if not user:
-        sys.stderr.write(
-            "ERROR: could not determine OBS user — pass --user or set "
-            "GEECTL_OBS_USERNAME (there is no typed leaf for the "
-            "authenticated user)\n"
-        )
-        sys.exit(2)
+        who = geectl(["remote", "whois"], hard=False)
+        user = who.get("login") if isinstance(who, dict) else None
+        if not isinstance(user, str) or not user.strip():
+            sys.stderr.write(
+                "ERROR: could not determine OBS user — pass --user or set "
+                "GEECTL_OBS_USERNAME (geectl remote whois names no login "
+                "under API-key auth)\n"
+            )
+            sys.exit(2)
+        user = user.strip()
 
     brief = a.brief or a.summary
     rows, cut = [], 0

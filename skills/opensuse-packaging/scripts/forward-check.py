@@ -15,7 +15,8 @@ accepted devel request is not a forward still to file. This asks Factory:
                                                     is neither openSUSE:* nor
                                                     home: since DATE (default:
                                                     14 days ago)
-  --user U          OBS account (default: $GEECTL_OBS_USERNAME)
+  --user U          OBS account (default: $GEECTL_OBS_USERNAME, else the login
+                    `geectl remote whois` names)
   --deadline SECONDS  start no lookup after this many seconds (default 80; none
                     with --mine): the rest print as UNKNOWN and `# INCOMPLETE`
                     follows the count
@@ -606,13 +607,21 @@ def main():
     start = time.monotonic()
     user = a.user
     if not user:
-        user = os.environ.get("GEECTL_OBS_USERNAME", "")
+        user = os.environ.get("GEECTL_OBS_USERNAME", "").strip()
         if not user:
-            print(
-                "cannot determine account (set GEECTL_OBS_USERNAME); pass --user",
-                file=sys.stderr,
-            )
-            return 2
+            try:
+                who = geectl("remote", "whois")
+            except Lookup as e:
+                who = e.args[0]
+            user = who.get("login") if isinstance(who, dict) else None
+            if not isinstance(user, str) or not user.strip():
+                print(
+                    "cannot determine account (set GEECTL_OBS_USERNAME or pass"
+                    f" --user; geectl remote whois named none: {who})",
+                    file=sys.stderr,
+                )
+                return 2
+            user = user.strip()
     global DEADLINE
     DEADLINE = None if deadline is None else start + deadline
     counts, stale, skipped = {}, False, []

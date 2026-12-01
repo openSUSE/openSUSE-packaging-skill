@@ -25,6 +25,7 @@ case "$*" in
   "remote package-meta "*) f="meta-$(printf %s "$3" | tr '/' '_')_$(printf %s "$4" | tr '/' '_')" ;;
   "request search --state new --state review") f=requests ;;
   "gitea whoami") f=whoami ;;
+  "remote whois") f=whois ;;
   "pull-request search "*) f="prsearch-$(printf %s "$*" | tr -c 'A-Za-z0-9._:-' '_')" ;;
   "pull-request show "*) f="show-$(printf %s "$3" | tr -c 'A-Za-z0-9._:-' '_')" ;;
   *) echo "fake geectl: unexpected $*" >&2; exit 99 ;;
@@ -135,6 +136,9 @@ SHORT=()
 # No user set is a failed query (exit 2), not a traceback.
 XENV=(GEECTL_OBS_USERNAME=)
 case_ no-user 2 "no user" ":"
+# Without the variable the OBS login comes from geectl remote whois.
+case_ whois-user 0 "100	submit	devel:example/foo	new" \
+  "put \$B/geectl/whois '{\"login\": \"tester\", \"email\": null, \"realname\": null, \"state\": \"confirmed\"}'" --format plain
 XENV=()
 # A missing geectl is a failed query (exit 2), not a traceback.
 mkdir -p "$work/py-only" && ln -sf "$(command -v python3)" "$work/py-only/python3"
