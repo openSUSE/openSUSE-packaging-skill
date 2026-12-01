@@ -54,8 +54,17 @@ plain text — no other file depends on it.
 Canonical repository: https://github.com/openSUSE/openSUSE-packaging-skill
 
 Requirements: `bash`, `python3`, `geectl` and `curl`. The helper scripts use only the Python
-standard library. On a host without `geectl`, use the `v3-osc` branch: the last osc-based
-release line (v3.28.x).
+standard library. Get `geectl` as, in order of preference:
+
+1. a distribution package where one exists (openSUSE Tumbleweed: `geectl`);
+2. `cargo install geectl --version 0.3.0 --locked` from crates.io, which needs rustc >= 1.99.1;
+   openSUSE Leap's default Rust is older, so install a current one from the
+   `devel:languages:rust` repository for that Leap version first;
+3. the release tarball (prebuilt x86_64 and aarch64 Linux binaries; verify its checksum
+   and signature) when no suitable Rust is available.
+
+On a host without `geectl`, use the `v3-osc` branch: the last osc-based release line
+(v3.28.x).
 
 With a skill installer:
 
