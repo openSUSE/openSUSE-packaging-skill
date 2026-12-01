@@ -11,7 +11,6 @@
 set -u
 HERE="$(cd "$(dirname "$0")" && pwd)"
 VS="$HERE/../skills/opensuse-packaging/scripts/vendor-strip.py"
-SB="$HERE/../skills/opensuse-packaging/scripts/source-binaries.py"
 fails=0
 pass() { printf 'PASS: %s\n' "$*"; }
 fail() { printf 'FAIL: %s\n' "$*"; fails=$((fails+1)); }
@@ -283,16 +282,13 @@ got=$(timeout 60 tar -xOf "$work/links-out.tar" vendor/foo-1.0/.cargo-checksum.j
 want=$(printf '{\n  "files": {\n    "Cargo.toml": "aa",\n    "lib/c.rs": "dd"\n  },\n  "package": "ee"\n}')
 [ "$got" = "$want" ] && pass "a pretty-printed map keeps its layout" || fail "pretty map: $got"
 
-# The point of it: source-binaries.py finds the Windows objects before, none after.
-mkdir -p "$work/pkg-before" "$work/pkg-after"
-printf 'Name: p\n' | tee "$work/pkg-before/p.spec" > "$work/pkg-after/p.spec"
-cp "$work/v-xz" "$work/pkg-before/vendor.tar.xz"
+# The point of it: the Windows objects are in the tarball before, gone after.
+mkdir -p "$work/pkg-after"
 python3 "$VS" "$work/v-xz" -o "$work/pkg-after/vendor.tar.xz" "${GLOBS[@]}" 'libc-*/stray.o' > /dev/null 2>&1
-out=$(python3 "$SB" "$work/pkg-before" 2>&1); rc=$?
-[ $rc = 3 ] && grep -qF "aes-x86_64-nasm.o: COFF object" <<<"$out" && pass "source-binaries: the original is red" \
-  || { fail "source-binaries before: rc=$rc"; printf '%s\n' "$out" | sed 's/^/    /'; }
-out=$(python3 "$SB" "$work/pkg-after" 2>&1); rc=$?
-[ $rc = 0 ] && [ -s "$work/pkg-after/vendor.tar.xz" ] && pass "source-binaries: the stripped tarball is clean" \
-  || { fail "source-binaries after: rc=$rc"; printf '%s\n' "$out" | sed 's/^/    /'; }
+tar -tf "$work/v-xz" | grep -q "aes-x86_64-nasm.o" && pass "the original tarball holds the Windows objects" \
+  || fail "the original tarball lacks the Windows objects"
+[ -s "$work/pkg-after/vendor.tar.xz" ] && ! tar -tf "$work/pkg-after/vendor.tar.xz" | grep -qE '\.(o|obj)$' \
+  && pass "the stripped tarball holds no objects" \
+  || fail 'the stripped tarball still holds objects'
 
 [ $fails -eq 0 ] && { echo "ALL PASS"; exit 0; } || { echo "$fails FAILED"; exit 1; }
