@@ -544,6 +544,10 @@ GEETL_OPTS = {
         "",
         "format user group project package comment; debug debug-body live help",
     ),
+    "request change-review-state": (
+        "",
+        "user group project package comment; help",
+    ),
     "request change-state": ("", "comment format; debug force debug-body live help"),
     "request decline": ("", "comment format; debug debug-body live help"),
     "request diff": ("", "format; xml debug debug-body live help"),
@@ -611,6 +615,7 @@ GEETL_REQUEST_VERBS = {
     "request decline",
     "request revoke",
     "request change-state",
+    "request change-review-state",
     "request try-change-state",
     "request supersede",
     "request add-review",
@@ -2674,17 +2679,43 @@ def geectl_supersedes(run, ctx, cwd):
 def geectl_request_verbs(leaf, args, ctx, cwd):
     """accept_forward's rules on a geectl request verb: accept per request,
     decline always; a revoke, supersede or change-state to revoked, new or
-    review, and an accept with --force, of a request someone else filed. A
-    change-state without --live changes nothing and is not judged, and
+    review, and an accept with --force, of a request someone else filed; a
+    change-review-state as the accept, decline or reopen it makes. A
+    change-state or change-review-state without --live changes nothing and is
+    not judged, and
     try-change-state is a dry-run probe by definition. add-review and
     add-comment carry no action to judge here; the comment's text is judged
     for bot directives."""
     opts, pos = geectl_args(leaf, args)
     keys = {k for k, _ in opts}
     if (
-        leaf in ("request change-state", "request try-change-state")
+        leaf
+        in (
+            "request change-state",
+            "request try-change-state",
+            "request change-review-state",
+        )
         and "--live" not in keys
     ):
+        return
+    if leaf == "request change-review-state":
+        ids = [r for w in pos[:1] for r in spellings(w, ctx, cwd, False) or [""]]
+        state = (spellings(pos[1], ctx, cwd, False) or [""])[0] if len(pos) > 1 else ""
+        what = f"geectl {leaf} {state}".rstrip()
+        if state == "accepted":
+            obs_batch([f"/request/{r}" for r in ids if r.isdigit()], ctx)
+            for rid in ids or [""]:
+                accept_one(rid, ctx)
+        elif state == "declined":
+            reviewer_acts(ctx, what)
+            ask(ctx, "accept-forward", f"{what}: a decline is the user's call")
+        elif state == "new":
+            reviewer_acts(ctx, what)
+            obs_batch([f"/request/{r}" for r in ids if r.isdigit()], ctx)
+            for rid in ids or [""]:
+                others_request(rid, what, ctx)
+        else:
+            ask(ctx, "accept-forward", f"cannot tell what {what} does")
         return
     if leaf == "request accept":
         forced = "--force" if "--force" in keys else ""
@@ -4393,6 +4424,7 @@ def geectl_bodies(args, largs, ctx, cwd):
         "commit": ("-m", "--message"),
         "request add-comment": ("--comment", "--body"),
         "request add-review": ("--comment",),
+        "request change-review-state": ("--comment",),
         "pull-request comment": ("--comment", "--body"),
         "pull-request approve": ("--comment", "--message"),
         "pull-request request-changes": ("--comment", "--message"),

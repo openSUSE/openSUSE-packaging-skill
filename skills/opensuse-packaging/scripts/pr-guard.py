@@ -94,7 +94,8 @@ review, one in a repository they maintain outside pool, as the call's only
 command naming the src.opensuse.org login and a literal owner/name
 repository); a submit to openSUSE:Factory while devel still holds the files an accepted FIXABLE
 review saw and openSUSE:Factory does not; a geectl request accept or pull-request approve of a
-request the user filed, or a geectl request change-state to accepted of one, or a submit to
+request the user filed, or a geectl request change-state or change-review-state to accepted
+of one, or a submit to
 openSUSE:Factory from a devel project, unless autoforward-gate.sh would call the package ELIGIBLE
 (no reviewer, the user's package or an unowned one in a project they maintain, Factory's devel
 project; for a project kept in git, its project git's _maintainership.json and workflow.config
