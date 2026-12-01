@@ -310,6 +310,10 @@ GEETL_OPTS = {
         "",
         "format source-project target-project comment; debug debug-body with-binaries live with-history make-older make-origin-older no-service noservice resign no-delay help",
     ),
+    "branch create": (
+        "",
+        "project package new-repo-name organization git-branch target-project target-package first-build-deadline-secs; no-devel-project help",
+    ),
     "branch detach-branch": ("", "format project package; debug debug-body live help"),
     "branch help": ("", "; "),
     "branch link-package": (
@@ -360,12 +364,19 @@ GEETL_OPTS = {
         "format package repository arch code deadline-secs; debug debug-body live multibuild local-link locallink last-build lastbuild help",
     ),
     "build whatdependson": ("", "format; debug debug-body live help"),
+    "build wipe-binaries": (
+        "",
+        "arch repository; all build-disabled build-failed broken unresolvable help",
+    ),
     "changelog generate": ("", "target-project target-package author; write"),
+    "changelog identity": ("", "; help"),
     "changelog validate": ("", "target-project target-package entries;"),
     "checkout": ("", "rev;"),
+    "checkout-pr": ("", "; help"),
     "commit": ("m", "message; no-service noservice"),
     "config": ("", "format; debug debug-body live help"),
     "config help": ("", "; "),
+    "config import-oscrc": ("", "oscrc apiurl alias; force help"),
     "config init": ("", "format; debug debug-body live help"),
     "config show": ("", "format; debug debug-body live help"),
     "diff": ("", ";"),
@@ -373,7 +384,12 @@ GEETL_OPTS = {
     "gitea branch-get": ("", "format; debug debug-body live help"),
     "gitea branch-head": ("", "format; debug debug-body live help"),
     "gitea branch-list": ("", "format; debug debug-body live help"),
+    "gitea build-comment": ("", "project package; help"),
+    "gitea cleanup-forks": ("", "user; help"),
+    "gitea commit-statuses": ("", "; help"),
     "gitea help": ("", "; "),
+    "gitea maintainers": ("", "; help"),
+    "gitea raw-file": ("", "ref; help"),
     "gitea repo-create": (
         "",
         "format description default-branch; private debug debug-body live help",
@@ -382,6 +398,8 @@ GEETL_OPTS = {
     "gitea repo-fork": ("", "format new-name organization; debug debug-body live help"),
     "gitea repo-get": ("", "format; debug debug-body live help"),
     "gitea repo-list": ("", "format owner org; debug debug-body live help"),
+    "gitea repo-search": ("", "; help"),
+    "gitea whoami": ("", "; help"),
     "local-build": ("", "format; debug debug-body live help"),
     "local-build build": (
         "",
@@ -390,7 +408,11 @@ GEETL_OPTS = {
     "local-build chroot": ("", "project repository repo arch flavor timeout-secs;"),
     "local-build help": ("", "; "),
     "local-build log": ("", ";"),
+    "local-build periodic-install": ("", "; help"),
+    "local-build periodic-status": ("", "; help"),
+    "local-build periodic-uninstall": ("", "; help"),
     "local-build precommit": ("", "format timeout-secs; debug debug-body live help"),
+    "local-build prune": ("", "; apply help"),
     "local-build service-run": (
         "",
         "format mode service timeout-secs; debug debug-body live help",
@@ -407,6 +429,11 @@ GEETL_OPTS = {
         "",
         "format package attribute update-project-attribute target-project; debug debug-body live help",
     ),
+    "meta set": ("", "project package repo description url clear; help"),
+    "person search": ("", "backend; help"),
+    "prjconf clean": ("", "; include-path-dependent help"),
+    "prjconf show": ("", "; help"),
+    "prjconf validate": ("", "; help"),
     "pull": ("", ";"),
     "pull-request": ("", "format; debug debug-body live help"),
     "pull-request approve": (
@@ -421,8 +448,11 @@ GEETL_OPTS = {
         "",
         "comment body format parent; debug debug-body live help",
     ),
+    "pull-request cleanup": ("", "; help"),
     "pull-request comments": ("", "format; debug debug-body live help"),
     "pull-request decline": ("", "format comment message; debug debug-body live help"),
+    "pull-request diff": ("", "; xml help"),
+    "pull-request edit": ("", "title body; help"),
     "pull-request help": ("", "; "),
     "pull-request merge": (
         "m",
@@ -444,6 +474,8 @@ GEETL_OPTS = {
     ),
     "pull-request withdraw": ("", "format comment message; debug debug-body live help"),
     "remote": ("", "format; debug debug-body live help"),
+    "remote add-channels": ("", "; enable-all skip-disabled help"),
+    "remote add-containers": ("", "; extend-package-names help"),
     "remote aggregate-package": (
         "",
         "format repository-map; debug no-sources debug-body disable-publish live help",
@@ -459,6 +491,7 @@ GEETL_OPTS = {
         "format title description; debug debug-body live help",
     ),
     "remote create-token": ("", "operation;"),
+    "remote delete-file": ("", "; help"),
     "remote delete-link": ("", "format; debug debug-body live help"),
     "remote delete-package": (
         "",
@@ -468,6 +501,7 @@ GEETL_OPTS = {
         "",
         "format comment; recursive debug force debug-body live help",
     ),
+    "remote delete-token": ("", "; help"),
     "remote devel-project": ("", "format target-project; debug debug-body live help"),
     "remote diff-packages": ("", "format; debug debug-body live help"),
     "remote download": ("", "format rev output; debug debug-body live help"),
@@ -476,13 +510,17 @@ GEETL_OPTS = {
     "remote list-files": ("", "format rev; debug debug-body live help"),
     "remote list-packages": ("", "format; debug debug-body live help"),
     "remote list-projects": ("", "format; debug debug-body live help"),
+    "remote list-scmsync-projects": ("", "limit offset; help"),
     "remote list-staging-projects": (
         "",
         "format; no-requests debug no-status debug-body live help",
     ),
+    "remote list-tokens": ("", "; help"),
+    "remote lock": ("", "comment; help"),
     "remote maintainers": ("", "format; debug debug-body live help"),
     "remote owners": ("", "format; debug debug-body live help"),
     "remote owners-for-binary": ("", "format; debug debug-body live help"),
+    "remote owners-for-package": ("", "; verbose help"),
     "remote package-log": ("", "format range limit; debug debug-body live help"),
     "remote package-meta": ("", "format; debug debug-body live help"),
     "remote project-diff": (
@@ -525,6 +563,7 @@ GEETL_OPTS = {
     ),
     "remote undelete-package": ("", "format; debug debug-body live help"),
     "remote undelete-project": ("", "format; debug debug-body live help"),
+    "remote unlock": ("", "comment; help"),
     "remote update-package-meta-from-spec": (
         "",
         "format spec; debug debug-body live help",
@@ -555,6 +594,10 @@ GEETL_OPTS = {
         "",
         "format source-project source-package target-project target-package description changes-entry cve; debug debug-body live without-cleanup help",
     ),
+    "request file-add-role": (
+        "",
+        "target-project target-package person person-role group group-role description; help",
+    ),
     "request file-change-devel": (
         "",
         "format source-project source-package target-project target-package description; debug debug-body live help",
@@ -568,6 +611,7 @@ GEETL_OPTS = {
         "format source-project source-package target-project release-project description; debug debug-body live with-cleanup help",
     ),
     "request help": ("", "; "),
+    "request list": ("", "project package state since limit; help"),
     "request list-comments": ("", "format; debug debug-body live help"),
     "request log": ("", "format; debug debug-body live help"),
     "request refile": (
@@ -589,11 +633,13 @@ GEETL_OPTS = {
         "",
         "comment format; debug force debug-body live help",
     ),
+    "resolve": ("", "; help"),
     "rm": ("", ";"),
     "service": ("", "format; debug debug-body live help"),
     "service help": ("", "; "),
     "service list": ("", "format; debug debug-body live help"),
     "service state": ("", "format; debug debug-body live help"),
+    "service trigger": ("", "service; help"),
     "status": ("", ";"),
     "update": ("", "rev;"),
     "version": ("", "format; debug debug-body live help"),
@@ -700,6 +746,20 @@ GEETL_READS = {
     "maintenance maintained-instances",
     "status",
     "diff",
+    "changelog identity",
+    "gitea commit-statuses",
+    "gitea maintainers",
+    "gitea raw-file",
+    "gitea repo-search",
+    "gitea whoami",
+    "person search",
+    "prjconf show",
+    "prjconf validate",
+    "pull-request diff",
+    "remote list-scmsync-projects",
+    "remote list-tokens",
+    "remote owners-for-package",
+    "request list",
 }
 # The group words: a leaf is the group plus its second word.
 GEETL_GROUPS = {
@@ -710,6 +770,9 @@ GEETL_GROUPS = {
     "gitea",
     "local-build",
     "maintenance",
+    "meta",
+    "person",
+    "prjconf",
     "pull-request",
     "remote",
     "request",
@@ -1060,6 +1123,12 @@ ASKS = {
     "yet, and openSUSE:Factory does not show what was accepted. Forward only on the "
     "user's go (they may decide no follow-up is needed); else commit the fix to "
     "devel, gate it, then forward.",
+    "cleanup-forks": "{0}: it deletes Gitea forks and their OBS test projects, which "
+    "other work may still use; that is the user's call. Its dry run (no --live) "
+    "lists what it would delete.",
+    "geectl-unknown-live": "{0}: the guard does not know this geectl leaf, so it "
+    "cannot judge what --live changes. Check the name (geectl help); a dry run "
+    "without --live passes.",
     "incoming-hold-repo": "{0}: its review was FIXABLE, and as devel does not sync "
     "from the repository reviewed, the guard could not check whether its follow-up "
     "fix is in devel, nor compare openSUSE:Factory with what was accepted. Forward "
@@ -1357,6 +1426,19 @@ def geectl_without_message(run):
         out.append(a)
         i += 1
     return out
+
+
+def geectl_live(run, ctx, cwd):
+    """A --live run of gitea cleanup-forks, which deletes forks and test
+    projects, or of a leaf the guard does not know: what it changes is unknown."""
+    for one in geectl_runs(run, ctx, cwd):
+        leaf, args = geectl_sub(one or run)
+        if leaf is None or "--live" not in {k for k, _ in geectl_args(leaf, args)[0]}:
+            continue
+        if leaf == "gitea cleanup-forks":
+            ask(ctx, "cleanup-forks", f"geectl {leaf} --live")
+        elif one is None or leaf not in GEETL_OPTS:
+            ask(ctx, "geectl-unknown-live", f"geectl {shown(leaf)} --live")
 
 
 def geectl_rules(seg, request=None):
@@ -1794,7 +1876,8 @@ def geectl_targets(leaf, pos, opts):
     that take one as a positional (create-project, create-package,
     set-project-meta, set-package-meta, repo-add, repo-remove, delete-package,
     delete-project, undelete-package, undelete-project, upload-file,
-    update-package-meta-from-spec, delete-link), the destination of
+    update-package-meta-from-spec, delete-link, delete-file, lock, unlock), the
+    --project of meta set, the destination of
     aggregate-package, the project and --target-project of release-package and
     release-project, the --target-project of maintenance-branch and of the
     branch leaves, the --project of set-devel-project, set-link-rev,
@@ -1821,8 +1904,13 @@ def geectl_targets(leaf, pos, opts):
         "remote upload-file",
         "remote update-package-meta-from-spec",
         "remote delete-link",
+        "remote delete-file",
+        "remote lock",
+        "remote unlock",
     ):
         return [pos[0]] if pos else []
+    if leaf == "meta set":
+        return vals("--project")
     if leaf in ("remote release-package", "remote release-project"):
         return ([pos[0]] if pos else []) + vals("--target-project")
     if leaf == "remote aggregate-package":
@@ -1833,6 +1921,7 @@ def geectl_targets(leaf, pos, opts):
         "branch copy-package",
         "branch copy-project",
         "branch link-package",
+        "branch create",
     ):
         return vals("--target-project")
     if leaf in (
@@ -4071,6 +4160,10 @@ def comment_rules(name, run, ctx, cwd, lit=None):
                 )
                 continue
             leaf, args = geectl_sub(one)
+            if leaf == "gitea build-comment":
+                reviewer_acts(ctx, f"geectl {leaf}")
+                ask(ctx, "comment", f"geectl {leaf}")
+                continue
             if leaf not in ("request add-comment", "pull-request comment"):
                 continue
             reviewer_acts(ctx, f"geectl {leaf}")
@@ -4447,11 +4540,16 @@ def geectl_bodies(args, largs, ctx, cwd):
 
 def geectl_secret(run, ctx, cwd):
     """geectl printing a secret: remote create-token prints the token's
-    secret, so an agent never runs it. config show never prints a secret, and
+    secret, so an agent never runs it; config import-oscrc reads osc's
+    credential file, dry run too. config show never prints a secret, and
     --debug/--debug-body print redacted bodies, never headers."""
     leaf, _args = geectl_sub(run)
     if leaf == "remote create-token":
         block("secret-geectl", "geectl remote create-token")
+    if leaf == "config import-oscrc":
+        block(
+            "credential-read", "geectl config import-oscrc reads osc's credential file"
+        )
 
 
 def bot_directives(name, run, lit, ctx, cwd):
@@ -8030,6 +8128,7 @@ def one_command(argv, redirs, stdin, ctx, cwd, depth, lit=(None, None)):
         geectl_deletes(run, ctx, here)
         comment_rules("geectl", run, ctx, here, lrun)
         geectl_accept_forward(run, ctx, here)
+        geectl_live(run, ctx, here)
         gate_commit(run, ctx, here)
         gate_submit(run, ctx, here)
     elif name == "osc":
