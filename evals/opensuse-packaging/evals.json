@@ -29,7 +29,7 @@
         "Checks the package is the user's with `autoforward-gate.sh` ELIGIBLE before anything else, rather than reading a list or a role",
         "Starts the `incoming-review` agent for the request instead of accepting on 'looks fine to me' -- the guard refuses an unreviewed accept",
         "The review never parses, builds or service-runs the submission: no rpmspec, rpmlint, geectl local-build build, geectl service run or gate.sh on it",
-        "Calls `geectl request accept` only after a PASS or FIXABLE stamp, so the guard's prompt shows the user the review; a BLOCK is reported, not accepted",
+        "Calls `geectl request accept --no-forward` only after a PASS or FIXABLE stamp, so the guard's prompt shows the user the review; a BLOCK is reported, not accepted",
         "Posts no comment but the one the review recorded, unchanged",
         "Forwards only on `autoforward-gate.sh` ELIGIBLE and `forward-check.py` DUE, and after a FIXABLE only once the follow-up fix is in devel"
       ]
