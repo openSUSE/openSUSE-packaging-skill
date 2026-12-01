@@ -530,7 +530,8 @@ session. It asks before:
   asks, because tea's own remote and login choice can point elsewhere. GitHub (`gh`) is not
   judged, so reviews on your own GitHub projects run;
 - **a decline, and an accept or a forward that is not ELIGIBLE**: every `geectl request
-  decline`; the `accept` of a request you filed, and a
+  decline`; the `accept` of a request you filed (a `request change-review-state … accepted
+  --live` counts as one, `declined --live` as a decline), and a
   submit to `openSUSE:Factory` from a project outside `home:`, unless the package passes the
   guard's own copy of `autoforward-gate.sh`'s test (only submit actions; no reviewer on
   package or project; you maintain the package, or it has no maintainer and you maintain the

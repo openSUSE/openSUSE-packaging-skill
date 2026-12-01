@@ -12644,5 +12644,33 @@
       "command": "geectl pull-request submit --body 'merge ok' --target-project openSUSE:Factory --changes-entry 'test entry'"
     },
     "cwd": "@PLAIN@"
+  },
+  "geectl-review-accept-own": {
+    "tool_name": "Bash",
+    "tool_input": {
+      "command": "geectl request change-review-state 1390004 accepted --live"
+    },
+    "cwd": "@PLAIN@"
+  },
+  "geectl-review-accept-others": {
+    "tool_name": "Bash",
+    "tool_input": {
+      "command": "geectl request change-review-state 1390007 accepted --live --comment ok"
+    },
+    "cwd": "@PLAIN@"
+  },
+  "geectl-review-decline": {
+    "tool_name": "Bash",
+    "tool_input": {
+      "command": "geectl request change-review-state --user tester 1390004 declined --live"
+    },
+    "cwd": "@PLAIN@"
+  },
+  "geectl-review-accept-dry": {
+    "tool_name": "Bash",
+    "tool_input": {
+      "command": "geectl request change-review-state 1390004 accepted"
+    },
+    "cwd": "@PLAIN@"
   }
 }

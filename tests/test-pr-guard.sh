@@ -1539,6 +1539,12 @@ case_ geectl-request-message-unknown 2 request-message-unknown "the geectl reque
 # Accept without --comment is not a no-message refusal: --comment
 # defaults to "", so no editor opens; it asks like any accept.
 ask_ geectl-accept-own-no-comment accept-forward "accepting request 1390004"
+# A review's state change with --live is judged as the accept or decline it makes;
+# without --live it changes nothing.
+ask_ geectl-review-accept-own     accept-forward "accepting request 1390004"
+case_ geectl-review-accept-others 2 incoming-accept "accepting request 1390007"
+ask_ geectl-review-decline        accept-forward "geectl request change-review-state declined: a decline is the user's call"
+case_ geectl-review-accept-dry    0 - ""
 
 echo "--- a submit request goes to the devel project Factory's _meta names"
 case_ sr-target-swept            2 retired-osc "an osc command"
