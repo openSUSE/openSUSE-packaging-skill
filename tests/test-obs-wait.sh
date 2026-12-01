@@ -242,10 +242,10 @@ expect "failed from older sources is pending, not a failure" 1 "built from older
 
 new green-older-ok; res results x86_64=succeeded aarch64=succeeded; src source $CUR; job jobhist $CUR; job jobhist.standard.aarch64.foo $OLD
 run green-older-ok build $P $K --timeout 0
-expect "one green arch files it; an older green arch is named as older sources, not still building" 0 "VERDICT: GREEN — $P/$K sources aaaaaaaaaaaa: succeeded: standard/x86_64; built from older sources: standard/aarch64 (succeeded on bbbbbbbbbbbb)"
+expect "an arch green from older sources keeps it pending beside a current green one" 1 "VERDICT: PENDING — $P/$K sources aaaaaaaaaaaa: built from older sources: standard/aarch64 (succeeded on bbbbbbbbbbbb); green so far: succeeded: standard/x86_64"
 new green-older-failed; res results x86_64=succeeded aarch64=failed; src source $CUR; job jobhist $CUR; job jobhist.standard.aarch64.foo $OLD
 run green-older-failed build $P $K --timeout 0
-expect "one green arch files it; an older failed arch is named as older sources, not still building" 0 "VERDICT: GREEN — $P/$K sources aaaaaaaaaaaa: succeeded: standard/x86_64; built from older sources: standard/aarch64 (failed on bbbbbbbbbbbb)"
+expect "an arch failed on older sources keeps it pending beside a current green one" 1 "VERDICT: PENDING — $P/$K sources aaaaaaaaaaaa: built from older sources: standard/aarch64 (failed on bbbbbbbbbbbb); green so far: succeeded: standard/x86_64"
 
 new timeout; res results x86_64=scheduled; src source $CUR; ended repojobs 120
 run timeout build $P $K --timeout 3
@@ -309,6 +309,12 @@ new svc-then-green; res results x86_64=succeeded; echo "$SVC" > "$FIX/source@1";
 run svc-then-green build $P $K --recheck 1 --timeout 20
 expect "a source service still running is pending, and the wait goes on to green" 0 "VERDICT: GREEN — $P/$K sources aaaaaaaaaaaa"
 [ "$(calls "remote package-log")" = 2 ] && pass "  ...asking for the listing again" || fail "  $(calls "remote package-log") listings"
+# The service finishing sends its own event, with no repository or arch.
+new svc-ev; res results x86_64=succeeded; echo "$SVC" > "$FIX/source@1"; src source@2 $CUR; job jobhist $CUR
+plan "$(ev 0.3 package.service_success "{\"project\": \"$P\", \"package\": \"$K\"}")"
+run svc-ev build $P $K --repo standard --timeout 20
+expect "the service-finished event wakes it" 0 "VERDICT: GREEN — $P/$K sources aaaaaaaaaaaa"
+[ "$ms" -lt 10000 ] && pass "  ...on the event, not the timeout (${ms}ms)" || fail "  waited ${ms}ms"
 new svc-stuck; res results x86_64=succeeded; echo "$SVC" > "$FIX/source"
 run svc-stuck build $P $K --timeout 3
 expect "a source service still running at the timeout: exit 1, repeat the call" 1 \
@@ -320,33 +326,33 @@ new svc-jobhist; res results x86_64=succeeded; src source $CUR; echo "$SVC" > "$
 run svc-jobhist build $P $K --timeout 0
 expect "  ...from the job history too" 3 "VERDICT: UNKNOWN — geectl build job-history failed"
 
-# An arch that only waits for a worker: no wait shortens it. Reported as
-# QUEUED-STUCK (exit 4, not green) only with nothing green yet, once neither
-# a commit nor a finished job in that repo/arch came in the last 30 minutes,
-# instead of 127 sleeps.
+# Every judged repo/arch must be green: one green arch with the rest
+# scheduled or building is pending. An arch that only waits for a worker is
+# QUEUED-STUCK (exit 4, not green) once neither a commit nor a finished job
+# in that repo/arch came in the last 30 minutes, instead of 127 sleeps.
 new queued; res results x86_64=succeeded aarch64=scheduled i586=scheduled; src source $CUR 3600; job jobhist $CUR; ended repojobs 3600
 run queued build $P $K --timeout 20
-expect "one green arch files it; the scheduled rest is a note" 0 \
-  "VERDICT: GREEN — $P/$K sources aaaaaaaaaaaa: succeeded: standard/x86_64; still building: scheduled: standard/aarch64, standard/i586"
+expect "one green arch, the rest scheduled an hour: QUEUED-STUCK, not green" 4 \
+  "VERDICT: QUEUED-STUCK — $P/$K sources aaaaaaaaaaaa: scheduled: standard/aarch64, standard/i586 for 60 min with no commit or finished job there; green so far: succeeded: standard/x86_64; not green"
 [ "$ms" -lt 5000 ] && pass "  ...at once, without waiting out the timeout (${ms}ms)" || fail "  waited ${ms}ms"
 # Blocked on a dependency for an hour, scheduled since it built two minutes ago.
 new queued-after-dep; res results x86_64=succeeded aarch64=scheduled; src source $CUR 3600; job jobhist $CUR; ended repojobs 120
 run queued-after-dep build $P $K --timeout 0
-expect "one green arch files it; scheduled right after a dependency built is a note" 0 "VERDICT: GREEN — $P/$K sources aaaaaaaaaaaa: succeeded: standard/x86_64; still building: scheduled: standard/aarch64"
+expect "one green arch, scheduled right after a dependency built: pending" 1 "VERDICT: PENDING — $P/$K sources aaaaaaaaaaaa: scheduled: standard/aarch64; green so far: succeeded: standard/x86_64"
 new queued-no-jobs; res results x86_64=succeeded aarch64=scheduled; src source $CUR 3600; job jobhist $CUR
 echo '{"entries": []}' > "$FIX/repojobs"
 run queued-no-jobs build $P $K --timeout 0
-expect "one green arch files it; no job ever ended on the scheduled arch" 0 "VERDICT: GREEN — $P/$K sources aaaaaaaaaaaa: succeeded: standard/x86_64; still building: scheduled: standard/aarch64"
+expect "one green arch, no job ever ended on the scheduled arch: QUEUED-STUCK" 4 "VERDICT: QUEUED-STUCK — $P/$K sources aaaaaaaaaaaa: scheduled: standard/aarch64"
 new queued-jobs-err; res results x86_64=succeeded aarch64=scheduled; src source $CUR 3600; job jobhist $CUR
 echo '@ERR HTTP Error 502: gateway' > "$FIX/repojobs"
 run queued-jobs-err build $P $K --timeout 0
-expect "an unreadable job history on a still-building arch does not block green" 0 "VERDICT: GREEN — $P/$K sources aaaaaaaaaaaa: succeeded: standard/x86_64; still building: scheduled: standard/aarch64"
+expect "an unreadable job history on a scheduled arch is no answer, never green" 3 "VERDICT: UNKNOWN"
 new queued-fresh; res results x86_64=succeeded aarch64=scheduled; src source $CUR 600; job jobhist $CUR
 run queued-fresh build $P $K --timeout 0
-expect "one green arch files it; scheduled ten minutes after the commit is a note" 0 "VERDICT: GREEN — $P/$K sources aaaaaaaaaaaa: succeeded: standard/x86_64; still building: scheduled: standard/aarch64"
+expect "one green arch, scheduled ten minutes after the commit: pending" 1 "VERDICT: PENDING — $P/$K sources aaaaaaaaaaaa: scheduled: standard/aarch64; green so far: succeeded: standard/x86_64"
 new queued-building; res results x86_64=succeeded aarch64=scheduled i586=building; src source $CUR 3600; job jobhist $CUR
 run queued-building build $P $K --timeout 0
-expect "one green arch files it; an arch still building is a note" 0 "VERDICT: GREEN — $P/$K sources aaaaaaaaaaaa: succeeded: standard/x86_64; still building: scheduled: standard/aarch64; building: standard/i586"
+expect "one green arch, another still building: pending" 1 "VERDICT: PENDING — $P/$K sources aaaaaaaaaaaa: scheduled: standard/aarch64; building: standard/i586; green so far: succeeded: standard/x86_64"
 new queued-none-green; res results x86_64=scheduled aarch64=scheduled; src source $CUR 3600; echo '{"entries": []}' > "$FIX/repojobs"
 run queued-none-green build $P $K --timeout 0
 expect "nothing green yet, all scheduled an hour: QUEUED-STUCK" 4 "VERDICT: QUEUED-STUCK — $P/$K sources aaaaaaaaaaaa: scheduled: standard/x86_64, standard/aarch64 for 60 min with no commit or finished job there; not green"
@@ -404,7 +410,7 @@ has "$out" "(not judged: building: $TW/i586; failed: 15.7/x86_64)" && pass "  ..
 run scope-default build $P $K --timeout 0 --all
 expect "--all waits on every repo/arch" 2 "failed: 15.7/x86_64"
 run scope-default build $P $K --timeout 0 --arches i586
-expect "--arches i586 adds i586, still building beside green ones" 0 "VERDICT: GREEN — $P/$K sources aaaaaaaaaaaa: succeeded: $TW/x86_64, $TW/aarch64, 16.1/aarch64; still building: building: $TW/i586"
+expect "--arches i586 adds i586, still building beside green ones: pending" 1 "VERDICT: PENDING — $P/$K sources aaaaaaaaaaaa: building: $TW/i586; green so far: succeeded: $TW/x86_64, $TW/aarch64, 16.1/aarch64"
 run scope-default build $P $K --timeout 0 --repos '^15\.7$'
 expect "--repos adds 15.7" 2 "failed: 15.7/x86_64"
 run scope-default build $P $K --timeout 0 --all --repos x
@@ -435,7 +441,7 @@ grep -q "^geectl build results devel:origin --package $K --multibuild$" "$FIX/ca
   || fail "  origin not asked: $(grep '^geectl build results' "$FIX/calls")"
 rres origin $TW/x86_64=succeeded openSUSE_Factory_zSystems/s390x=succeeded
 run origin-off build $P $K --timeout 0 --arches s390x
-expect "one the origin builds is a note beside green ones" 0 "VERDICT: GREEN — $P/$K sources (linked): succeeded: $TW/x86_64, $TW/aarch64; still building: building: openSUSE_Factory_zSystems/s390x"
+expect "one the origin builds is still waited on beside green ones" 1 "VERDICT: PENDING — $P/$K sources (linked): building: openSUSE_Factory_zSystems/s390x; green so far: succeeded: $TW/x86_64, $TW/aarch64"
 echo "@ERR Server returned an error: HTTP Error 500: boom-origin" > "$FIX/origin"
 run origin-off build $P $K --timeout 0 --arches s390x
 expect "a failed origin lookup is no answer" 3 "boom-origin"
@@ -448,16 +454,16 @@ new blocked-up; lsrc $CUR; job jobhist $CUR
 rres results $TW/x86_64=succeeded $TW/aarch64=blocked
 rres origin $TW/x86_64=succeeded $TW/aarch64=blocked
 run blocked-up build $P $K --timeout 20
-expect "one green arch files it; blocked in the origin too is a note" 0 \
-  "VERDICT: GREEN — $P/$K sources (linked): succeeded: $TW/x86_64; still building: blocked: $TW/aarch64"
+expect "one green arch, the other blocked in the origin too: BLOCKED-UPSTREAM, not green" 5 \
+  "VERDICT: BLOCKED-UPSTREAM — $P/$K sources (linked): blocked: $TW/aarch64, blocked in devel:origin too; green so far: succeeded: $TW/x86_64; not green"
 [ "$ms" -lt 5000 ] && pass "  ...at once (${ms}ms)" || fail "  waited ${ms}ms"
 rres origin $TW/x86_64=succeeded $TW/aarch64=succeeded
 run blocked-up build $P $K --timeout 0
-expect "one green arch files it; blocked but built in the origin is a note" 0 "VERDICT: GREEN — $P/$K sources (linked): succeeded: $TW/x86_64; still building: blocked: $TW/aarch64"
+expect "one green arch, blocked but built in the origin: pending" 1 "VERDICT: PENDING — $P/$K sources (linked): blocked: $TW/aarch64; green so far: succeeded: $TW/x86_64"
 new blocked-nolink; src source $CUR; job jobhist $CUR
 rres results $TW/x86_64=succeeded $TW/aarch64=blocked
 run blocked-nolink build $P $K --timeout 0
-expect "one green arch files it; blocked with no link origin is a note" 0 "VERDICT: GREEN — $P/$K sources aaaaaaaaaaaa: succeeded: $TW/x86_64; still building: blocked: $TW/aarch64"
+expect "one green arch, blocked with no link origin: pending" 1 "VERDICT: PENDING — $P/$K sources aaaaaaaaaaaa: blocked: $TW/aarch64; green so far: succeeded: $TW/x86_64"
 new blocked-none-green; lsrc $CUR; job jobhist $CUR
 rres results $TW/x86_64=blocked $TW/aarch64=blocked
 rres origin $TW/x86_64=blocked $TW/aarch64=blocked
@@ -511,7 +517,7 @@ rres results $TW/x86_64=succeeded $TW/aarch64=succeeded 16.1/x86_64=building
 run target-factory build $P $K --timeout 0 --target openSUSE:Factory
 expect "--target openSUSE:Factory leaves Leap 16 out" 0 "VERDICT: GREEN — $P/$K sources aaaaaaaaaaaa: succeeded: $TW/x86_64, $TW/aarch64 (not judged: building: 16.1/x86_64)"
 run target-factory build $P $K --timeout 0 --target devel:tools
-expect "--target a devel project still files it on one green build" 0 "VERDICT: GREEN — $P/$K sources aaaaaaaaaaaa: succeeded: $TW/x86_64, $TW/aarch64; still building: building: 16.1/x86_64"
+expect "--target a devel project still waits on Leap 16" 1 "VERDICT: PENDING — $P/$K sources aaaaaaaaaaaa: building: 16.1/x86_64; green so far: succeeded: $TW/x86_64, $TW/aarch64"
 # Nothing left in scope (an s390x-only package, or all off in the origin) is no answer, as the gate's UNKNOWN.
 new s390x-only; src source $CUR; job jobhist $CUR
 rres results $TW/x86_64=excluded $TW/aarch64=excluded openSUSE_Factory_zSystems/s390x=succeeded
@@ -614,6 +620,11 @@ plan "$(ev 0.3 request.state_change '{"number": 4242, "id": 17, "state": "accept
 run rq-ev request 4242 --timeout 20
 expect "a request event wakes it and geectl confirms accepted" 0 "VERDICT: ACCEPTED — request 4242 by a-reviewer"
 [ "$ms" -lt 10000 ] && pass "  ...on the event (${ms}ms)" || fail "  ${ms}ms"
+
+# geectl's JSON error on stderr is read for its words, not echoed raw.
+new rq-missing
+run rq-missing request 4242 --timeout 0
+expect "a geectl error is no answer, naming what geectl said" 3 "VERDICT: UNKNOWN — geectl request show failed (exit 3): not_found: no such thing"
 
 new rq-id; req request review '' '' "$REV"
 plan "$(ev 0.3 request.review_changed '{"number": 1111, "id": 4242, "state": "accepted"}')"
