@@ -121,7 +121,7 @@ case "$1 $2" in
     printf 'out\033]52;c;QUJD\007\033[31mred\033[0m\033[2J\302\233x\001[35m'
     # C1 controls that are whole only once the one inside them is taken out.
     printf '\302\302\233\2332Jy\302\302\235\2350;t\302\302\234\234\r\n'
-    printf 'err\033]0;title\007\033[1mbold\033[0m\n' >&2
+    printf 'err\033]0;title\007\033[38:2::1:2:3mhue\033[1mbold\033[0m\n' >&2
     . "$FIX/ctl"
     ctl
     ctl >&2
@@ -1422,10 +1422,32 @@ printf %s "$work/ws" > "$FIX/workdir"
 touch "$FIX/escapes"
 sc run obs hello > "$work/rout" 2> "$work/rerr"; rc=$?
 [ "$rc" = 7 ] && cmp -s "$work/rout" <(printf 'out]52;c;QUJDred[2Jx[35m2Jy0;t\nctl<>\n') \
-  && cmp -s "$work/rerr" <(printf 'err]0;titlebold\nctl<>\n') \
-  && pass "run prints a reply without its control characters and colours" \
+  && cmp -s "$work/rerr" <(printf 'err]0;titlehuebold\nctl<>\n') \
+  && pass "run prints a reply without its control characters and colours, : separators too" \
   || fail "run and control characters: rc=$rc $(od -c "$work/rout" | head -8) / $(od -c "$work/rerr" | head -8)"
 rm "$FIX/escapes"
+# The filter of C1 controls ends on Ctrl-C as the signal says, without a traceback.
+c1="$(sed -n "/^c1prog='$/,/^'$/p" "$SC" | sed '1d;$d')"
+mkfifo "$work/c1in"
+# A job started with & ignores SIGINT: the filter starts as a terminal would start it.
+python3 -I -S -c 'import os, signal, sys
+signal.signal(signal.SIGINT, signal.SIG_DFL)
+os.execv(sys.executable, [sys.executable, "-I", "-S", "-c", sys.argv[1]])' "$c1" \
+  < "$work/c1in" > "$work/c1out" 2> "$work/c1err" &
+c1pid=$!
+exec {c1fd}> "$work/c1in"
+# Once it has copied a byte its handlers are set.
+printf 'x' >&"$c1fd"
+SECONDS=0
+until [ -s "$work/c1out" ] || ((SECONDS > 20)); do :; done
+kill -INT "$c1pid"
+SECONDS=0
+while kill -0 "$c1pid" 2> /dev/null && ((SECONDS < 20)); do :; done
+kill -KILL "$c1pid" 2> /dev/null
+wait "$c1pid"; rc=$?
+exec {c1fd}>&-
+[ "$rc" = 130 ] && ! grep -q Traceback "$work/c1err" && pass "the C1 filter ends on SIGINT without a traceback" \
+  || fail "the C1 filter on SIGINT: rc=$rc $(head -3 "$work/c1err")"
 
 # Nothing the agent left in the work directory runs on the host: no command is
 # looked up there.
