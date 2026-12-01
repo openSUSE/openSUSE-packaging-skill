@@ -2691,6 +2691,17 @@ case_ env-set-options         0 - ""
 case_ env-export-assign       0 - ""
 case_ env-printenv-other      0 - ""
 case_ env-echo-other          0 - ""
+# The same alone in a call, with nothing else the prefilter would match.
+case_ env-bare-printenv        2 credential-read "printenv prints the environment"
+case_ env-bare-printenv-login  2 credential-read "printenv GEECTL_OBS_PASSWORD"
+case_ env-bare-printenv-grep   2 credential-read "printenv prints the environment"
+case_ env-bare-export-p        2 credential-read "export -p prints the environment"
+case_ env-bare-declare-x       2 credential-read "declare -x prints the environment"
+case_ env-bare-set-grep        2 credential-read "set prints the environment"
+case_ env-bare-ls-printenv     2 credential-read "printenv prints the environment"
+for n in env-ok-set-e env-ok-set-euo env-ok-set-m env-ok-export env-ok-declare env-ok-printenv-path env-ok-printenv-home; do
+  case_ "$n" 0 - ""
+done
 
 echo "--- a credential on a command line"
 case_ auth-header-curl           2 auth-header "curl with a credential header (Authorization)"

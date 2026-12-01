@@ -13124,5 +13124,103 @@
       "command": "geectl request file --target-project openSUSE:Factory --description 'Update termit to 3.9' --changes-entry '- Update to 3.9' --live"
     },
     "cwd": "@PLAIN@"
+  },
+  "env-bare-printenv": {
+    "tool_name": "Bash",
+    "tool_input": {
+      "command": "printenv"
+    },
+    "cwd": "@PLAIN@"
+  },
+  "env-bare-printenv-login": {
+    "tool_name": "Bash",
+    "tool_input": {
+      "command": "printenv GEECTL_OBS_PASSWORD"
+    },
+    "cwd": "@PLAIN@"
+  },
+  "env-bare-printenv-grep": {
+    "tool_name": "Bash",
+    "tool_input": {
+      "command": "printenv | grep GEECTL"
+    },
+    "cwd": "@PLAIN@"
+  },
+  "env-bare-export-p": {
+    "tool_name": "Bash",
+    "tool_input": {
+      "command": "export -p | grep GEECTL"
+    },
+    "cwd": "@PLAIN@"
+  },
+  "env-bare-declare-x": {
+    "tool_name": "Bash",
+    "tool_input": {
+      "command": "declare -x"
+    },
+    "cwd": "@PLAIN@"
+  },
+  "env-bare-set-grep": {
+    "tool_name": "Bash",
+    "tool_input": {
+      "command": "set | grep GEECTL"
+    },
+    "cwd": "@PLAIN@"
+  },
+  "env-bare-ls-printenv": {
+    "tool_name": "Bash",
+    "tool_input": {
+      "command": "ls; printenv"
+    },
+    "cwd": "@PLAIN@"
+  },
+  "env-ok-set-e": {
+    "tool_name": "Bash",
+    "tool_input": {
+      "command": "set -e"
+    },
+    "cwd": "@PLAIN@"
+  },
+  "env-ok-set-euo": {
+    "tool_name": "Bash",
+    "tool_input": {
+      "command": "set -euo pipefail"
+    },
+    "cwd": "@PLAIN@"
+  },
+  "env-ok-set-m": {
+    "tool_name": "Bash",
+    "tool_input": {
+      "command": "set +m"
+    },
+    "cwd": "@PLAIN@"
+  },
+  "env-ok-export": {
+    "tool_name": "Bash",
+    "tool_input": {
+      "command": "export FOO=bar"
+    },
+    "cwd": "@PLAIN@"
+  },
+  "env-ok-declare": {
+    "tool_name": "Bash",
+    "tool_input": {
+      "command": "declare -x FOO=1"
+    },
+    "cwd": "@PLAIN@"
+  },
+  "env-ok-printenv-path": {
+    "tool_name": "Bash",
+    "tool_input": {
+      "command": "printenv PATH"
+    },
+    "cwd": "@PLAIN@"
+  },
+  "env-ok-printenv-home": {
+    "tool_name": "Bash",
+    "tool_input": {
+      "command": "printenv HOME"
+    },
+    "cwd": "@PLAIN@"
   }
 }
