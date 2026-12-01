@@ -7976,6 +7976,8 @@ def one_command(argv, redirs, stdin, ctx, cwd, depth, lit=(None, None)):
         if depth == 0 and op.lstrip("0123456789") in ("<", "<>"):
             for w in braced([t], "a redirection"):
                 cred_word(w, "a redirection", False, ctx, cwd)
+    if depth == 0:
+        env_secrets(argv)
     run, shell, env, chdir = unwrap(argv, cwd, ctx)
     before = argv[: len(argv) - len(run)]
     first = os.path.basename(run[0]) if run else ""
@@ -8414,7 +8416,18 @@ CRED_PATH = Rx(
     r"|/\.(?:netrc|oscrc|git-credentials|config/git/credentials)$"
     r"|/\.config/mcp-[^/]*/api-key$"
     r"|/\.ssh/id_[^/.]*$"
+    r"|^/proc/(?:self|thread-self|\d+)(?:/task/\d+)?/environ$"
 )
+# geectl's logins come from its environment: the secrets, and the variables
+# that name a file holding one (or the Gitea SSH key).
+GEECTL_SECRET = (
+    r"GEECTL_(?:OBS_(?:PASSWORD|APIKEY)|GITEA_(?:TOKEN|SSH_KEY)|SCM_TOKEN)\w*"
+)
+GEECTL_FILE_VAR = Rx(
+    r"GEECTL_(?:(?:OBS_(?:PASSWORD|APIKEY)|GITEA_TOKEN|SCM_TOKEN)_FILE|GITEA_SSH_KEY)\w*"
+)
+SECRET_VAR = Rx(GEECTL_SECRET)
+SECRET_REF = Rx(r"\$\{?" + GEECTL_SECRET + r"\}?")
 # The same as a word spells them, for a path the guard cannot place.
 CRED_WORD = Rx(
     r"(?<![\w.\\-])\.(?:config\}?/+(?:tea|geectl|osc|gh|git/+credentials|mcp-[^/]*/+api-key)"
@@ -8422,6 +8435,8 @@ CRED_WORD = Rx(
     r"|git-credentials|ssh/+id_[\w-]+)(?![\w.-])"
     r"|\$\{?XDG_CONFIG_HOME\}?/+(?:tea|geectl|osc|gh|git/+credentials)(?![\w.-])"
     r"|\$\{?XDG_STATE_HOME\}?/+opencode/+service[\w.-]*\.json(?![\w.-])"
+    r"|/proc/+[^/\s]+(?:/+task/+[^/\s]+)?/+environ(?![\w.-])"
+    rf"|\$\{{?{GEECTL_FILE_VAR.pattern}"
 )
 # The same below $HOME, for a recursive read of a directory above them.
 CRED_ROOTS = (
@@ -8568,6 +8583,68 @@ def wrapper_words(argv, shell):
     return [w for w in argv[:k] if not ASSIGN.match(w)], argv[k + 1 : j] + inputs
 
 
+def env_cred_files():
+    """The files geectl's login variables in this environment name."""
+    return {
+        os.path.realpath(os.path.expanduser(v))
+        for k, v in os.environ.items()
+        if v and GEECTL_FILE_VAR.fullmatch(k)
+    }
+
+
+def env_secrets(argv):
+    """The agent printing geectl's logins from its environment: the whole
+    environment (env or printenv with no command or name, export or declare
+    listing, a bare set), or a login variable through printenv, echo or
+    printf."""
+    i = 0
+    while i < len(argv) and ASSIGN.match(argv[i]):
+        i += 1
+    words = argv[i:]
+    name = os.path.basename(words[0]) if words else ""
+    args = words[1:]
+    ops = [a for a in args if a[:1] != "-" or a == "-"]
+    flags = "".join(a[1:] for a in args if a[:1] == "-" and a[1:2] != "-")
+    dump = False
+    if name == "env":
+        j = 0
+        while j < len(args):
+            a = args[j]
+            if a in ("-S", "--split-string") or a.startswith(("-S", "--split-string=")):
+                return  # runs the command its string holds
+            if a == "--":
+                j += 1
+                break
+            if a in ("-u", "--unset", "-C", "--chdir", "-P"):
+                j += 2
+            elif a[:1] == "-" or ASSIGN.match(a):
+                j += 1
+            else:
+                break
+        dump = j >= len(args)
+    elif name == "printenv":
+        dump = not ops
+        for v in ops:
+            if SECRET_VAR.fullmatch(v):
+                block("credential-read", f"printenv {v}")
+    elif name == "export":
+        dump = not ops and "f" not in flags
+    elif name in ("declare", "typeset"):
+        dump = not ops and not set(flags) & set("fF")
+    elif name == "set":
+        dump = not args
+    elif name in ("echo", "printf"):
+        for a in args:
+            m = SECRET_REF.search(a)
+            if m:
+                block("credential-read", f"{name} prints {m.group(0)}")
+    if dump:
+        block(
+            "credential-read",
+            f"{' '.join([name, *args])} prints the environment, geectl's logins with it",
+        )
+
+
 def cred_word(word, what, deep, ctx, cwd):
     """Refuse a word that names a credential file: placed in cwd (each
     directory of a loop) through this call's values, globs, dot segments and
@@ -8586,6 +8663,10 @@ def cred_word(word, what, deep, ctx, cwd):
             if paths is None and why and os.path.basename(p) in CRED_NAMES:
                 block("credential-read", f"{what} reads {p} ({why})")
             for path in filter(os.path.lexists, paths or ()):
+                if os.path.realpath(path) in env_cred_files():
+                    block(
+                        "credential-read", f"{what} reads {tilde(path)}, a geectl login"
+                    )
                 for x in (path, os.path.realpath(path)):
                     if CRED_PATH.search(x):
                         block("credential-read", f"{what} reads {tilde(x)}")

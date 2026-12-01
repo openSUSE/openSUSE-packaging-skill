@@ -630,7 +630,12 @@ pieces) is not caught, and program code that runs geectl itself (`python3 -c`) i
 On the agent's own commands (not the scripts or program code they run) it also refuses
 reading a credential file — tea's, geectl's, gh's, netrc, git's credential stores,
 an MCP server's `api-key`, an SSH private key (`~/.ssh/id_*`, not its `.pub`) — other than by `ls`, `stat` or `test` or a grep for
-one `build-*` setting, and `geectl config import-oscrc`, which reads osc's; setting or running an askpass program; the tools' own secret
+one `build-*` setting, and `geectl config import-oscrc`, which reads osc's; a process's
+`/proc/<pid>/environ` and a file a `GEECTL_*_FILE` (or `GEECTL_GITEA_SSH_KEY`) variable
+names, by the variable or by the path the environment gives it; printing geectl's logins
+from the environment: `env` or `printenv` with no command or name, `export -p`, `declare
+-x`/`-p`, a bare `set`, or `printenv`, `echo` or `printf` of a `GEECTL_*` login variable
+(`env VAR=x cmd` runs a command and passes); setting or running an askpass program; the tools' own secret
 printers (`gh auth` token/status/git-credential, `tea login` helper/edit, `git-obs login
 list`, git's credential `fill`/`get`, `secret-tool` lookup/search, `geectl remote create-token`); a credential on the command line of `curl`,
 `wget`, HTTPie, `tea api`, `git-obs api` or git; and `curl`, `wget` or HTTPie calls to the
@@ -970,8 +975,16 @@ create must be refused too, the `AI/zzz` create must run, and so must
   printf width or reused format, or a brace expansion is refused as unknown.
 - The maintenance rule reads geectl command lines only, not program code running geectl,
   and covers the direct writes it names. It does not judge `geectl build rebuild-package`,
-  `restart-build` or `abort-build`, and there is no geectl leaf for a service
-  remoterun or a prjconf/attribute/pattern write, so those have nothing to judge.
+  `restart-build`, `abort-build` or `wipe-binaries`, `service trigger`, `prjconf clean`
+  or `request file-add-role`, and there is no geectl leaf for an attribute or pattern
+  write, so those have nothing to judge.
+- The environment rules see the plain forms on the agent's own command line only. A bare
+  `printenv`, `printenv NAME`, `export -p`, `declare -x` or `set` alone in a call matches
+  no prefilter word, so it reaches the rules only beside one (a path, a `$`, `env`, `cd`);
+  widening the prefilter means changing the opencode plugins' verbatim copy with it. A
+  login printed by a name the call builds (`${!v}`, `printenv "$v"`), by a program
+  (`python3 -c 'os.environ'`), or in a file the call writes first is not seen, and the
+  files a `*_FILE` variable names are known only from the environment the guard itself runs in.
 
 ### Known limits of the contributor-review rules
 

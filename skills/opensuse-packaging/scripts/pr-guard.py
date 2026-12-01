@@ -69,8 +69,12 @@ once a call matches the prefilter.
 The agent's own commands (not the scripts or program code they run) are also
 refused when they read a credential file (tea's, geectl's, osc's, gh's, netrc,
 git's credential stores, osc's cookie jar, an MCP server's api-key, the
-opencode server's service.json) other than by
-listing it, or osc's through geectl config import-oscrc, set or run an askpass program, run one of the tools' own secret
+opencode server's service.json, a process's /proc environ, a file a geectl
+login variable names) other than by listing it, or osc's through geectl config
+import-oscrc, print geectl's logins
+from the environment (a dump of it: env or printenv with no command or name,
+export or declare listing, a bare set; a login variable through printenv, echo
+or printf), set or run an askpass program, run one of the tools' own secret
 printers (gh auth, tea login helper/edit, git-obs login list, git credential
 helpers, secret-tool, geectl remote create-token),
 put a credential on an HTTP tool's, tea api's or git-obs api's command line,
