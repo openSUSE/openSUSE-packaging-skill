@@ -13061,5 +13061,68 @@
       "command": "geectl request file --source-project devel:tools --source-package obsadded --target-project openSUSE:Factory --target-package obsadded --description 'Update obsadded to 1.1' --changes-entry 'Update obsadded to 1.1' --live"
     },
     "cwd": "@PLAIN@"
+  },
+  "cleanup-devel-factory": {
+    "tool_name": "Bash",
+    "tool_input": {
+      "command": "geectl request file --source-project devel:tools --source-package termit --target-project openSUSE:Factory --description 'Update termit to 3.9' --changes-entry '- Update to 3.9' --live"
+    },
+    "cwd": "@PLAIN@"
+  },
+  "cleanup-devel-factory-kept": {
+    "tool_name": "Bash",
+    "tool_input": {
+      "command": "geectl request file --source-project devel:tools --source-package termit --target-project openSUSE:Factory --description 'Update termit to 3.9' --changes-entry '- Update to 3.9' --without-cleanup --live"
+    },
+    "cwd": "@PLAIN@"
+  },
+  "cleanup-devel-refile": {
+    "tool_name": "Bash",
+    "tool_input": {
+      "command": "geectl request refile --source-project devel:tools --source-package termit --target-project openSUSE:Factory --description 'Update termit to 3.9' --changes-entry '- Update to 3.9' --supersede 1390004 --live"
+    },
+    "cwd": "@PLAIN@"
+  },
+  "cleanup-devel-eq-spelling": {
+    "tool_name": "Bash",
+    "tool_input": {
+      "command": "geectl request file --source-project=devel:x --source-package=termit --target-project=openSUSE:Factory --description='Update termit to 3.9' --changes-entry='- Update to 3.9' --live"
+    },
+    "cwd": "@PLAIN@"
+  },
+  "cleanup-home-source": {
+    "tool_name": "Bash",
+    "tool_input": {
+      "command": "geectl request file --source-project home:tester:branches:devel:tools --source-package termit --target-project devel:tools --description 'Update termit to 3.9' --changes-entry '- Update to 3.9' --live"
+    },
+    "cwd": "@PLAIN@"
+  },
+  "cleanup-devel-dry": {
+    "tool_name": "Bash",
+    "tool_input": {
+      "command": "geectl request file --source-project devel:tools --source-package termit --target-project openSUSE:Factory --description 'Update termit to 3.9' --changes-entry '- Update to 3.9'"
+    },
+    "cwd": "@PLAIN@"
+  },
+  "cleanup-checkout-source": {
+    "tool_name": "Bash",
+    "tool_input": {
+      "command": "geectl request file --target-project openSUSE:Factory --description 'Update termit to 3.9' --changes-entry '- Update to 3.9' --live"
+    },
+    "cwd": "@OSC@/multi/termit"
+  },
+  "cleanup-pr-submit-obs": {
+    "tool_name": "Bash",
+    "tool_input": {
+      "command": "geectl pull-request submit --target-project openSUSE:Factory --description 'Update termit to 3.9' --changes-entry '- Update to 3.9' --live"
+    },
+    "cwd": "@OSC@/multi/termit"
+  },
+  "cleanup-unknown-source": {
+    "tool_name": "Bash",
+    "tool_input": {
+      "command": "geectl request file --target-project openSUSE:Factory --description 'Update termit to 3.9' --changes-entry '- Update to 3.9' --live"
+    },
+    "cwd": "@PLAIN@"
   }
 }

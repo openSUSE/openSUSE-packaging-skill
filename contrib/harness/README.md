@@ -478,7 +478,12 @@ or `chroot` (an `--arch` other than the host's),
 filing a request against the scmsync'd `openSUSE:Backports:SLE-16.x` projects, filing a
 live submit request from a `home:` project straight to `openSUSE:Factory` or a project below
 it (`[devel-first]`: geectl lets a new package, or one with no devel project, through; a
-dry run passes), a request filed without `--description`, or
+dry run passes), a live submit (`request file`, `request refile`, an OBS `pull-request
+submit`) from a source outside `home:` without `--without-cleanup` (`[cleanup-devel-source]`:
+geectl 0.3.0 files with cleanup by default, and OBS deletes the source package on accept;
+a source the guard cannot read from the command or the working copy asks; this stands until
+the skill's minimum geectl refuses it itself — a `home:` source keeps cleanup, `[sr-cleanup]`),
+a request filed without `--description`, or
 accepted, declined, revoked or changed state (or a review added) without `--comment` (`geectl request
 diff` passes; `request supersede` takes no message, so supersede with one through `request refile
 --supersede`, and a bare supersede has no dry run, so it needs `--live`), a request through the API, a
