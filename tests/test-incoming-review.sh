@@ -888,9 +888,27 @@ preamble host-preamble-named '%kernel_module_package -p foo-preamble' "Source1: 
 refused host-preamble-named PASS "$MADE"
 preamble host-preamble-by-number '%source_reader -p x' "Source1:        $U/1.0/foo-preamble" "Source1:        $U/1.1/foo-preamble" "$U/1.1/foo-preamble"
 refused host-preamble-by-number PASS "$MADE"
-# A version bump of a Source tag the target's spec has, named by nothing the line reaches.
+# A version bump of a Source tag the target's spec has, named by nothing the line
+# reaches, exempts only an archive with a name: not the file the host macro reads,
+# nor an upload id whose digits could name any file at all.
 preamble host-preamble-bumped "$KMP" "Source1:        $U/1.0/foo-preamble" "Source1:        $U/1.1/foo-preamble" "$U/1.1/foo-preamble"
-recorded host-preamble-bumped PASS
+refused host-preamble-bumped PASS "$MADE"
+bumped() {   # bumped <case> <tgt Source1 URL> <src Source1 URL>: the archive at the src URL added
+  fresh "$1"; addlines both "$KMP"
+  sed -i "/^Source0:/a Source1:        $2" "$D/tgt/foo.spec"; sed -i "/^Source0:/a Source1:        $3" "$D/src/foo.spec"
+  for s in src tgt; do printf 'Requires: bar\n' > "$D/$s/foo-preamble"; done
+  printf 'data 1.1\n' > "$D/src/${3##*/}"; cp "$D/src/${3##*/}" "$D/net/$(fk "$3")"; fix
+}
+bumped host-bumped-archive "$U/1.0/foo-data-1.0.tar.gz" "$U/1.1/foo-data-1.1.tar.gz"
+recorded host-bumped-archive PASS
+bumped host-bumped-upload-id "$U/uploads/1000" "$U/uploads/1001"
+refused host-bumped-upload-id PASS "$MADE"
+# %{sources} and %{patches} name every Source and Patch file: a line reaching
+# them does not pass as it stands while an archive is bumped.
+fresh host-bumped-sources; addlines both '%requires_eq foo %{sources}'
+sed -i "/^Source0:/a Source1:        $U/1.0/foo-data-1.0.tar.gz" "$D/tgt/foo.spec"; sed -i "/^Source0:/a Source1:        $U/1.1/foo-data-1.1.tar.gz" "$D/src/foo.spec"
+printf 'data 1.1\n' > "$D/src/foo-data-1.1.tar.gz"; cp "$D/src/foo-data-1.1.tar.gz" "$D/net/$(fk "$U/1.1/foo-data-1.1.tar.gz")"; fix
+refused host-bumped-sources PASS "$MADE"
 # rpm failed, listed nothing, or listed less than it counted: no host macro takes
 # arguments, and the output says why.
 hostfail() {   # hostfail <case> <why>
@@ -1145,7 +1163,7 @@ lk() {   # lk <case> <message> [show|record]: the case's answers as mutated fail
   [ ! -e "$(stampf obs 1001)" ] || fail "lookup-fails-is-5: $1: a stamp was written"
 }
 SL="$(fk "remote list-files $SP foo --rev 3")"
-fresh lk-request-404; fix; rm "$D/geectl/$(fk "request show 1001")"; lk "request 404" "geectl request show 1001 failed"
+fresh lk-request-404; fix; rm "$D/geectl/$(fk "request show 1001")"; lk "request 404" "geectl request show 1001 failed (3): not_found: no such thing"
 fresh lk-listing-500; fix; touch "$D/geectl/$SL.fail"; lk "source listing 500" "HTTP Error 500"
 # Only a 404 means "none" (a new package): any other failure there is no answer.
 fresh lk-target-500; fix; touch "$D/geectl/$(fk "remote list-files devel:example foo").fail"; lk "target listing 500" "HTTP Error 500"
