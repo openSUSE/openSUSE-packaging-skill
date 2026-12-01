@@ -1389,7 +1389,7 @@ GUARD="$HERE/../skills/opensuse-packaging/scripts/pr-guard.py"
 # list: the geectl request file spelling gate_submit reads.
 fwd() { python3 -I -c 'import json, sys
 print(json.dumps({"tool_name": "Bash", "cwd": sys.argv[1], "tool_input": {"command": sys.argv[2]}}))' \
-  "$work" "geectl request file --source-project devel:example --source-package scmpkg --target-project openSUSE:Factory --description 'Update scmpkg to 1.0' --changes-entry 'Update scmpkg to 1.0' --live" \
+  "$work" "geectl request file --source-project devel:example --source-package scmpkg --target-project openSUSE:Factory --description 'Update scmpkg to 1.0' --changes-entry 'Update scmpkg to 1.0' --without-cleanup --live" \
   | HOME="$work/home" PR_GUARD_META_DIR="$GM" PR_GUARD_GITEA_DIR="$GM/gitea" PR_GUARD_OBS_USER=tester python3 "$GUARD" 2>&1; }
 out=$(fwd); rc=$?
 [ "$rc" = 0 ] && [ -z "$out" ] && pass "scmsync forward over the stamped files: pr-guard lets it through" \
