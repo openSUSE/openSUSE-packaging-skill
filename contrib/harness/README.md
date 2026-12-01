@@ -331,7 +331,7 @@ for all future sessions" answers; only the admin tier outranks it.
   pathological input. The parts may come in any order within one simple command, so
   `geectl build results && grep -H x` runs.
 - A regex cannot track quotes, so a quoted `;`, `&` or `|` ends a row's scan like a real
-  one: `curl --data "a; b" https://api.opensuse.org/source/home:x` passes (the suite
+  one: `curl --data "a; b" https://api.opensuse.org/source/devel:tools` passes (the suite
   checks that it does), and so does a backslash-continued line.
 - Pool PR creation is not gated: the guard is not wired for Gemini.
 
