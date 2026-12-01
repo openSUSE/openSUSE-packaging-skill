@@ -64,7 +64,7 @@
 #      for review (check 7); your own request in flight still wins (3)
 #   4  VERDICT: FORWARD  — stranded devel update: devel is ahead but no Factory
 #      SR was ever filed (openmopac/pspg case); for openSUSE:Factory it reports
-#      the update as ready to forward (geectl cannot file that forward yet),
+#      the update as ready to forward (that filing follows the forward check),
 #      for another target it prints the exact geectl request file command
 #   2  a check FAILED (network/auth) — a failed check must NEVER print PROCEED
 set -uo pipefail
@@ -305,7 +305,7 @@ if [ -n "$declined" ]; then
     own="$(printf '%s\n' "$declined" | awk -v u="$user" '$NF == u {print $2}' | sort -n | tail -1)"
     if [ -n "$own" ]; then
       if [ "$target" = "openSUSE:Factory" ]; then
-        echo "    -> $own is yours: a refile would supersede it, but geectl cannot file a request targeting $target yet, so it stays listed as open"
+        echo "    -> $own is yours: a refile would supersede it; a request targeting $target is filed only after the forward check, so it stays listed as open"
       else
         echo "    -> $own is yours: refile with geectl request refile ... --supersede $own --live (never file a second request beside it: a refile supersedes every open request for the package from the same user)"
       fi
@@ -484,10 +484,9 @@ if [ "$ahead" = 2 ]; then
 fi
 if [ "$ahead" = 1 ]; then
   if [ "$target" = "openSUSE:Factory" ]; then
-    # geectl cannot file a request targeting openSUSE:Factory (request file
-    # takes a devel project as its target), so a Factory forward prints no
-    # filing command: report the update as ready to forward and stop.
-    echo "VERDICT: FORWARD - stranded devel update (devel already has ${targetver:-a newer version than $target}): the forward needs a devel→Factory request, which geectl cannot file yet — report the update as ready to forward and stop"
+    # A Factory forward is filed only after the forward check, so no filing
+    # command is printed here: report the update as ready to forward and stop.
+    echo "VERDICT: FORWARD - stranded devel update (devel already has ${targetver:-a newer version than $target}): the forward needs a devel→Factory request, filed after the forward check — report the update as ready to forward and stop"
     exit 4
   fi
   # -s and -m keep it from prompting; only someone else's declined SR still can
