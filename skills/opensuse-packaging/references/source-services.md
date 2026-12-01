@@ -33,11 +33,9 @@ modes:
 | `osc service runall` (`ra`) | **every service, ignoring mode entirely — anti-pattern, never use it** |
 
 **Anti-pattern: `osc service runall`.** It is mode-blind: it runs
-`mode="buildtime"` services too, and those exist precisely because they are
-supposed to run on the OBS worker during the build, never in your checkout.
-Anywhere you are tempted to reach for `runall`, the right command is
-`osc service run` (plus `osc service mr` when the package's services are
-`mode="manual"`).
+`mode="buildtime"` services too, which belong on the OBS worker during the
+build, never in your checkout. Use the mode-filtered form instead:
+`geectl local-build service-run` (`run`/`manualrun`/`precommit`/`localrun`/`disabledrun`).
 
 **Do not author `mode="disabled"` in a new or updated `_service`.** Semantically
 "disabled" means *this service must not run at all*. The mode for "a service a
