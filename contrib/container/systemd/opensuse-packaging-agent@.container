@@ -18,13 +18,15 @@ Pull=never
 Secret=opensuse-packaging-%i-server-password,type=env,target=OPENCODE_PASSWORD
 Secret=opensuse-packaging-geectl-obs-username,type=env,target=GEECTL_OBS_USERNAME
 Secret=opensuse-packaging-geectl-obs-password,target=/home/agent/.config/geectl/obs-password,uid=%U,gid=%G,mode=0400
+Secret=opensuse-packaging-geectl-gitea-token,target=/home/agent/.config/geectl/gitea-token,uid=%U,gid=%G,mode=0400
 Secret=opensuse-packaging-tea,target=/home/agent/.config/tea/config.yml,uid=%U,gid=%G,mode=0400
 Secret=opensuse-packaging-github,target=/home/agent/.config/gh/hosts.yml,uid=%U,gid=%G,mode=0400
 Secret=opensuse-packaging-bugzilla,target=/home/agent/.config/mcp-bugzilla/api-key,uid=%U,gid=%G,mode=0400
 Secret=opensuse-packaging-ssh,target=/home/agent/.ssh/id_ed25519,uid=%U,gid=%G,mode=0400
 # A password in the environment reaches every child and a plain env: geectl
-# reads it from the mounted file instead.
+# reads its password and its token from the mounted files instead.
 Environment=GEECTL_OBS_PASSWORD_FILE=/home/agent/.config/geectl/obs-password
+Environment=GEECTL_GITEA_TOKEN_FILE=/home/agent/.config/geectl/gitea-token
 Volume=opensuse-packaging-%i-state:/home/agent/.local/share/opencode:U
 Volume=opensuse-packaging-%i-memory:/home/agent/.local/share/mcp-memory:U
 Volume=opensuse-packaging-%i-toolstate:/home/agent/.local/state:U
