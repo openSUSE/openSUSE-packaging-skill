@@ -27,6 +27,9 @@ Secret=opensuse-packaging-ssh,target=/home/agent/.ssh/id_ed25519,uid=%U,gid=%G,m
 # reads its password and its token from the mounted files instead.
 Environment=GEECTL_OBS_PASSWORD_FILE=/home/agent/.config/geectl/obs-password
 Environment=GEECTL_GITEA_TOKEN_FILE=/home/agent/.config/geectl/gitea-token
+# The endpoints win over any geectl config file: none can send the login elsewhere.
+Environment=GEECTL_OBS_URL=https://api.opensuse.org
+Environment=GEECTL_GITEA_URL=https://src.opensuse.org
 Volume=opensuse-packaging-%i-state:/home/agent/.local/share/opencode:U
 Volume=opensuse-packaging-%i-memory:/home/agent/.local/share/mcp-memory:U
 Volume=opensuse-packaging-%i-toolstate:/home/agent/.local/state:U

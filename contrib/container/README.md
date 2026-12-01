@@ -113,7 +113,9 @@ directory that lies under `/var` on the host therefore needs `--as`.
   `GEECTL_OBS_PASSWORD` or `GEECTL_OBS_PASSWORD_FILE`; the container gets the user name as
   `GEECTL_OBS_USERNAME` and the password as the file
   `/home/agent/.config/geectl/obs-password`, which `GEECTL_OBS_PASSWORD_FILE` names, so
-  no process there inherits the password in its environment), geectl's src.opensuse.org
+  no process there inherits the password in its environment; the unit also sets
+  `GEECTL_OBS_URL` and `GEECTL_GITEA_URL`, which win over any geectl config file, so no
+  config can send these logins to another host), geectl's src.opensuse.org
   token (from `GEECTL_GITEA_TOKEN` or `GEECTL_GITEA_TOKEN_FILE`, mounted the same way as
   `/home/agent/.config/geectl/gitea-token`; geectl cannot read the token in tea's config),
   the src.opensuse.org logins of tea, the github.com login of gh (read through gh, likewise),

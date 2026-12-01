@@ -1129,6 +1129,11 @@ unitfile="$HERE/../contrib/container/systemd/opensuse-packaging-agent@.container
   && ! grep -E '^Environment=.*GEECTL_[A-Z_]*(PASSWORD|TOKEN|APIKEY)(_[A-Z]+)?=' "$unitfile" | grep -qv '_FILE=' \
   && pass "the unit hands geectl no password or token in its environment" \
   || fail "the unit puts a geectl secret into the environment: $(grep -E 'GEECTL_' "$unitfile")"
+# The endpoints come from the unit: a geectl config file elsewhere cannot point
+# the mounted login at another host.
+grep -qxF "Environment=GEECTL_OBS_URL=https://api.opensuse.org" "$unitfile" \
+  && grep -qxF "Environment=GEECTL_GITEA_URL=https://src.opensuse.org" "$unitfile" \
+  && pass "the unit pins geectl's OBS and Gitea endpoints" || fail "the unit leaves geectl's endpoints to a config file"
 # The container's own rules keep the agent's commands and reads off those files.
 for rule in 'shell *.config/geectl*' 'read *.config/geectl/*'; do
   jq -e --arg a "${rule%% *}" --arg r "${rule#* }" \
