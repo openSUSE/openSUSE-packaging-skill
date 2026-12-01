@@ -57,8 +57,11 @@ Every snippet denies, as far as its harness can express it:
     command, or an expansion in it): the login comes from the environment the
     harness provides, never from argv. The Codex and Antigravity prefixes
     cannot express a mid-command substring, so they carry no such rule.
-    `--debug-body` is denied anywhere in a command: it prints request and
-    response bodies, redacted only where a field's name says it is a secret.
+    `--debug-body`, which prints request and response bodies redacted only
+    where a field's name says it is a secret: anywhere in a command for the
+    globs, the Gemini CLI rules and the Kimi hook; right after `geectl`, or
+    after `--format json|text` or `--live`, for the Codex and Antigravity
+    prefixes.
     There is no config dump and no generic API form: `geectl config show`
     prints the endpoints and credential status only, never a secret value,
     and `--debug` prints no body and no header;

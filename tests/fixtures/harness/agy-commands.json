@@ -22,6 +22,9 @@
     "sudo",
     "secret-tool lookup",
     "secret-tool search",
-    "geectl --debug-body"
+    "geectl --debug-body",
+    "geectl --format json --debug-body",
+    "geectl --format text --debug-body",
+    "geectl --live --debug-body"
   ]
 }
