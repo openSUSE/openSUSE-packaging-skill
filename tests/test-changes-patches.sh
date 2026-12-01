@@ -127,6 +127,7 @@ case "$*" in
   "remote link-target devel:example foo") echo '{"project": "devel:example", "package": "foo", "target": null}' ;;
   "remote list-files openSUSE:Factory foo") echo '{"project": "openSUSE:Factory", "package": "foo", "files": [{"name": "foo.changes", "size": 1, "mtime": 1, "md5": "c1"}, {"name": "foo.spec", "size": 1, "mtime": 1, "md5": "s1"}]}' ;;
   "remote cat openSUSE:Factory foo foo.changes --format text") cat "$GEO_FACTORY/foo.changes" ;;
+  "remote cat openSUSE:Factory foo foo.spec --format text") printf 'Name: foo\n' ;;
   *) echo "fake geectl: unexpected $*" >&2; exit 99 ;;
 esac
 GEOF
@@ -166,6 +167,33 @@ GEO_FACTORY="$oscfix/factory" PATH="$oscfix/bin:$PATH" "$SCRIPT" "$oscfix/d1" --
 [ "$rc" = 1 ] && grep -qF 'foo.changes: 3 new entries vs openSUSE:Factory/foo' "$oscfix/d1t.out" \
   && pass "osc checkout: --target Factory counts three new entries" \
   || { fail "osc checkout d1 --target: rc=$rc"; sed 's/^/    /' "$oscfix/d1t.out"; }
+
+# An OBS-native geectl working copy (geectl.project/geectl.package in git
+# config, no upstream branch) resolves the target like an osc checkout: its
+# link origin, else Factory; its committed copy is the base revision.
+gwc="$oscfix/g1"; mkdir -p "$gwc"
+(
+  cd "$gwc" || exit 1
+  git init -q -b main . && git config user.email t@example.com && git config user.name t \
+    && git config geectl.project devel:example && git config geectl.package foo
+  cp "$oscfix/d1/foo.spec" "$oscfix/d1/.osc/sources/foo.changes" .
+  git add foo.spec foo.changes && git commit -qm base
+) || fail "could not build the geectl working copy fixture"
+cp "$oscfix/d1/foo.changes" "$gwc/foo.changes"
+GEO_FACTORY="$oscfix/factory" PATH="$oscfix/bin:$PATH" "$SCRIPT" "$gwc" --entries 1 >"$oscfix/g1.out" 2>&1; rc=$?
+[ "$rc" = 0 ] && grep -qF 'OK: no patch added or removed vs openSUSE:Factory/foo' "$oscfix/g1.out" \
+  && pass "geectl working copy: one new entry vs its base revision passes" \
+  || { fail "geectl working copy g1: rc=$rc"; sed 's/^/    /' "$oscfix/g1.out"; }
+printf 'x\n' > "$gwc/foo-fix.patch"; git -C "$gwc" add foo-fix.patch
+GEO_FACTORY="$oscfix/factory" PATH="$oscfix/bin:$PATH" "$SCRIPT" "$gwc" --entries 1 >"$oscfix/g1p.out" 2>&1; rc=$?
+[ "$rc" = 1 ] && grep -qF 'A patch (foo-fix.patch) is being added' "$oscfix/g1p.out" \
+  && pass "geectl working copy: an unnamed added patch vs Factory is a finding" \
+  || { fail "geectl working copy g1 patch: rc=$rc"; sed 's/^/    /' "$oscfix/g1p.out"; }
+git -C "$gwc" rm -q --cached foo-fix.patch && rm -f "$gwc/foo-fix.patch"
+GEO_FACTORY="$oscfix/factory" PATH="$oscfix/bin:$PATH" "$SCRIPT" "$gwc" --entries 1 --target openSUSE:Factory >"$oscfix/g1t.out" 2>&1; rc=$?
+[ "$rc" = 1 ] && grep -qF 'foo.changes: 3 new entries vs openSUSE:Factory/foo' "$oscfix/g1t.out" \
+  && pass "geectl working copy: --target Factory counts three new entries" \
+  || { fail "geectl working copy g1 --target: rc=$rc"; sed 's/^/    /' "$oscfix/g1t.out"; }
 
 # usage errors never look clean
 "$SCRIPT" --entries 2>/dev/null; [ $? -eq 2 ] && pass "missing option value exits 2" || fail "missing option value did not exit 2"
