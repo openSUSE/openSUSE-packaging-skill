@@ -17,8 +17,8 @@ any write the guard cannot place), post a comment, review or request message
 with a line or list item that starts with "merge ok" or "@group : approve",
 run a geectl local-build build or chroot for an --arch the host does not
 run natively (emulated), file a request against the
-scmsync'd openSUSE:Backports:SLE-16.x projects, file a submit
-request that targets openSUSE:Factory directly,
+scmsync'd openSUSE:Backports:SLE-16.x projects, file a live submit
+request from a home: project straight to openSUSE:Factory (or a project below it),
 file a submit request to a project other than the package's devel project in
 Factory's _meta, or into an _aggregate or a _link of another project,
 file a submit request from a home subproject that does not have OBS delete

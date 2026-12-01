@@ -1411,10 +1411,20 @@ case_ request-api-list              2 retired-osc "an osc command"
 case_ request-sr-supersede          2 retired-osc "an osc command"
 
 echo "--- geectl"
-# A filing into Backports is refused. A filing naming Factory as its target is
-# not refused here: geectl's own Factory devel check refuses it.
+# A filing into Backports is refused. A live filing from home: straight to
+# Factory is refused too: geectl lets a new package, or one with no devel
+# project, through. Its dry run, and a filing to a devel project, are not.
 case_ geectl-backports            2 backports "a geectl request to openSUSE:Backports:SLE-16.x"
 case_ geectl-backports-refile     2 backports "a geectl request to openSUSE:Backports:SLE-16.x"
+case_ geectl-home-to-factory      2 devel-first "geectl request file from $h:tester:branches:devel:tools to openSUSE:Factory"
+case_ geectl-home-refile-nonfree  2 devel-first "geectl request refile from $h:tester to openSUSE:Factory:NonFree"
+used="$used geectl-home-to-factory-dry geectl-home-to-devel "
+out="$(ev geectl-home-to-factory-dry | python3 "$GUARD" 2>&1)"
+! grep -qF 'devel-first' <<<"$out" && pass "a dry-run filing from home: to Factory is not refused as devel-first" \
+  || fail "a dry-run filing from home: to Factory is refused: $out"
+out="$(ev geectl-home-to-devel | python3 "$GUARD" 2>&1)"
+! grep -qF 'devel-first' <<<"$out" && pass "a filing from home: to a devel project is not refused as devel-first" \
+  || fail "a filing from home: to a devel project is refused as devel-first: $out"
 # A local build or chroot for an --arch the host does not run natively is emulated.
 case_ geectl-build-emulated       2 emulated-build "a geectl local-build build for x86_64 on aarch64"
 case_ geectl-chroot-emulated      2 emulated-build "a geectl local-build chroot for riscv64 on aarch64"
@@ -2264,12 +2274,14 @@ case_ sr-obs-default-step 2 retired-osc "an osc command"
 # A version alone is not enough: 16.0 of a non-Leap product is no Leap 16 target.
 case_ sr-obs-default-sles16 2 retired-osc "an osc command"
 # No Tumbleweed build succeeded (both arches PRE-EXISTING): under the one-green bar the
-# Leap 16 build covers Factory and devel, so a geectl filing goes through unasked.
+# Leap 16 build covers devel, so a geectl filing goes through unasked; from home:
+# straight to Factory it is refused whatever the build (devel-first).
 case_ sr-obs-nofac-factory 2 retired-osc "an osc command"
-case_ sr-obs-nofac-factory-geectl 0 - ""
+case_ sr-obs-nofac-factory-geectl 2 devel-first "geectl request file from $h:tester:spark to openSUSE:Factory"
 case_ sr-obs-nofac-devel-geectl 0 - ""
 # A green only --repos added for another product is no Factory evidence: the filing asks.
-ask_ sr-obs-added-factory-geectl build-evidence "its OBS build judged no repo of openSUSE:Factory"
+case_ sr-obs-added-factory-geectl 2 devel-first "geectl request file from $h:tester:spark to openSUSE:Factory"
+ask_ sr-obs-added-factory-devel-geectl build-evidence "its OBS build judged no repo of openSUSE:Factory"
 case_ sr-obs-sle-other 2 retired-osc "an osc command"
 # No written target: osc picks the link or devel target, which a Factory-judged build covers.
 case_ sr-obs-bare               2 retired-osc "an osc command"
