@@ -15,7 +15,7 @@ target-gate.sh stamp or into the skill's state directory (gate.sh's stamps;
 only the pinned gate.sh writes there; in a call that names that directory,
 any write the guard cannot place), post a comment, review or request message
 with a line or list item that starts with "merge ok" or "@group : approve",
-run a geectl local-build build or chroot for an --arch the host does not
+run a geectl local-build build or chroot for an architecture the host does not
 run natively (emulated), file a request against the
 scmsync'd openSUSE:Backports:SLE-16.x projects, file a live submit
 request from a home: project straight to openSUSE:Factory (or a project below it),
@@ -100,7 +100,7 @@ comment on a src.opensuse.org issue or PR the user opened, or, with the same
 review, one in a repository they maintain outside pool, as the call's only
 command naming the src.opensuse.org login and a literal owner/name
 repository); a submit to openSUSE:Factory while devel still holds the files an accepted FIXABLE
-review saw and openSUSE:Factory does not; a live geectl request accept without --no-forward,
+review saw and openSUSE:Factory does not; a live geectl request accept that does not switch the forward off,
 or a live merge of an obs: reference by its pull-request leaf, which forward the package
 themselves; a geectl request accept or pull-request approve of a
 request the user filed, or a geectl request change-state or change-review-state to accepted
@@ -118,8 +118,8 @@ build recorded; a review recorded with gate.sh from a call the event names no
 changes-review agent for (agent_type: the harness sets it, the model cannot), or
 gate.sh arguments it cannot read where that review option could stand; a
 recursive rm, or a find -delete with no name test, of two or more geectl
-checkouts at once (one per rm passes); geectl gitea cleanup-forks --live, and
-a --live run of a geectl leaf the guard does not know. A commit after the call writes into its
+checkouts at once (one per rm passes); a live geectl gitea cleanup-forks, and
+a live run of a geectl leaf the guard does not know. A commit after the call writes into its
 checkout, and a submit after a write that can change what OBS holds (a
 commit, a script, a write into a checkout), are refused: the agent splits the
 call. A failed lookup there asks too, and so does an eval or trap string it cannot
