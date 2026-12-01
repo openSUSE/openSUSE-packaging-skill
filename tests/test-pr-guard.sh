@@ -2841,8 +2841,6 @@ asks_ok() {   # asks_ok <file>: the rules its ask may name, where the ask is int
     # accept-forward asks are intended, not a leak.
     preflight.sh) echo comment accept-forward ;;
     test-incoming-requests.sh|test-preflight.sh|test-sr-status.sh) echo eval-dynamic ;;
-    # each case is a command line run through eval
-    test-cone-status.sh) echo eval-dynamic ;;
     # each case is a command line run through eval, target-gate.sh --review among them
     test-target-gate.sh) echo eval-dynamic review-self ;;
   esac
