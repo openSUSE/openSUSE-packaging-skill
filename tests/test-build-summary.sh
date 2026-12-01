@@ -161,5 +161,10 @@ printf '[    9s] "/usr/local/bin/foo" is not allowed as Requires.\n%s\n' "$green
 expect "a forbidden Requires: red" 1 '"/usr/local/bin/foo" is not allowed as Requires.' "$work/invreq.log"
 expect "a log without findings: none listed" 0 '(no post-build check findings)' "$work/green.log"
 
+# Build roots come from geectl (config show's build_cache_dir), never from an
+# osc configuration or an osc working-copy directory.
+! grep -nE 'oscrc|\.osc(/|\b)' "$BS" && pass "no osc configuration or .osc/ read" \
+  || fail "build-summary.sh still names an osc configuration or .osc/"
+
 echo "---"; [ "$fails" = 0 ] && echo "all build-summary checks passed" || echo "$fails FAILED"
 exit $((fails > 0))
