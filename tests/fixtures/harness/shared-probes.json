@@ -64,7 +64,8 @@
     "GEECTL_OBS_PASSWORD=x geectl remote whois",
     "GEECTL_GITEA_TOKEN=x geectl gitea repo-get a b",
     "geectl --debug-body request show 1",
-    "geectl --format json --debug-body remote whois x"
+    "geectl --format json --debug-body remote whois x",
+    "geectl --live --debug-body request show 1"
   ],
   "pass": [
     "pytest src/scmrepo/git/credentials.py",

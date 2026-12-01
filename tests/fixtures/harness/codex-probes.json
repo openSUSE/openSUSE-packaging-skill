@@ -408,6 +408,34 @@
       "request",
       "show",
       "1"
+    ],
+    [
+      "forbidden",
+      "geectl",
+      "--format",
+      "json",
+      "--debug-body",
+      "request",
+      "show",
+      "1"
+    ],
+    [
+      "forbidden",
+      "geectl",
+      "--live",
+      "--debug-body",
+      "request",
+      "show",
+      "1"
+    ],
+    [
+      "forbidden",
+      "geectl",
+      "--format=text",
+      "--debug-body",
+      "request",
+      "show",
+      "1"
     ]
   ]
 }

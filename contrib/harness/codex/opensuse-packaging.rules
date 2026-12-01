@@ -48,6 +48,11 @@ prefix_rule(pattern = ["geectl", "remote", "create-token"], decision = "forbidde
             justification = "prints the token's secret; the maintainer runs it, an agent never does")
 prefix_rule(pattern = ["geectl", "--debug-body"], decision = "forbidden",
             justification = "prints request and response bodies, redacted by name only")
+prefix_rule(pattern = ["geectl", "--format", ["json", "text"], "--debug-body"], decision = "forbidden",
+            justification = "prints request and response bodies, redacted by name only")
+prefix_rule(pattern = ["geectl", ["--format=json", "--format=text", "--live"], "--debug-body"],
+            decision = "forbidden",
+            justification = "prints request and response bodies, redacted by name only")
 prefix_rule(pattern = ["git", "credential", "fill"], decision = "forbidden",
             justification = "prints a stored git credential")
 prefix_rule(pattern = ["secret-tool", ["lookup", "search"]], decision = "forbidden",
