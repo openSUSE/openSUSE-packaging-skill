@@ -17,8 +17,9 @@
 # It compares against the SR TARGET, not the checkout's last commit: in a
 # branched checkout the renames are already committed, so a baseline diff sees
 # no file delta at all — exactly the blind spot factory-auto does not have.
-# A geectl working copy is a git checkout, so the target is the git ref
-# (--git-base).
+# An OBS-native geectl working copy (its project and package in git config
+# geectl.*) resolves the target like a .osc/ checkout; another git checkout
+# (a scmsync one included) compares against a git ref (--git-base).
 #
 # Usage: changes-patches.sh [DIR] [--target PRJ[/PKG]] [--base DIR] [--git-base REF] [--entries N]
 #   DIR         package checkout (default .)
@@ -78,6 +79,15 @@ def read(path):
 
 count_old = count_where = None       # entries count against the target unless set
 new_pkg = None                       # the target does not exist: only entries count
+def gitcfg(key):
+    rc, out, _ = run(["git", "config", "--get", key], cwd=d)
+    return out.strip() if rc == 0 else ""
+oscwc = os.path.isdir(os.path.join(d, ".osc")) and not os.path.exists(os.path.join(d, ".osc/_scm"))
+gwc = None                           # an OBS-native geectl working copy: (project, package)
+if base is None and gitbase is None and not oscwc and os.path.isdir(d):
+    gprj, gpkg = gitcfg("geectl.project"), gitcfg("geectl.package")
+    if gprj and gpkg and gitcfg("geectl.backend") != "git":
+        gwc = (gprj, gpkg)
 # --- the target ("old") side and the working ("new") file set -----------------
 if base is not None:
     if not os.path.isdir(base):
@@ -88,13 +98,21 @@ if base is not None:
     new_files = {f for f in os.listdir(d)
                  if os.path.isfile(os.path.join(d, f)) and not f.startswith(".")}
     where = base
-elif os.path.isdir(os.path.join(d, ".osc")) and not os.path.exists(os.path.join(d, ".osc/_scm")):
-    if not os.path.isfile(os.path.join(d, ".osc/_package")):
-        fail(f"{d}: project checkout — cd into the package directory")
-    pkg = read(os.path.join(d, ".osc/_package")).strip()
-    prj = read(os.path.join(d, ".osc/_project")).strip()
-    new_files = {f for f in os.listdir(d)
-                 if os.path.isfile(os.path.join(d, f)) and not f.startswith(".")}
+elif oscwc or gwc:
+    if oscwc:
+        if not os.path.isfile(os.path.join(d, ".osc/_package")):
+            fail(f"{d}: project checkout — cd into the package directory")
+        pkg = read(os.path.join(d, ".osc/_package")).strip()
+        prj = read(os.path.join(d, ".osc/_project")).strip()
+        new_files = {f for f in os.listdir(d)
+                     if os.path.isfile(os.path.join(d, f)) and not f.startswith(".")}
+    else:
+        prj, pkg = gwc
+        # what geectl commit sends: the files git tracks
+        rc, out, err = run(["git", "ls-files", "--cached"], cwd=d)
+        if rc != 0: fail(f"git ls-files failed: {err.strip()[:200]}")
+        new_files = {l.strip() for l in out.splitlines()
+                     if l.strip() and "/" not in l and os.path.isfile(os.path.join(d, l.strip()))}
     # A link's listing holds only _link: resolve it by hand, like the other
     # scripts, so the comparison sees the target's real files.
     def list_files(p, k, rev=None):
@@ -157,6 +175,13 @@ elif os.path.isdir(os.path.join(d, ".osc")) and not os.path.exists(os.path.join(
         else:
             target = "openSUSE:Factory"
             def count_old(name):
+                if gwc:
+                    # the committed copy is the working copy's base revision
+                    rc, out, _ = run(["git", "rev-list", "--max-parents=0", "HEAD"], cwd=d)
+                    root = out.split()[0] if rc == 0 and out.split() else None
+                    if root is None: return None
+                    rc, out, _ = run(["git", "show", f"{root}:./{name}"], cwd=d)
+                    return out if rc == 0 else None
                 for pp in (".osc/sources", ".osc"):
                     txt = read(os.path.join(d, pp, name))
                     if txt is not None: return txt
