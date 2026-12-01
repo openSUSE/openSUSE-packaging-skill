@@ -13299,5 +13299,19 @@
       "command": "geectl gitea team-list --org pool --live"
     },
     "cwd": "@PLAIN@"
+  },
+  "geectl-build-arch-unknown": {
+    "tool_name": "Bash",
+    "tool_input": {
+      "command": "geectl local-build build --project devel:tools --repository openSUSE_Tumbleweed --arch \"$ARCH\" @OSC@/multi/termit"
+    },
+    "cwd": "@PLAIN@"
+  },
+  "env-echo-set-test": {
+    "tool_name": "Bash",
+    "tool_input": {
+      "command": "echo \"${GEECTL_OBS_PASSWORD:+yes} ${GEECTL_OBS_PASSWORD_FILE:+file}\""
+    },
+    "cwd": "@PLAIN@"
   }
 }

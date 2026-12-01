@@ -995,6 +995,10 @@ create must be refused too, the `AI/zzz` create must run, and so must
   login printed by a name the call builds (`${!v}`, `printenv "$v"`), by a program
   (`python3 -c 'os.environ'`), or in a file the call writes first is not seen, and the
   files a `*_FILE` variable names are known only from the environment the guard itself runs in.
+- A login fed as text (`cat <<< "$GEECTL_OBS_PASSWORD"`, a heredoc) or read from another
+  process's view (`ps eww`) is not seen.
+- A Write of a file that holds a geectl PR merge or approve line as a string (a test suite,
+  a generator) is refused as `[merge-geectl]`; change such a file with Edit.
 
 ### Known limits of the contributor-review rules
 

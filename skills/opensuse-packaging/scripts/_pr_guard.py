@@ -1150,8 +1150,10 @@ ASKS = {
     "devel, gate it, then forward.",
     "accept-forwards": "{0}: an accept never forwards; the forward is a request of "
     "its own, judged after {s}/forward-check.py, and an accepted FIXABLE review holds "
-    "it. Pass --no-forward (geectl request accept ID --no-forward; pull-request "
-    "merge cannot) and file the forward separately.",
+    "it. Accept with geectl request accept ID --no-forward (pull-request merge "
+    "refuses --no-forward on an obs: reference) and file the forward separately.",
+    "build-arch": "{0}: the guard cannot tell which architecture this builds for, "
+    "and builds are native only. Name --arch literally, or it needs the user's go.",
     "cleanup-devel-source": "{0}: cleanup would delete the source package on accept: "
     "pass --without-cleanup when the source is not a home: project.",
     "cleanup-forks": "{0}: it deletes Gitea forks and their OBS test projects, which "
@@ -1492,7 +1494,10 @@ def geectl_arch(run, ctx, cwd):
     for k, v in geectl_args(leaf, args)[0]:
         if k != "--arch":
             continue
-        for arch in spellings(v, ctx, cwd, False) or []:
+        arches = spellings(v, ctx, cwd, False)
+        if not arches:
+            ask(ctx, "build-arch", f"geectl {leaf} --arch {shown(v)}")
+        for arch in arches or []:
             if arch not in NATIVE.get(native, {native}):
                 block("emulated-build", f"a geectl {leaf} for {arch} on {native}")
 
@@ -8606,7 +8611,8 @@ GEECTL_FILE_VAR = Rx(
     r"GEECTL_(?:(?:OBS_(?:PASSWORD|APIKEY)|GITEA_TOKEN|SCM_TOKEN)_FILE|GITEA_SSH_KEY)\w*"
 )
 SECRET_VAR = Rx(GEECTL_SECRET)
-SECRET_REF = Rx(r"\$\{?" + GEECTL_SECRET + r"\}?")
+# ${NAME:+word} prints word, not the value.
+SECRET_REF = Rx(r"\$\{?" + GEECTL_SECRET + r"(?!\w)(?!:\+)\}?")
 # The same as a word spells them, for a path the guard cannot place.
 CRED_WORD = Rx(
     r"(?<![\w.\\-])\.(?:config\}?/+(?:tea|geectl|osc|gh|git/+credentials|mcp-[^/]*/+api-key)"
@@ -8615,7 +8621,7 @@ CRED_WORD = Rx(
     r"|\$\{?XDG_CONFIG_HOME\}?/+(?:tea|geectl|osc|gh|git/+credentials)(?![\w.-])"
     r"|\$\{?XDG_STATE_HOME\}?/+opencode/+service[\w.-]*\.json(?![\w.-])"
     r"|/proc/+[^/\s]+(?:/+task/+[^/\s]+)?/+environ(?![\w.-])"
-    rf"|\$\{{?{GEECTL_FILE_VAR.pattern}"
+    rf"|\$\{{?{GEECTL_FILE_VAR.pattern}(?!\w)(?!:\+)"
 )
 # The same below $HOME, for a recursive read of a directory above them.
 CRED_ROOTS = (
