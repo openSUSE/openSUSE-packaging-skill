@@ -461,7 +461,7 @@ GEETL_OPTS = {
     "pull-request help": ("", "; "),
     "pull-request merge": (
         "m",
-        "format comment message method forward-message; debug debug-body force live help",
+        "format comment message method forward-message; debug debug-body force live no-forward help",
     ),
     "pull-request reopen": ("", "format; debug debug-body live help"),
     "pull-request request-changes": (
@@ -578,7 +578,7 @@ GEETL_OPTS = {
     "request": ("", "format; debug debug-body live help"),
     "request accept": (
         "m",
-        "comment forward-message format; debug force debug-body live help",
+        "comment forward-message format; debug force debug-body live no-forward help",
     ),
     "request add-comment": (
         "",
@@ -1075,7 +1075,8 @@ MESSAGES = {
     "and may move unattended, and then only on the user's go: run the incoming "
     "review first, or leave the request to the user.",
     "incoming-approve": "{0}. A contributor's devel PR is approved only by git-obs "
-    "pr review approve --commit SHA OWNER/REPO#N, once {s}/incoming-review.sh "
+    "pr review approve --commit SHA OWNER/REPO#N (geectl's approve of a gitea: "
+    "reference is refused, --commit or not), once {s}/incoming-review.sh "
     "recorded PASS or FIXABLE at that head, in the devel organisation of a package "
     "the user maintains and may move unattended, and then only on the user's go. "
     "The bot merges it; agents never merge. tea pulls approve and an API review "
@@ -1131,6 +1132,10 @@ ASKS = {
     "yet, and openSUSE:Factory does not show what was accepted. Forward only on the "
     "user's go (they may decide no follow-up is needed); else commit the fix to "
     "devel, gate it, then forward.",
+    "accept-forwards": "{0}: an accept never forwards; the forward is a request of "
+    "its own, judged after {s}/forward-check.py, and an accepted FIXABLE review holds "
+    "it. Pass --no-forward (geectl request accept ID --no-forward; pull-request "
+    "merge cannot) and file the forward separately.",
     "cleanup-forks": "{0}: it deletes Gitea forks and their OBS test projects, which "
     "other work may still use; that is the user's call. Its dry run (no --live) "
     "lists what it would delete.",
@@ -2841,6 +2846,9 @@ def geectl_request_verbs(leaf, args, ctx, cwd):
     if leaf == "request accept":
         forced = "--force" if "--force" in keys else ""
         ids = [r for w in pos for r in spellings(w, ctx, cwd, False) or [""]]
+        if "--live" in keys and "--no-forward" not in keys:
+            what = " ".join(["geectl request accept", *ids]).rstrip()
+            ask(ctx, "accept-forwards", f"{what} --live forwards to the link parent")
         if pos and not any(spellings(w, ctx, cwd, False) for w in pos):
             ask(
                 ctx,
@@ -2905,8 +2913,10 @@ def geectl_request_verbs(leaf, args, ctx, cwd):
 def geectl_pull_verbs(leaf, args, ctx, cwd):
     """accept_forward's rules on a geectl pull-request verb, by the reference
     it names: obs:<id> is an OBS request, judged as one; gitea:<owner>/<repo>#<n>
-    is a Gitea PR. Approving a PR names no --commit SHA of the head reviewed,
-    so it is refused; merging a PR is never an agent's. cancel-review-request
+    is a Gitea PR. Approving a Gitea PR this way is refused, --commit or not
+    (git-obs pr review approve --commit SHA is the reviewed route); merging a
+    PR is never an agent's, and a live merge of an OBS request also forwards
+    it (accept-forwards). cancel-review-request
     cancels review requests only, changes no state, and is not judged."""
     if leaf == "pull-request cancel-review-request":
         return
@@ -2935,6 +2945,12 @@ def geectl_pull_verbs(leaf, args, ctx, cwd):
                 accept_one(rid, ctx, "", True)
             elif leaf == "pull-request merge":
                 accept_one(rid, ctx, "--force" if "--force" in keys else "")
+                if "--live" in keys:  # it always forwards; --no-forward is refused
+                    ask(
+                        ctx,
+                        "accept-forwards",
+                        f"geectl {leaf} {ref} --live forwards to the link parent",
+                    )
             elif leaf == "pull-request request-changes":
                 reviewer_acts(ctx, "geectl pull-request request-changes")
                 ask(
@@ -2955,7 +2971,7 @@ def geectl_pull_verbs(leaf, args, ctx, cwd):
             if leaf == "pull-request approve":
                 block(
                     "incoming-approve",
-                    f"approving {ref}: it names no --commit SHA of the head reviewed",
+                    f"approving {ref} with geectl: approve it with git-obs at the head reviewed",
                 )
             if leaf == "pull-request merge":
                 block("merge", f"geectl {leaf} {ref}")

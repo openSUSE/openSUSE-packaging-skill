@@ -534,7 +534,10 @@ session. It asks before:
   judged, so reviews on your own GitHub projects run;
 - **a decline, and an accept or a forward that is not ELIGIBLE**: every `geectl request
   decline`; the `accept` of a request you filed (a `request change-review-state … accepted
-  --live` counts as one, `declined --live` as a decline), and a
+  --live` counts as one, `declined --live` as a decline); a live `request accept` without
+  `--no-forward`, and a live `pull-request merge obs:ID`, which file the Factory forward
+  themselves (`[accept-forwards]`: accept with `--no-forward` and file the forward on its
+  own, where an accepted FIXABLE review can hold it); and a
   submit to `openSUSE:Factory` from a project outside `home:`, unless the package passes the
   guard's own copy of `autoforward-gate.sh`'s test (only submit actions; no reviewer on
   package or project; you maintain the package, or it has no maintainer and you maintain the
