@@ -1139,6 +1139,17 @@ done
 grep -q '^RUN mkdir -p .*/home/agent/\.config/geectl ' "$HERE/../contrib/container/Dockerfile" \
   && pass "the image has the mount point of the geectl login files" \
   || fail "the image lacks /home/agent/.config/geectl"
+# The geectl download is checked against SHA-256 values the Dockerfile pins, one
+# per arch, never against a sums file fetched from the same release; curl stays
+# on https.
+df="$HERE/../contrib/container/Dockerfile"
+[ "$(grep -cE '^ARG GEECTL_SHA256_(X86_64|AARCH64)=[0-9a-f]{64}$' "$df")" = 2 ] && ! grep -q SHA256SUMS "$df" \
+  && grep -qF 'echo "$sum  $asset" | sha256sum -c -' "$df" \
+  && grep -qE '^ +\*\) echo "unsupported arch .*exit 1 ;;' "$df" \
+  && pass "the Dockerfile pins the geectl tarball's SHA-256 per arch and stops on any other" \
+  || fail "the geectl download is not pinned in the Dockerfile"
+[ "$(grep -c 'curl -' "$df")" = "$(grep -cF "curl -fsSL --proto '=https' --tlsv1.2 " "$df")" ] \
+  && pass "every curl of the build is https only" || fail "a curl of the build may leave https: $(grep -n 'curl -' "$df")"
 ! grep -qF "$N-model" <<<"$out" && grep -qF MODEL-SECRET-6 "$FIX/imported" \
   && grep -q "^exec -i $N-obs-agent opencode auth import --server http://127.0.0.1:4096$" "$FIX/podman-calls" \
   && pass "the model credential is imported through a pipe, not mounted" \
