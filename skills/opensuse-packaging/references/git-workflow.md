@@ -103,7 +103,8 @@ Contributors send **pull requests on Gitea**, not OBS submit requests. **Target 
 
 ```
 # after git commit + git push to your fork:
-geectl pull-request submit --base main --title "..." --body "..."
+geectl pull-request submit --base main --title "..." --body "..."         # dry run: check the plan
+geectl pull-request submit --base main --title "..." --body "..." --live  # files it
 # or use tea:  tea pulls create --login <login> --repo <devel-project>/<pkg> --head <youruser>:<branch> --base main
 # or the Gitea web UI.
 ```
@@ -112,7 +113,7 @@ On PR opening, `geectl gitea build-comment --project <test-project> --package <p
 
 The description follows the SR message rule: `references/request-text.md` "SR and PR messages".
 
-If `tea` fails to read a fresh checkout (`core.repositoryformatversion does not support extension: objectformat`, seen with older builds), run it from outside the checkout with `--login` and `--repo` spelled out, or use `geectl pull-request submit --base main --title "..." --body "..."`. Never fall back to curl with a token taken from the tea config; `geectl pull-request submit` covers what `tea` cannot file.
+If `tea` fails to read a fresh checkout (`core.repositoryformatversion does not support extension: objectformat`, seen with older builds), run it from outside the checkout with `--login` and `--repo` spelled out, or use `geectl pull-request submit --base main --title "..." --body "..."` (dry run), then the same with `--live`. Never fall back to curl with a token taken from the tea config; `geectl pull-request submit` covers what `tea` cannot file.
 
 ## Forwarding to Factory
 
