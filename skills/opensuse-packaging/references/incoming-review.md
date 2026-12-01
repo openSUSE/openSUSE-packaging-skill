@@ -150,7 +150,8 @@ that is no stamp, removes nothing (exit 5). `--show` and `--record` prune first.
   (`references/git-workflow.md` "Submitting changes — PR, not `geectl request file`").
 - Approve on the user's go, one PR pinned to the head the verdict was recorded at:
   `git-obs -G src.opensuse.org pr review approve --commit <head-sha> <owner>/<repo>#<N>`,
-  never with `--reviewer`. A head that moved needs a new review.
+  never with `--reviewer` — the one approve pr-guard accepts (it refuses `geectl pull-request
+  approve` on a `gitea:` reference). A head that moved needs a new review.
 - Agents never merge a PR, a contributor's or the user's own.
 - Leap `pool/` PRs are untouched: not reviewed, commented on, approved or declined here.
 
