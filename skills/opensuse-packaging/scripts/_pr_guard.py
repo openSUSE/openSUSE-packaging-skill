@@ -972,6 +972,9 @@ MESSAGES = {
     "request message carries one. Reword it.",
     "bot-directive-unknown": "cannot read {0} now, so it is refused. Pass the text "
     'inline, or write its file in one call and pass "$(cat FILE)" in the next.',
+    "emulated-build": "{0}: that build is emulated, and builds are native only. "
+    "Other architectures build on OBS: geectl build rebuild-package, wait-for-results, "
+    "build-log.",
     "backports": "{0}: openSUSE:Backports:SLE-16.x is scmsync'd from pool and "
     "takes no requests; " + ROUTE + ".",
     "request-api": "{0}: file requests with geectl (geectl request refile ... "
@@ -1449,12 +1452,33 @@ def geectl_live(run, ctx, cwd):
             ask(ctx, "geectl-unknown-live", f"geectl {shown(leaf)} --live")
 
 
+# The architectures a host builds natively, beyond its own.
+NATIVE = {"x86_64": {"x86_64", "i386", "i486", "i586", "i686"}}
+
+
+def geectl_arch(run, ctx, cwd):
+    """A geectl local-build build or chroot for an --arch the host does not
+    run natively: an emulated build."""
+    import platform
+
+    leaf, args = geectl_sub(run)
+    if leaf not in ("local-build build", "local-build chroot"):
+        return
+    native = os.environ.get("PR_GUARD_ARCH") or platform.machine()
+    for k, v in geectl_args(leaf, args)[0]:
+        if k != "--arch":
+            continue
+        for arch in spellings(v, ctx, cwd, False) or []:
+            if arch not in NATIVE.get(native, {native}):
+                block("emulated-build", f"a geectl {leaf} for {arch} on {native}")
+
+
 def geectl_rules(seg, request=None):
     """The geectl rules on a command line: request is the line without its
     message, which only describes the request. A filing into Backports is
-    refused. A filing that targets Factory directly, and a foreign-arch local
-    build, are not refused here: geectl itself refuses them (its Factory devel
-    check and its UnsupportedArch), so the guard does not repeat them."""
+    refused. A filing that targets Factory directly is not refused here:
+    geectl's own Factory devel check refuses it, so the guard does not repeat
+    it."""
     if GEETL_REQUEST.search(seg if request is None else request):
         block("backports", "a geectl request to openSUSE:Backports:SLE-16.x")
 
@@ -8129,6 +8153,7 @@ def one_command(argv, redirs, stdin, ctx, cwd, depth, lit=(None, None)):
     elif name == "geectl":
         geectl_prefetch(run, ctx, here)
         geectl_request_args(run, ctx, here)
+        geectl_arch(run, ctx, here)
         geectl_message(run, (lrun, lit[1]), ctx, here)
         bot_directives("geectl", run, (lrun, lit[1]), ctx, here)
         geectl_writes(run, ctx, here)
