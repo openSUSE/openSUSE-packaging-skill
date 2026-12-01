@@ -1,12 +1,12 @@
 #!/bin/bash
 # test-watch-submissions.sh — the delta watcher, offline: a fake `geectl`
 # serves the outgoing/incoming request searches and the per-id final-state
-# lookups from JSON fixtures; a fake `tea` serves the PR leg. Proves that a
+# lookups from JSON fixtures, and the PR leg; `tea` must never run. Proves that a
 # request that left the set is named with its final state under --resolve (one
 # search call per 50 ids, never one per id), that a failed lookup says so
 # instead of guessing, that the outgoing set is never capped (a cap turns
-# every request past it into a RESOLVE line), and that a full PR page skips
-# that diff rather than faking resolutions.
+# every request past it into a RESOLVE line), and that the PR leg reads the
+# whole open set through geectl, failing soft.
 # Exit 0 = all assertions hold.
 # shellcheck disable=SC2015  # `cond && pass || fail`: pass and fail both return 0
 set -u
@@ -22,6 +22,16 @@ mkdir -p "$work/bin" "$FIX/req"
 cat > "$work/bin/geectl" <<'EOF'
 #!/bin/bash
 echo "geectl $*" >> "$FIX/calls"
+if [ "$1 $2 $3" = "--format json gitea" ]; then
+  [ "$4" = whoami ] || { echo "fake geectl: unexpected $*" >&2; exit 99; }
+  echo '{"login": "gtester", "full_name": "", "email": ""}'; exit 0
+fi
+if [ "$1 $2 $3 $4" = "--format json pull-request search" ]; then
+  [ "${*:5}" = "--backend gitea --state open --creator ${FAKE_LOGIN:-gtester}" ] \
+    || { echo "fake geectl: unexpected search $*" >&2; exit 99; }
+  [ ! -e "$FIX/gitea-fails" ] || { echo "ERROR: no Gitea token configured" >&2; exit 1; }
+  cat "$FIX/gitea.json"; exit 0
+fi
 [ "$1" = request ] && [ "$2" = search ] || { echo "fake geectl: unexpected $*" >&2; exit 99; }
 if [ "$3" = --creator ]; then cat "$FIX/outgoing.json"; exit 0; fi
 if [ "$3" = --reviewer ]; then cat "$FIX/incoming.json"; exit 0; fi
@@ -40,10 +50,11 @@ done
   done
   printf '%s' ']}'; }
 EOF
+# A tripwire: the container image may hold no tea.
 cat > "$work/bin/tea" <<'EOF'
 #!/bin/bash
 echo "tea $*" >> "$FIX/calls"
-cat "$FIX/gitea.json"
+exit 99
 EOF
 chmod +x "$work/bin/geectl" "$work/bin/tea"
 
@@ -60,7 +71,16 @@ final() { # <id> <state> <who> [superseded_by | decline comment]
   esac > "$FIX/req/$1"
 }
 echo '{"requests":[]}' > "$FIX/incoming.json"
-echo '[]' > "$FIX/gitea.json"
+pulls() { # <ref>... — the open PRs as geectl's search answers them
+  { printf '{"pull_requests": ['; local first=1 r
+    for r in "$@"; do
+      [ $first = 1 ] || printf ','
+      first=0
+      printf '{"reference": "gitea:%s", "title": "t", "author": "gtester", "status": "open", "source": {"repository": "", "branch": "", "commit": null}, "target": {"repository": "", "branch": "", "commit": null}, "action_count": 1}' "$r"
+    done
+    printf '], "count": %s, "skipped": []}\n' "$#"; } > "$FIX/gitea.json"
+}
+pulls
 
 PRS=(--no-prs)
 run() { # <expected rc> <expected text> [args...]
@@ -137,14 +157,27 @@ outgoing 109
 run 0 "NEW INCOMING SR 900 inpkg from someone [review]"
 run 0 NOCHANGE
 
-# The same for the PR leg at its 50.
+# The PR leg: geectl reads the whole open set, so a list past 50 is diffed in
+# full; the account is the token owner unless --login names one.
 PRS=()
-echo '[{"number": 1, "title": "one", "repository": {"full_name": "g/r"}}]' > "$FIX/gitea.json"
+pulls g/r#1
 run 0 "NEW PR g/r#1"
-{ echo '['; for i in $(seq 2 50); do printf '{"number": %s, "title": "t", "repository": {"full_name": "g/r"}},\n' "$i"; done
-  echo '{"number": 51, "title": "t", "repository": {"full_name": "g/r"}}]'; } > "$FIX/gitea.json"
-run 0 "! gitea leg hit its 50 limit"
-! grep -q "RESOLVE PR g/r#1" <<<"$LAST" && pass "full PR page: no RESOLVE PR" || fail "full PR page: $LAST"
+grep -qF 'gitea whoami' <<<"$CALLS" && ! grep -q '^tea ' <<<"$CALLS" \
+  && pass "PR leg: through geectl, no tea" || fail "PR leg calls: $CALLS"
+# shellcheck disable=SC2046  # the refs are meant to split
+pulls $(printf 'g/r#%s ' $(seq 2 60))
+run 0 "RESOLVE PR g/r#1 't' (no longer open"
+grep -qF "NEW PR g/r#60" <<<"$LAST" && ! grep -q 'limit\|unavailable' <<<"$LAST" \
+  && pass "PR leg: 59 open PRs diffed in full" || fail "PR leg past 50: $LAST"
+FAKE_LOGIN=other run 0 NOCHANGE --login other
+! grep -qF 'gitea whoami' <<<"$CALLS" && pass "--login names the account: no whoami" || fail "--login: $CALLS"
+: > "$FIX/gitea-fails"; pulls
+run 0 "! gitea leg unavailable this run"
+! grep -q "RESOLVE PR" <<<"$LAST" && pass "failed PR leg: no RESOLVE PR" || fail "failed PR leg: $LAST"
+rm "$FIX/gitea-fails"
+echo '{"pull_requests": [{"reference": 5}]}' > "$FIX/gitea.json"
+run 0 "! gitea leg unavailable this run"
+! grep -q "RESOLVE PR" <<<"$LAST" && pass "odd PR entry: no RESOLVE PR" || fail "odd PR entry: $LAST"
 
 echo "---"; [ "$fails" = 0 ] && echo "all watch-submissions checks passed" || echo "$fails FAILED"
 exit $((fails > 0))
