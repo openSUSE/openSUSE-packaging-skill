@@ -179,9 +179,12 @@ elif oscwc or gwc:
                     # the committed copy is the working copy's base revision
                     rc, out, _ = run(["git", "rev-list", "--max-parents=0", "HEAD"], cwd=d)
                     root = out.split()[0] if rc == 0 and out.split() else None
-                    if root is None: return None
-                    rc, out, _ = run(["git", "show", f"{root}:./{name}"], cwd=d)
-                    return out if rc == 0 else None
+                    if root is not None:
+                        rc, out, _ = run(["git", "show", f"{root}:./{name}"], cwd=d)
+                        if rc == 0: return out
+                    # not in the base revision: every entry of the file is new
+                    print(f"note: {name} is not in the committed copy — all its entries count as new")
+                    return ""
                 for pp in (".osc/sources", ".osc"):
                     txt = read(os.path.join(d, pp, name))
                     if txt is not None: return txt

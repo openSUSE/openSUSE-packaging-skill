@@ -128,6 +128,8 @@ case "$*" in
   "remote list-files openSUSE:Factory foo") echo '{"project": "openSUSE:Factory", "package": "foo", "files": [{"name": "foo.changes", "size": 1, "mtime": 1, "md5": "c1"}, {"name": "foo.spec", "size": 1, "mtime": 1, "md5": "s1"}]}' ;;
   "remote cat openSUSE:Factory foo foo.changes --format text") cat "$GEO_FACTORY/foo.changes" ;;
   "remote cat openSUSE:Factory foo foo.spec --format text") printf 'Name: foo\n' ;;
+  "remote link-target devel:example bar") echo '{"project": "devel:example", "package": "bar", "target": null}' ;;
+  "remote list-files openSUSE:Factory bar") echo 'not_found: openSUSE:Factory/bar' >&2; exit 3 ;;
   *) echo "fake geectl: unexpected $*" >&2; exit 99 ;;
 esac
 GEOF
@@ -194,6 +196,46 @@ GEO_FACTORY="$oscfix/factory" PATH="$oscfix/bin:$PATH" "$SCRIPT" "$gwc" --entrie
 [ "$rc" = 1 ] && grep -qF 'foo.changes: 3 new entries vs openSUSE:Factory/foo' "$oscfix/g1t.out" \
   && pass "geectl working copy: --target Factory counts three new entries" \
   || { fail "geectl working copy g1 --target: rc=$rc"; sed 's/^/    /' "$oscfix/g1t.out"; }
+
+# mkgwc <dir> <pkg> [backend]: a geectl working copy of devel:example/<pkg>
+mkgwc() {
+  mkdir -p "$1" && (
+    cd "$1" || exit 1
+    git init -q -b main . && git config user.email t@example.com && git config user.name t \
+      && git config geectl.project devel:example && git config geectl.package "$2"
+    [ -z "${3:-}" ] || git config geectl.backend "$3"
+  )
+}
+# A git-backed (scmsync) working copy compares against a git ref, as before.
+mkgwc "$oscfix/g2" foo git && cp "$oscfix/d1/foo.spec" "$oscfix/d1/foo.changes" "$oscfix/g2/" \
+  && git -C "$oscfix/g2" add foo.spec foo.changes && git -C "$oscfix/g2" commit -qm base || fail "g2 fixture"
+GEO_FACTORY="$oscfix/factory" PATH="$oscfix/bin:$PATH" "$SCRIPT" "$oscfix/g2" >"$oscfix/g2.out" 2>&1; rc=$?
+[ "$rc" = 2 ] && grep -qF 'git checkout without an upstream branch' "$oscfix/g2.out" \
+  && pass "geectl working copy, backend git: takes the git-ref path" \
+  || { fail "geectl working copy backend git: rc=$rc"; sed 's/^/    /' "$oscfix/g2.out"; }
+# --git-base overrides the working-copy detection.
+GEO_FACTORY="$oscfix/factory" PATH="$oscfix/bin:$PATH" "$SCRIPT" "$gwc" --git-base HEAD >"$oscfix/g1g.out" 2>&1; rc=$?
+[ "$rc" = 0 ] && grep -qF 'OK: no patch added or removed vs HEAD' "$oscfix/g1g.out" \
+  && pass "geectl working copy: --git-base compares against that ref" \
+  || { fail "geectl working copy --git-base: rc=$rc"; sed 's/^/    /' "$oscfix/g1g.out"; }
+# A .changes the base revision lacks: every entry counts as new, said so.
+mkgwc "$oscfix/g3" foo && cp "$oscfix/d1/foo.spec" "$oscfix/g3/" \
+  && git -C "$oscfix/g3" add foo.spec && git -C "$oscfix/g3" commit -qm base || fail "g3 fixture"
+{ entry 2; entry 1; } > "$oscfix/g3/foo.changes"; git -C "$oscfix/g3" add foo.changes
+GEO_FACTORY="$oscfix/factory" PATH="$oscfix/bin:$PATH" "$SCRIPT" "$oscfix/g3" --entries 1 >"$oscfix/g3.out" 2>&1; rc=$?
+[ "$rc" = 1 ] && grep -qF 'foo.changes is not in the committed copy' "$oscfix/g3.out" \
+  && grep -qF 'foo.changes: 2 new entries vs the committed copy' "$oscfix/g3.out" \
+  && pass "geectl working copy: a .changes missing from the base revision counts every entry" \
+  || { fail "geectl working copy g3: rc=$rc"; sed 's/^/    /' "$oscfix/g3.out"; }
+# A target that does not exist skips the patch check, not the entry count.
+mkgwc "$oscfix/g4" bar && { entry 1; } > "$oscfix/g4/bar.changes" && printf 'Name: bar\n' > "$oscfix/g4/bar.spec" \
+  && git -C "$oscfix/g4" add bar.spec bar.changes && git -C "$oscfix/g4" commit -qm base || fail "g4 fixture"
+{ entry 3; entry 2; entry 1; } > "$oscfix/g4/bar.changes"
+GEO_FACTORY="$oscfix/factory" PATH="$oscfix/bin:$PATH" "$SCRIPT" "$oscfix/g4" --entries 1 >"$oscfix/g4.out" 2>&1; rc=$?
+[ "$rc" = 1 ] && grep -qF 'openSUSE:Factory/bar does not exist' "$oscfix/g4.out" \
+  && grep -qF 'bar.changes: 2 new entries vs the committed copy' "$oscfix/g4.out" \
+  && pass "geectl working copy: a missing target still counts the entries" \
+  || { fail "geectl working copy g4: rc=$rc"; sed 's/^/    /' "$oscfix/g4.out"; }
 
 # usage errors never look clean
 "$SCRIPT" --entries 2>/dev/null; [ $? -eq 2 ] && pass "missing option value exits 2" || fail "missing option value did not exit 2"
