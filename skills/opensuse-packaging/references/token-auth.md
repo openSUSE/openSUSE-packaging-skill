@@ -21,17 +21,11 @@ stay aligned.
 
 ## Credential precedence
 
-Precedence, the env-var names and the `--instance` flag are `references/geectl-usage.md` (intro):
-the first configured source wins, the config file holds endpoints only and refuses
-credential-shaped keys, and `geectl config show` reports credential status, never a secret value.
-
-One rule binds an agent: the interactive prompt is humans-only — never block on it; fail with
-"no OBS credential configured" instead.
+Precedence, the env-var names and the `--instance` flag are `references/geectl-usage.md` (intro).
 
 ## Auth transport
 
-The token travels as an HTTP `Authorization: Bearer` header. A `401` means invalid or expired:
-report it and stop — **never** silently fall back to the password, which hides a revoked token.
+A `401` means the token is invalid or expired: report it and stop — **never** silently fall back to the password, which hides a revoked token.
 
 ## Refresh
 
@@ -48,7 +42,7 @@ an environment-provided token.
 - Never print, log, or echo a token — not in `--debug` output, not in
   transcripts, not in error messages.
 - Never pass a token as a command-line argument: it is visible in the
-  process list. Environment variable only — never a config file: geectl's config refuses credential-shaped keys.
+  process list. Environment variable only — never a config file.
 - A file holding a credential must be mode `0600` and must never be committed
   to any repository.
 - Tokens never appear in SR messages, comments, `.changes` entries, commit

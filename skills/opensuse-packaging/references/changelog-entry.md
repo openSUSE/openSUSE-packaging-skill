@@ -1,45 +1,17 @@
 # Adding a `.changes` entry — the mechanics
 
-Owner of: the entry template, the prepend-is-an-insertion HARD RULE, and the
+Owner of: the entry skeleton, the prepend-is-an-insertion HARD RULE, and the
 `changes-prepend.sh` / `geectl changelog validate` / `changes-guard.sh --amend-top` mechanics.
 
-The *format and content* rules — bullet levels (`-`/`*`, no third level), thematic grouping, the
-condense-auto-generated-changelog drop/keep list, the no-URL rule, patch naming, CVE ids (with the
-preferred security-bullet layout — `- CVE-XXXX-NNNN: <component + impact> (bsc#NNNNNN)` with the
-fixing patch as a `*` sub-bullet), the umbrella-bullet norm, the SR-must-carry-an-entry rule, and
-the never-edit-old-entries rule with its narrow exceptions — live in
-`references/changelog-rules.md` "Changelog (`*.changes`)".
+The *format and content* rules — thematic grouping, the condense-auto-generated-changelog drop/keep list, the no-URL rule, CVE mining and the preferred security-bullet layout, the umbrella-bullet norm, and the sanctioned exceptions to editing an older entry — live in `references/changelog-rules.md` "Changelog (`*.changes`)".
 
-Write the entry directly to `<name>.changes` using the mechanics below (`geectl changelog generate DIR` writes the same skeleton).
+Create the entry with `geectl changelog generate --write` (see "The entry skeleton" below).
 
-## The entry template
+## The entry skeleton
 
-```
--------------------------------------------------------------------
-<Wed May 27 16:31:48 UTC 2026> - Full Name <you@example.com>
+`geectl changelog generate --write` writes the entry (separator, timestamp, author, bullets) and refuses an incomplete draft. For a packaging-only change, pass `-m`/`--message` bullets — they replace the TODO summary slot.
 
-- Short one-line summary of what changed (≤67 cols):
-  * second-level detail
-  * second-level detail
-- Another top-level change, if independent
-
-```
-(Note the blank line at the end, before the previous entry's separator.)
-
-**The inserted block MUST end with a blank line** — `separator` + `header` + blank + bullets +
-**blank** — so that the next (older) separator is preceded by one. A hand-written entry drops that
-final blank line almost every time, and reviewers act on it (real case: python-cyclopts 4.22.4,
-SR 1369130 — superseded by the reviewer purely to add the newline; the same defect was then found
-in three more in-flight SRs from the same day).
-
-## Timestamp — always `LC_ALL=C`
-
-```
-LC_ALL=C date -u "+%a %b %_d %T UTC %Y"
-```
-
-Force `LC_ALL=C` — the locale-default weekday/month names will mismatch the canonical format and
-reviewers will reject the entry. (`%_d` is the space-padded day: `Thu Jul  9`, never `Jul 09`.)
+The entry's day is space-padded: `Thu Jul  9`, never `Jul 09`.
 
 ## Author line — HARD RULE: always the full `Full Name <email>` form
 
@@ -104,20 +76,9 @@ changelog entries"*). (Real case: the fastmcp/bugzilla-mcp cone — a
 Pair edits with entries in the same turn: a `.spec` edit and its `.changes` edit land together
 before the task is reported done.
 
-Do **not** prepend a fresh entry for each subsequent spec edit (ugly stacks of tiny
-consecutive-timestamp entries) — on the first edit prepend the entry; on every later edit in the
-session **amend it**: refresh the timestamp to the new current time, and add the new bullet (nested
-`*` under an existing dash when it fits thematically, else a new `-`). If a previous turn already
-stacked a second entry that should have been an amendment, merge them under the later timestamp,
-preserving all bullets. Version bumps stay a separate top-level bullet within that one entry.
+On every later edit in the session **amend it**: refresh the timestamp to the new current time, and add the new bullet (nested `*` under an existing dash when it fits thematically, else a new `-`). If a previous turn already stacked a second entry that should have been an amendment, merge them under the later timestamp, preserving all bullets. Version bumps stay a separate top-level bullet within that one entry.
 
-**The unit is the change, not the session.** While your top entry is not yet accepted (its SR or PR
-still open, or declined and being refiled), a later session's fix to the same change — review
-feedback, a reword, a forgotten bullet — amends that entry too; `changes-guard.sh --amend-top
-"<Name> <email>"` permits exactly that and nothing below it. Never stack a second entry on your own
-unaccepted one. Only a new upstream version, committed as its own devel revision, starts a new
-entry; a superseding SR may carry several of those. When the user asks for a single entry
-instead, `--squash-mine` folds your own run of them into one; other packagers' entries stay.
+**The unit is the change, not the session.** While your top entry is not yet accepted (its SR or PR still open, or declined and being refiled), a later session's fix to the same change — review feedback, a reword, a forgotten bullet — amends that entry too; `changes-guard.sh --amend-top "<Name> <email>"` permits exactly that and nothing below it. When the user asks for a single entry instead, `--squash-mine` folds your own run of them into one; other packagers' entries stay.
 
 ## `.changes` records net change, not the journey
 
