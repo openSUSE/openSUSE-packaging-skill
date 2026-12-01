@@ -111,17 +111,19 @@ that is no stamp, removes nothing (exit 5). `--show` and `--record` prune first.
 ## PASS
 
 1. Post the comment.
-2. Accept on the user's explicit go: `geectl request accept --comment MSG ID --live`, which pr-guard asks the user
+2. Accept on the user's explicit go: `geectl request accept --no-forward --comment MSG ID --live`, which pr-guard asks the user
    about with the review in front of them; or approve a devel PR ("Devel PRs on
    src.opensuse.org").
 3. Forward through the normal gate: `scripts/autoforward-gate.sh` ELIGIBLE, then
    `scripts/forward-check.py <devel-project> <package>` DUE, then the agent files the Factory
-   request (`references/submit-watch.md` "Filing an SR") — only when the accept did not forward it (a refused forward, or `--no-forward`). The accept forwards by default.
+   request (`references/submit-watch.md` "Filing an SR"). Never let the accept forward: without
+   `--no-forward` geectl files the Factory request itself, before either check.
 
 ## FIXABLE
 
 1. Post the comment; it names each defect and says the maintainer fixes it.
-2. Accept on the user's explicit go, as for PASS.
+2. Accept on the user's explicit go, as for PASS: with `--no-forward`, or the accept files the
+   Factory request at once, past the hold in step 4.
 3. Continue the update as the user's follow-up: it fixes every defect the comment names and
    goes through the usual build, review and devel submission.
 4. **The Factory forward waits for the follow-up, or for the user's go.** While devel's
