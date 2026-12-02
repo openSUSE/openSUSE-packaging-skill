@@ -493,9 +493,9 @@ if [ "$ahead" = 1 ]; then
   stuck=""; [ -z "$own" ] && [ -n "$declined" ] \
     && stuck=" — declined $(printf '%s\n' "$declined" | awk '{print $2}' | tr '\n' ' ' | sed 's/ $//') still makes a filing prompt (see above)"
   if [ -n "$own" ]; then
-    cmd="geectl request refile --source-project $devel --source-package $pkg --target-project $target --target-package $pkg --description \"<short message>\" --changes-entry \"<short message>\" --supersede $own --live"
+    cmd="geectl request refile --source-project $devel --source-package $pkg --target-project $target --target-package $pkg --description \"<short message>\" --changes-entry \"<short message>\" --supersede $own --without-cleanup --live"
   else
-    cmd="geectl request file --source-project $devel --source-package $pkg --target-project $target --target-package $pkg --description \"<short message>\" --changes-entry \"<short message>\" --live"
+    cmd="geectl request file --source-project $devel --source-package $pkg --target-project $target --target-package $pkg --description \"<short message>\" --changes-entry \"<short message>\" --without-cleanup --live"
   fi
   echo "VERDICT: FORWARD - stranded devel update (devel already has ${targetver:-a newer version than $target}), run: $cmd$stuck"
   exit 4
