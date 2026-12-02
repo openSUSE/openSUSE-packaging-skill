@@ -100,10 +100,10 @@ comment on a src.opensuse.org issue or PR the user opened, or, with the same
 review, one in a repository they maintain outside pool, as the call's only
 command naming the src.opensuse.org login and a literal owner/name
 repository); a submit to openSUSE:Factory while devel still holds the files an accepted FIXABLE
-review saw and openSUSE:Factory does not; a live geectl request accept that does not switch the forward off,
+review saw and openSUSE:Factory does not; a live accept by geectl's request leaf that does not switch the forward off,
 or a live merge of an obs: reference by its pull-request leaf, which forward the package
-themselves; a geectl request accept or pull-request approve of a
-request the user filed, or a geectl request change-state or change-review-state to accepted
+themselves; an accept or approve of a
+request the user filed by geectl's request or pull-request leaf, or its change-state or change-review-state to accepted
 of one, or a submit to
 openSUSE:Factory from a devel project, unless autoforward-gate.sh would call the package ELIGIBLE
 (no reviewer, the user's package or an unowned one in a project they maintain, Factory's devel

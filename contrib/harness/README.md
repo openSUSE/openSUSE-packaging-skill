@@ -469,7 +469,9 @@ src.opensuse.org outside `pool-pr.sh` (through `tea`, `git-obs` or `git obs`, or
 merging any other src.opensuse.org PR the same ways (`gh` is not judged; a merge URL on a
 pool or unnamed repository is refused however it is sent, and elsewhere counts unless the
 call provably only reads; a `geectl pull-request merge` or `approve` in program code or a
-script written with Write or Edit is refused on any reference), pushing to a branch that heads an open pool PR or to
+script written with Write or Edit is refused on any reference, and so is a `pull-request
+decline` or `reopen`, or a `request accept`, `decline`, `change-state` or
+`change-review-state`, there: run it as its own geectl call), pushing to a branch that heads an open pool PR or to
 src.opensuse.org over HTTPS (a token would carry it; SSH carries the login), writing a
 `target-gate.sh` stamp or into the state directory `~/.local/state/opensuse-packaging/`
 (`gate.sh`'s stamps), posting a comment, review or request message with a line that starts
@@ -999,8 +1001,9 @@ create must be refused too, the `AI/zzz` create must run, and so must
   files a `*_FILE` variable names are known only from the environment the guard itself runs in.
 - A login fed as text (`cat <<< "$GEECTL_OBS_PASSWORD"`, a heredoc) or read from another
   process's view (`ps eww`) is not seen.
-- A Write of a file that holds a geectl PR merge or approve line as a string (a test suite,
-  a generator) is refused as `[merge-geectl]`; change such a file with Edit.
+- A Write of a file that holds a geectl PR or request action line as a string (a test suite,
+  a generator) is refused as `[merge-geectl]`; change such a file with Edit. Running a
+  program whose text holds one (a help text that quotes the command) is refused alike.
 
 ### Known limits of the contributor-review rules
 

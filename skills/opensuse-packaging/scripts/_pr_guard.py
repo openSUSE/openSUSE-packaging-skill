@@ -150,11 +150,21 @@ GIT_OBS = Rx(
     r"(merge|create|forward)(?![-\w])"
 )
 GIT_OBS_TARGET = Rx(r"(?<![\w-])--(?:target|target-owner|self)\b")
-# geectl's PR merge and approve in program text, whose references and --live
-# the line parse cannot tell; the bot merges a Gitea PR on approval.
+# geectl's PR and request actions in program text, whose references and
+# --live the line parse cannot tell; the bot merges a Gitea PR on approval.
 GEETL_PR_ACT = Rx(
-    rf"\bgeectl[\"']?{WOPTS}{WSEP}pull-request[\"']?{WOPTS}{WSEP}(merge|approve)(?![-\w])"
+    rf"\bgeectl[\"']?{WOPTS}{WSEP}(?:(pull-request)[\"']?{WOPTS}{WSEP}"
+    r"(merge|approve|decline|reopen)"
+    rf"|(request)[\"']?{WOPTS}{WSEP}"
+    r"(accept|decline|change-state|change-review-state))(?![-\w])"
 )
+
+
+def geectl_act(m):
+    """(noun, verb) of a GEETL_PR_ACT match."""
+    return (m.group(1), m.group(2)) if m.group(1) else (m.group(3), m.group(4))
+
+
 MERGE_URL = Rx(r"/pulls/[^/\s\"']+/merge(?![-\w])")
 DO_MERGE = Rx(
     r"(?i)[\"']Do[\"']\s*:|\bDo\s*=\s*[\"']"
@@ -954,6 +964,8 @@ ROUTE = (
 MESSAGES = {
     "merge": "{0}: agents never merge a PR, not even their own. Watch it "
     "instead: {s}/sr-status.py --pr <owner>/<pkg>#<n>.",
+    "act-geectl": "{0}: run it as a geectl call of its own, where the guard reads "
+    "which request it takes and whether it is live.",
     "create": "{0}: " + ROUTE + ".",
     "push-pr-head": "{0}; a push moves that PR to a tree nobody built. " + ROUTE + ".",
     "push-pool": "{0} opens or moves a pool PR; " + ROUTE + ".",
@@ -1381,7 +1393,12 @@ def tool_rules(ln, ctx, cwd, argv=False):
         tea_api_merge(ln, ctx, cwd)
         m = GEETL_PR_ACT.search(ln)
         if m:
-            block("merge-geectl", f"a geectl pull-request {m.group(1)} in program code")
+            noun, verb = geectl_act(m)
+            block(
+                "merge-geectl",
+                f"a geectl {noun} {verb} in program code",
+                "merge" if verb in ("merge", "approve") else "act-geectl",
+            )
     if TEA_API.search(ln) and "pulls" in ln and TEA_WRITE.search(ln):
         if pool_or_unknown(ln, ctx, cwd, cmd=True):
             block("create-tea-api", "a tea api write to pool pulls")
@@ -9083,7 +9100,13 @@ def check_write(path, content, ctx):
                 block("merge-tea", "a script running a tea PR merge")
             m = GEETL_PR_ACT.search(ln)
             if m:
-                block("merge-geectl", f"a script running a geectl PR {m.group(1)}")
+                noun, verb = geectl_act(m)
+                block(
+                    "merge-geectl",
+                    f"a script running a geectl "
+                    f"{'PR' if noun == 'pull-request' else noun} {verb}",
+                    "merge" if verb in ("merge", "approve") else "act-geectl",
+                )
             if TEA_CREATE.search(ln) and pool_or_unknown(ln, ctx, ctx.cwd, cmd=True):
                 block("create-tea", "a script running a tea PR create on pool")
         lines = norm_urls(lines)

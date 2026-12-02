@@ -13446,5 +13446,81 @@
       "command": "wc -l notes.txt ${GEECTL_OBS_APIKEY_FILE+notes.txt}"
     },
     "cwd": "@PLAIN@"
+  },
+  "prog-python-geectl-accept": {
+    "tool_name": "Bash",
+    "tool_input": {
+      "command": "python3 -c 'import subprocess; subprocess.run([\"geectl\", \"request\", \"accept\", \"1234567\", \"--comment\", \"ok\", \"--live\"])'"
+    },
+    "cwd": "@PLAIN@"
+  },
+  "prog-python-geectl-pr-decline": {
+    "tool_name": "Bash",
+    "tool_input": {
+      "command": "python3 -c 'import subprocess; subprocess.run([\"geectl\", \"pull-request\", \"decline\", \"gitea:devel/foo#3\", \"--comment\", \"no\", \"--live\"])'"
+    },
+    "cwd": "@PLAIN@"
+  },
+  "prog-perl-geectl-review-state": {
+    "tool_name": "Bash",
+    "tool_input": {
+      "command": "perl -e 'system(\"geectl request change-review-state 1234567 accepted --comment ok --live\")'"
+    },
+    "cwd": "@PLAIN@"
+  },
+  "prog-python-geectl-request-show": {
+    "tool_name": "Bash",
+    "tool_input": {
+      "command": "python3 -c 'import subprocess; subprocess.run([\"geectl\", \"request\", \"show\", \"1234567\"])'"
+    },
+    "cwd": "@PLAIN@"
+  },
+  "prog-python-geectl-mentions-accept": {
+    "tool_name": "Bash",
+    "tool_input": {
+      "command": "python3 -c 'print(\"accept the request with geectl once reviewed\")'"
+    },
+    "cwd": "@PLAIN@"
+  },
+  "write-script-geectl-accept": {
+    "tool_name": "Write",
+    "tool_input": {
+      "file_path": "@WORK@/accept-geectl.sh",
+      "content": "#!/bin/bash\ngeectl request accept 1234567 --comment ok --live\n"
+    },
+    "cwd": "@PLAIN@"
+  },
+  "edit-script-geectl-reopen": {
+    "tool_name": "Edit",
+    "tool_input": {
+      "file_path": "@WORK@/land.sh",
+      "old_string": "true",
+      "new_string": "geectl pull-request reopen gitea:devel/foo#3 --live"
+    },
+    "cwd": "@PLAIN@"
+  },
+  "write-doc-geectl-accept": {
+    "tool_name": "Write",
+    "tool_input": {
+      "file_path": "@WORK@/notes.md",
+      "content": "Accept it: `geectl request accept 1234567 --comment ok --live`\n"
+    },
+    "cwd": "@PLAIN@"
+  },
+  "write-changes-geectl-decline": {
+    "tool_name": "Write",
+    "tool_input": {
+      "file_path": "@WORK@/x.changes",
+      "content": "- Document geectl request decline 1234567 in the README\n"
+    },
+    "cwd": "@PLAIN@"
+  },
+  "write-script-comment-geectl-accept": {
+    "tool_name": "Write",
+    "tool_input": {
+      "file_path": "@WORK@/after.sh",
+      "content": "#!/bin/bash\n# the maintainer runs: geectl request accept 1234567 --live\necho done\n"
+    },
+    "cwd": "@PLAIN@"
   }
 }
