@@ -151,6 +151,11 @@ putf "src/devel:a_revnum_rev7" '{"project": "devel:a", "package": "revnum", "fil
 put relink maint;     fact relink "$(req 3010 maint review 2026-10-16T08:00:00 devel:a xxx)"
 putf "src/devel:a_relink_revxxx" '{"project": "devel:a", "package": "relink", "files": [{"name": "x.spec", "size": 1, "mtime": 1, "md5": "bbb"}]}'
 put samefiles maint fff
+# Factory's lnk is a _link naming devel:b only: the same package name there.
+put lnk maint
+putf "src/openSUSE:Factory_lnk" '{"project": "openSUSE:Factory", "package": "lnk", "files": [{"name": "_link", "size": 1, "mtime": 1, "md5": "l1"}]}'
+putf "cat/openSUSE:Factory_lnk__link" '<link project="devel:b"/>'
+listing devel:b lnk bbb
 listing openSUSE:Factory samefiles bbb
 put mineopen tester;  fact mineopen "$(req 3002 tester new 2026-10-16T08:00:00)"
 put minestale tester; fact minestale "$(req 3002 tester new 2026-10-14T08:00:00 devel:a old)"
@@ -217,6 +222,7 @@ case_ mine-open-stale 4 "MINE-OPEN 3002 new stale" : devel:a minestale
 case_ in-factory     0 "devel:a/infac  IN-FACTORY" : devel:a infac
 case_ same-files     0 "devel:a/samefiles  IN-FACTORY" : devel:a samefiles
 case_ relinked       0 "FORWARDED 3010 by maint review current" : devel:a relink
+case_ link-no-package 0 "devel:a/lnk  IN-FACTORY" : devel:a lnk
 case_ accepted       0 "FORWARDED 3003 by maint accepted current" : devel:a acc
 grep -qF -- "--target-package acc --state accepted --since 2026-10-12" "$LASTDIR/calls" \
   && pass "accepted forwards searched from the devel package's last change" \

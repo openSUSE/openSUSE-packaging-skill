@@ -123,6 +123,14 @@ oscfix="$(mktemp -d)"; trap 'rm -rf "$scm" "$prj" "$dev" "$oscfix"' EXIT
 mkdir -p "$oscfix/bin" "$oscfix/factory" "$oscfix/d1/.osc/sources" "$oscfix/d2/.osc/sources"
 cat > "$oscfix/bin/geectl" <<'GEOF'
 #!/bin/bash
+# GEO_LINK: Factory's foo is a _link naming devel:base only, whose foo holds the files.
+[ -n "${GEO_LINK:-}" ] && case "$*" in
+  "remote list-files openSUSE:Factory foo") echo '{"project": "openSUSE:Factory", "package": "foo", "files": [{"name": "_link", "size": 1, "mtime": 1, "md5": "l1"}]}'; exit 0 ;;
+  "remote cat openSUSE:Factory foo _link --format text") echo '<link project="devel:base"/>'; exit 0 ;;
+  "remote list-files devel:base foo") echo '{"project": "devel:base", "package": "foo", "files": [{"name": "foo.changes", "size": 1, "mtime": 1, "md5": "c1"}, {"name": "foo.spec", "size": 1, "mtime": 1, "md5": "s1"}]}'; exit 0 ;;
+  "remote cat devel:base foo foo.changes --format text") cat "$GEO_FACTORY/foo.changes"; exit 0 ;;
+  "remote cat devel:base foo foo.spec --format text") printf 'Name: foo\n'; exit 0 ;;
+esac
 case "$*" in
   "remote link-target devel:example foo") echo '{"project": "devel:example", "package": "foo", "target": null}' ;;
   "remote list-files openSUSE:Factory foo") echo '{"project": "openSUSE:Factory", "package": "foo", "files": [{"name": "foo.changes", "size": 1, "mtime": 1, "md5": "c1"}, {"name": "foo.spec", "size": 1, "mtime": 1, "md5": "s1"}]}' ;;
@@ -169,6 +177,12 @@ GEO_FACTORY="$oscfix/factory" PATH="$oscfix/bin:$PATH" "$SCRIPT" "$oscfix/d1" --
 [ "$rc" = 1 ] && grep -qF 'foo.changes: 3 new entries vs openSUSE:Factory/foo' "$oscfix/d1t.out" \
   && pass "osc checkout: --target Factory counts three new entries" \
   || { fail "osc checkout d1 --target: rc=$rc"; sed 's/^/    /' "$oscfix/d1t.out"; }
+
+# A target that is a _link naming its project only resolves to the same package there.
+GEO_LINK=1 GEO_FACTORY="$oscfix/factory" PATH="$oscfix/bin:$PATH" "$SCRIPT" "$oscfix/d1" --entries 1 --target openSUSE:Factory >"$oscfix/d1l.out" 2>&1; rc=$?
+[ "$rc" = 1 ] && grep -qF 'foo.changes: 3 new entries vs' "$oscfix/d1l.out" \
+  && pass "a .osc/ checkout: a package-less _link target resolves to its project's same package" \
+  || { fail "d1, package-less _link: rc=$rc"; sed 's/^/    /' "$oscfix/d1l.out"; }
 
 # An OBS-native geectl working copy (geectl.project/geectl.package in git
 # config, no upstream branch) resolves the target like an osc checkout: its

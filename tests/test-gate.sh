@@ -1166,6 +1166,12 @@ rx "$(st_ x86_64 '' foo succeeded)$(st_ aarch64 '' foo succeeded)$(lp 16.1 faile
   && [ "$(sv "$SO" build.preexisting)" = "['16.1/aarch64 unresolvable', '16.1/x86_64 failed']" ] && [ "$(sv "$SO" build.factory)" = True ] \
   && pass "--obs-build: a 16.1 red the link origin has too is PRE-EXISTING, the verdict GREEN, the stamp listing it" \
   || { fail "--obs-build pre-existing 16.1 red: rc=$rc"; printf '%s\n' "$out" | sed 's/^/    /'; }
+# A _link that names its project only links the package of the same name.
+printf '<link project="devel:example"/>\n' > "$work/ob/_link"; ob
+[ "$rc" = 0 ] && grep -qF "VERDICT: GREEN" <<<"$out" \
+  && pass "--obs-build: a _link naming no package resolves to this package's name in its project" \
+  || { fail "--obs-build package-less _link: rc=$rc"; printf '%s\n' "$out" | sed 's/^/    /'; }
+printf '<link project="devel:example" package="foo"/>\n' > "$work/ob/_link"
 orx "$(st_ x86_64 '' foo succeeded)$(lp 16.1 succeeded)"; ob
 [ "$rc" = 1 ] && grep -qF "VERDICT: RED" <<<"$out" && grep -qF "16.1/aarch64 unresolvable" <<<"$out" \
   && pass "--obs-build: a 16.1 red the link origin does not have is red" || { fail "--obs-build new 16.1 red: rc=$rc"; printf '%s\n' "$out" | sed 's/^/    /'; }
