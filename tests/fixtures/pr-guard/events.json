@@ -13613,5 +13613,40 @@
       "command": "exec {f}>&2; echo x >&$f; exec {f}>&-"
     },
     "cwd": "@PLAIN@"
+  },
+  "rfile-checkout-home-devel": {
+    "tool_name": "Bash",
+    "tool_input": {
+      "command": "geectl request file --target-project server:database:postgresql --description 'Update libpqxx to 7.10' --changes-entry '- Update to 7.10' --live"
+    },
+    "cwd": "@OSC@/spark/libpqxx"
+  },
+  "rfile-named-home-devel": {
+    "tool_name": "Bash",
+    "tool_input": {
+      "command": "geectl request file --source-project home:tester:spark --source-package libpqxx --target-project server:database:postgresql --description 'Update libpqxx to 7.10' --changes-entry '- Update to 7.10' --live"
+    },
+    "cwd": "@PLAIN@"
+  },
+  "prsubmit-home-devel": {
+    "tool_name": "Bash",
+    "tool_input": {
+      "command": "geectl pull-request submit --target-project devel:languages:python --title 'Update python-streamdeck to 0.9.6' --changes-entry '- Update to 0.9.6' --live"
+    },
+    "cwd": "@OSC@/spark/python-streamdeck"
+  },
+  "rfile-no-checkout-devel": {
+    "tool_name": "Bash",
+    "tool_input": {
+      "command": "geectl request file --target-project server:database:postgresql --description 'Update libpqxx to 7.10' --changes-entry '- Update to 7.10' --live"
+    },
+    "cwd": "@PLAIN@"
+  },
+  "rfile-checkout-link": {
+    "tool_name": "Bash",
+    "tool_input": {
+      "command": "geectl request file --target-project devel:languages:python --description 'Update python-streamdeck to 0.9.6' --changes-entry '- Update to 0.9.6' --live"
+    },
+    "cwd": "@OSC@/spark/python-streamdeck"
   }
 }
