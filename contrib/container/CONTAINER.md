@@ -19,6 +19,12 @@ You run in the openSUSE packaging container. What differs from a workstation:
   `changes-review`, a submission with `geectl-submit-watch`, the review of a
   contributor's submission with `incoming-review`. The agent `general`
   cannot start a review.
+- **Memory and sequential thinking are configured here**: the `memory` and
+  `sequentialthinking` MCP servers. The memory graph lives in this instance's
+  memory volume (`~/.local/share/mcp-memory`): it survives a restart and an
+  image update. Use both as the skill says (`references/token-budget.md`
+  "Memory and sequential thinking"): read memory at the start of each block,
+  write each landing as it lands.
 - **No accept, approval or decline of a contributor's submission here.** The
   guard refuses every call it would ask the user about: post the recorded
   comment, then report the item as waiting for the user's go, which they give
