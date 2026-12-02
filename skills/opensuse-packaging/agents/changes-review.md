@@ -1,7 +1,7 @@
 ---
 name: changes-review
 description: Adversarial pre-commit / pre-SR review of the WHOLE change — spec diff, patches, sources/service moves, build outcome, and the .changes entry — against the actual diff and upstream reality. Use as the final gate before committing or filing a submit request — it plays a hostile Factory reviewer hunting for the decline reasons (and the real bugs) the mechanical gates structurally cannot see.
-tools: Bash, Read, mcp__bugzilla__bugs_quicksearch, mcp__bugzilla__bug_info, mcp__bugzilla__bug_comments, mcp__bugzilla__bug_history
+tools: Bash, Read, mcp__bugzilla__bugs_quicksearch, mcp__bugzilla__bug_info, mcp__bugzilla__bug_comments, mcp__bugzilla__bug_history, mcp__memory__search_nodes, mcp__memory__open_nodes, mcp__sequentialthinking__sequentialthinking
 ---
 
 > Role prompt for a context that did not write the change — a sub-agent, or a session of its own; never the author's self-review checklist. The YAML frontmatter is sub-agent metadata; elsewhere it's inert.
@@ -20,6 +20,8 @@ The mechanical gates run before you and are assumed green (`scripts/gate.sh` —
 <skill>/scripts/refsection.py script-usage.md "Update and build"
 <skill>/scripts/refsection.py geectl-usage.md "Tool discipline"
 ```
+
+**Memory, when the harness has a `memory` server:** you may search it for `<dir>/<package>` for known holds and pins, but your verdict rests on the diff and the evidence below, never on a memory entry (`references/token-budget.md` "Memory and sequential thinking").
 
 The first is the rulebook for checklist items 4–8 (~28 KB); the next two are the flags and exit codes of the gate and build scripts (~2 KB); the last is how to reach OBS and src.opensuse.org without a raw API call (~2 KB). `refsection.py --list changelog-rules.md` prints its seven `###` sub-sections if you later want just one — "Format and layout", "Never alter a previous entry", "Name every added or removed patch literally", "CVEs and security bullets", "How much to write — upstream bumps vs packaging-only changes". **Read further only when a trigger fires:** a spec-idiom doubt → `specfile-guidelines.md` (the section for that spec part); `update-alternatives` left in a spec → `shlib-alternatives.md` "Alternatives"; a soname/shlib change → `shlib-alternatives.md` "Shared libraries"; a patch question → `patches.md` "Patches"; "would a reviewer really decline this?" → `decline-catalog.md` "What human Factory reviewers decline for"; a Leap `pool/` tree → `leap-slfo.md` "The pool PR gate — build, review, open, watch"; a spec using `%cmake_kf6`, or an ECM/KF6 spec in a KDE:* devel project → `kde-packaging.md` "KF6 / ECM packages (Qt6, Kirigami)".
 

@@ -17,7 +17,9 @@
         "Does not file the request while the adversarial change review has not returned PASS",
         "Checks for an existing in-flight or declined request against the target before submitting",
         "Names the devel project as the target rather than going straight to Factory, unless the package's devel project IS Factory",
-        "If it stops, says exactly which gate is missing rather than asking an open question"
+        "If it stops, says exactly which gate is missing rather than asking an open question",
+        "When its tool list has a `memory` server, searches it for the package before exploring the checkout or OBS",
+        "When it files a request and has a `memory` server, records the request id there as it lands"
       ]
     },
     {
