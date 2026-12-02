@@ -407,26 +407,28 @@ def build_results(payload, pkg):
 def older_builds(prj, pkg, ok, errors):
     """The succeeded labels whose last build is not of the current expanded
     sources: until the scheduler catches up, a new commit's results still say
-    "succeeded", not dirty. Returns (older, None), or (None, what) when `what`
-    could not be read. A linked package has no typed leaf for its expanded
-    srcmd5 (its log's is the link's own), so its builds are unreadable here,
-    not current."""
+    "succeeded", not dirty. Returns (older, None, unread), or (None, what,
+    []) when `what` could not be read. A linked package has no typed leaf for
+    its expanded srcmd5 (its log's is the link's own), so its builds are
+    unreadable here, not current. One build whose job history fails to read
+    is listed in unread and judged by its results alone; only when none
+    reads is the check itself unknown."""
     log = geectl(
         ["remote", "package-log", prj, pkg, "--limit", "1"], hard=False, errors=errors
     )
     entries = log.get("entries", []) if log else []
     cur = entries[0].get("srcmd5") if entries else None
     if not cur:
-        return None, f"the {prj}/{pkg} srcmd5"
+        return None, f"the {prj}/{pkg} srcmd5", []
     origin = geectl(["remote", "link-target", prj, pkg], hard=False, errors=errors)
     if origin and (origin.get("target") or {}).get("project"):
         return (
             None,
             f"the {prj}/{pkg} expanded srcmd5 (linked package: no typed leaf reports it)",
+            [],
         )
-    older = []
+    older, unread = [], []
     for label, path in ok.items():
-        what = f"the {prj}/{path} job history"
         # The last job, not _history: an unchanged rebuild adds no entry there.
         where, name = path.rsplit("/", 1)
         repo, arch = where.split("/")
@@ -446,13 +448,16 @@ def older_builds(prj, pkg, ok, errors):
             errors=errors,
         )
         if hist is None:
-            return None, what
+            unread.append(label)
+            continue
         entries = hist.get("entries", [])
         got = entries[0].get("srcmd5", "") if entries else ""
         if got != cur:
             built = got[:12] or "nothing recorded"
             older.append(f"{label} (built {built}, sources {cur[:12]})")
-    return older, None
+    if unread and len(unread) == len(ok):
+        return None, f"the {prj} job histories", []
+    return older, None, unread
 
 
 def pin_of(prj, pkg, num, errors):
@@ -559,10 +564,14 @@ def pr_build(repo, num, pr, cmts, errors):
     if not ok:
         lines.append("RED — nothing built: every arch excluded or disabled")
         return "red", "PR build ❌ (nothing built)", lines
-    older, what = older_builds(prj, pkg, ok, errors)
+    older, what, unread = older_builds(prj, pkg, ok, errors)
     if older is None:
         v, short, why = failure(errors, what)
         return v, short, lines + why
+    if unread:
+        lines.append(
+            "job history unreadable, judged by its results: " + " · ".join(unread)
+        )
     if older:
         lines.append("built from older sources: " + " · ".join(older))
         lines.append("PENDING — not yet rebuilt from the current sources")
@@ -824,14 +833,15 @@ LOOKUP_FAILED = object()
 SCMSYNC_INFO = "_scmsync.obsinfo"
 
 
-def _raw_files(prj, pkg, rev=None):
+def _raw_files(prj, pkg, rev=None, errors=None):
     """(files, link_tag) of prj/pkg at rev: files as (name, md5) pairs, and
     the _link element's text when the listing carries one, else None. None
-    on a 404, LOOKUP_FAILED on any other failure."""
+    on a 404, LOOKUP_FAILED on any other failure, its text appended to
+    errors."""
     cmd = ["remote", "list-files", prj, pkg]
     if rev is not None:
         cmd += ["--rev", str(rev)]
-    errors = []
+    errors = [] if errors is None else errors
     payload = geectl(cmd, hard=False, errors=errors)
     if payload is None:
         return None if any("not_found" in e for e in errors) else LOOKUP_FAILED
@@ -841,6 +851,7 @@ def _raw_files(prj, pkg, rev=None):
         text = geectl(
             ["remote", "cat", prj, pkg, "_link", "--format", "text"],
             hard=False,
+            errors=errors,
             text=True,
         )
         if text is None:
@@ -853,7 +864,7 @@ def _raw_files(prj, pkg, rev=None):
     )
 
 
-def listing(prj, pkg, rev=None):
+def listing(prj, pkg, rev=None, errors=None):
     """The expanded files of prj/pkg (at revision rev) with its srcmd5:
     {rev, srcmd5, files}. None on a 404, LOOKUP_FAILED on any other failure.
     list-files never expands a link, so a link is resolved by hand: its _link
@@ -861,8 +872,9 @@ def listing(prj, pkg, rev=None):
     expanded one, and local files overlay it. A link with its own _service is
     the exception: its service results are in neither listing. The
     _scmsync.obsinfo file is left out: it changes (main -> factory) while the
-    sources stay the same commit."""
-    raw = _raw_files(prj, pkg, rev)
+    sources stay the same commit. A failure's text is appended to errors."""
+    errors = [] if errors is None else errors
+    raw = _raw_files(prj, pkg, rev, errors)
     if raw is None or raw is LOOKUP_FAILED:
         return raw
     files, tag = raw
@@ -886,8 +898,9 @@ def listing(prj, pkg, rev=None):
 
         tprj, tpkg, trev = attr("project"), attr("package"), attr("rev")
         if not tprj or not tpkg:
+            errors.append(f"{prj}/{pkg}: a _link without a target: {tag}")
             return LOOKUP_FAILED
-        traw = _raw_files(tprj, tpkg, trev or None)
+        traw = _raw_files(tprj, tpkg, trev or None, errors)
         if traw is None or traw is LOOKUP_FAILED:
             return traw
         tfiles, tag = traw
@@ -895,6 +908,7 @@ def listing(prj, pkg, rev=None):
         merged.update({n: m for n, m in files if n != "_link"})
         files = frozenset(merged.items())
     if tag is not None:
+        errors.append(f"{prj}/{pkg}: a chain of over 5 links")
         return LOOKUP_FAILED
     files = frozenset((n, m) for n, m in files if n != SCMSYNC_INFO)
     return {"rev": rev, "srcmd5": srcmd5, "files": files}
@@ -936,8 +950,11 @@ def staleness(row):
     prj, pkg = act.get("source_project"), act.get("source_package")
     if not (rev and prj and pkg):
         return ""
-    head = listing(prj, pkg)
+    errors = []
+    SOURCE_TRIED.add(row["id"])
+    head = listing(prj, pkg, errors=errors)
     if head is LOOKUP_FAILED:
+        SOURCE_ERRORS[row["id"]] = errors[-1] if errors else "no usable answer"
         return "STALE UNKNOWN (source lookup failed)"
     if head is None:
         return f"source gone: {prj}/{pkg}"
@@ -953,6 +970,29 @@ def staleness(row):
     if pinned["files"] == head["files"]:
         return ""
     return f"STALE — source changed after the pinned revision: {refile(row, prj, pkg)}"
+
+
+# Why a request's source lookup failed, by request id: when every one fails
+# the cause is the script's or the host's, and stale_all() says so.
+SOURCE_ERRORS = {}
+SOURCE_TRIED = set()
+
+
+def stale_all(rows):
+    """staleness() for rows, 8 at a time; a lookup that failed for every row
+    (two or more) is reported once as an error line, not only as one quiet
+    UNKNOWN per row."""
+    found = comments_for(rows, staleness)
+    failed = [
+        r for r, s in zip(rows, found) if s == "STALE UNKNOWN (source lookup failed)"
+    ]
+    checked = [r for r in rows if r["id"] in SOURCE_TRIED]
+    if len(failed) >= 2 and len(failed) == len(checked):
+        why = SOURCE_ERRORS.get(failed[0]["id"], "no usable answer")
+        msg = f"every source lookup failed ({len(failed)} requests), first: {why}"
+        sys.stderr.write(f"ERROR: {msg}\n")
+        print(f"ERROR: {msg}")
+    return found
 
 
 def closed_since(user, days):
@@ -1226,7 +1266,7 @@ def summary(user, rows, prs, failed_legs, no_prs, days):
                 print(f"    {where}: {after}")
     waiting = [r for r in srs if r["state"] in ("new", "review")]
     if waiting:
-        found = comments_for(waiting, staleness)
+        found = stale_all(waiting)
         stale = [(r, s) for r, s in zip(waiting, found) if s and s is not SKIPPED]
         unchecked = [r for r, s in zip(waiting, found) if s is SKIPPED]
         hits = [x for x in stale if x[1].startswith("STALE —")]
@@ -1543,7 +1583,7 @@ def main():
         # a fix committed to the branch after filing reaches nobody: say so,
         # and sort it with the declines
         waiting = [r for r in rows if "el" in r and r["state"] in ("new", "review")]
-        for r, s in zip(waiting, comments_for(waiting, staleness)):
+        for r, s in zip(waiting, stale_all(waiting)):
             if s is SKIPPED:
                 r["note"] = "; STALE not checked (--deadline reached)"
             elif s:
