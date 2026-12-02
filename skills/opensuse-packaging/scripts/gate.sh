@@ -21,8 +21,9 @@
 #        gate.sh [DIR] --obs-build [--repos REGEX] [--arches REGEX]
 #   DIR          package checkout (default .)
 #   --entries N  entries the submission adds vs the target (`geectl changelog
-#                validate` and changes-patches, default 1); a finding validate
-#                makes in an older entry, or a file-level one a run over the
+#                validate` and changes-patches, default 1); a header or order
+#                finding (V5) validate makes in an older entry, or a file-level
+#                one a run over the
 #                target's files (read from OBS) has too, is printed as
 #                pre-existing, not judged
 #   --amend-top  the .changes top entry is yours and still unaccepted (changes-guard)
@@ -1856,9 +1857,10 @@ def findings(out):
 
 def oldentries(out, entries, baseout=""):
     # 0 when no finding `geectl changelog validate` wrote to OUT is the
-    # change's own: one in an entry older than the newest ENTRIES of its
-    # .changes is not judged, whatever its rule (old entries are never
-    # rewritten); one with no entry line (line 0, or a file other than a
+    # change's own: a V5 one about an older entry's own header or order, in
+    # an entry older than the newest ENTRIES of its .changes, is not judged
+    # (old entries are never rewritten), but one there that compares with
+    # the target or is about the file's end is; one with no entry line (line 0, or a file other than a
     # .changes) is not judged only when the validate run of the base tree in
     # BASEOUT reports it too, but V2 (no entry differs from the target)
     # always is. Prints those. 1 otherwise, or when the findings cannot all
@@ -1881,7 +1883,8 @@ def oldentries(out, entries, baseout=""):
                 bounds[name] = seps[int(entries)] if len(seps) > int(entries) else None
             bound = bounds[name]
             prev = re.search(r"the one at line (\d+)", msg)
-            if bound is not None and line >= bound and not (prev and int(prev.group(1)) < bound):
+            own = rule == "V5" and "target" not in msg
+            if own and bound is not None and line >= bound and not (prev and int(prev.group(1)) < bound):
                 old.append(("in an older entry", f))
             else:
                 judged.append(f)

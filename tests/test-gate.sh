@@ -252,13 +252,17 @@ grep -qF "## changelog-validate: rc=24" <<<"$out" \
   && pass "a new entry dated before the one under it: changelog-validate red" \
   || { fail "new entry out of order"; printf '%s\n' "$out" | sed 's/^/    /'; }
 
-# Any rule's finding in an older entry is not judged (a V11 format oddity the
-# devel copy already has); the same rule in the new entry is.
+# In an older entry only a finding about its own header or order (V5) is not
+# judged: one comparing it with the target, or about the file's end, is.
+lastl=$(wc -l < "$work/old-hdr/foo.changes")
+for v in "foo.changes:$((oh - 1)): V11: an older entry differs from the target beyond the whole-file normalization \`generate --write\` applies" \
+         "foo.changes:$lastl: V11: trailing blank line(s) at end of file"; do
+  out="$(VALIDATE_ERR="$(verr "$v")" FACTORY="$work/factory" PATH="$work/bin:$PATH" bash "$GATE" "$work/old-hdr" 2>&1)"
+  grep -qF "## changelog-validate: rc=24" <<<"$out" \
+    && pass "an older entry's V11 (${v#*V11: }): judged, changelog-validate red" \
+    || { fail "old-entry V11 judged: $v"; printf '%s\n' "$out" | sed 's/^/    /'; }
+done
 V11OLD="foo.changes:$oh: V11: a blank line must separate the header from the bullets"
-out="$(VALIDATE_ERR="$(verr "$V11OLD")" FACTORY="$work/factory" PATH="$work/bin:$PATH" bash "$GATE" "$work/old-hdr" 2>&1)"
-grep -qF "## changelog-validate: rc=0" <<<"$out" && grep -qF "pre-existing, not judged (in an older entry): foo.changes:$oh: V11" <<<"$out" \
-  && pass "a V11 finding in an old entry, a clean new one: changelog-validate green, the old finding named" \
-  || { fail "old-entry V11"; printf '%s\n' "$out" | sed 's/^/    /'; }
 out="$(VALIDATE_ERR="$(verr "$V11OLD" "foo.changes:3: V11: a blank line must separate the header from the bullets")" FACTORY="$work/factory" PATH="$work/bin:$PATH" bash "$GATE" "$work/old-hdr" 2>&1)"
 grep -qF "## changelog-validate: rc=24" <<<"$out" \
   && pass "a V11 finding in an old entry and one in the new entry: changelog-validate red" \
