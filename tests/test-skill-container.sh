@@ -600,9 +600,14 @@ grep -q 'BEGIN OPENSSH PRIVATE KEY' <<<"$key1" && [ -z "$(find "$work/run" -name
 out="$(sc ssh-key 2>&1)"; rc=$?
 [ "$rc" = 0 ] && [[ $out == "ssh-ed25519 "*" $N" ]] && [ "$(wc -l <<<"$out")" = 1 ] \
   && pass "ssh-key prints the public half alone" || fail "ssh-key: rc=$rc $(wc -l <<<"$out") lines"
+# The osc image's units name its secret until install replaces them.
+printf 'old' > "$FIX/secrets/$N-osc"
 out="$(sc secrets --model-auth prov 2>&1)"; rc=$?
 [ "$rc" = 0 ] && [ "$(secret ssh)" = "$key1" ] && pass "a later secrets run keeps the SSH key" \
   || fail "the SSH key after a second run: rc=$rc"
+[ "$rc" = 0 ] && [ "$(secret osc)" = old ] && ! grep -qE "^secret (create|rm) .*$N-osc" "$FIX/podman-calls" \
+  && pass "secrets leaves the osc image's secret alone" || fail "secrets and the osc secret: rc=$rc $(grep -- -osc "$FIX/podman-calls")"
+rm "$FIX/secrets/$N-osc"
 out="$(sc secrets --model-auth prov --new-ssh-key 2>&1)"; rc=$?
 [ "$rc" = 0 ] && [ "$(secret ssh)" != "$key1" ] && secret ssh | grep -q 'BEGIN OPENSSH PRIVATE KEY' \
   && pass "--new-ssh-key replaces the SSH key" || fail "--new-ssh-key: rc=$rc"
@@ -2467,6 +2472,7 @@ for gone in env none; do
     && pass "no changelog identity in geectl's config file ($gone): none passed on, and said how to set one" \
     || fail "no changelog identity ($gone): rc=$rc $out / $(vclines)"
 done
+# A geectl that never answers costs install its bound, not the install.
 vcconf 'Ann Example <ann@example.org>'
 touch "$FIX/geectl-hangs" "$FIX/timeout-short"
 out="$(timeout 60 "${scenv[@]}" HOME="$work/home" bash "$SC" install vci --workdir "$work/ws" 2>&1)"; rc=$?
