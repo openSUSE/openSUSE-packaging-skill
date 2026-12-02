@@ -8161,6 +8161,16 @@ def one_command(argv, redirs, stdin, ctx, cwd, depth, lit=(None, None)):
         env_secrets(argv)
     run, shell, env, chdir = unwrap(argv, cwd, ctx)
     before = argv[: len(argv) - len(run)]
+    # A wrapper runs the printer as is; command -v only looks it up, and
+    # xargs hands it names from stdin.
+    wrappers = {os.path.basename(w) for w in before}
+    if depth == 0 and before and "xargs" not in wrappers:
+        if not ("command" in wrappers and {"-v", "-V"} & set(before)):
+            for k, w in enumerate(before[1:], 1):
+                if os.path.basename(w) == "env":  # one with no command dumps
+                    env_secrets(argv[k:])
+            if run:
+                env_secrets(run)
     first = os.path.basename(run[0]) if run else ""
     reviewer_dynamic(first, argv, run, lit[0], ctx)
     dynamic = dynamic_target(first, argv, run, lit[0])

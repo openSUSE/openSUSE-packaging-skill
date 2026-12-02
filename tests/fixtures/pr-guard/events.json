@@ -13313,5 +13313,68 @@
       "command": "echo \"${GEECTL_OBS_PASSWORD:+yes} ${GEECTL_OBS_PASSWORD_FILE:+file}\""
     },
     "cwd": "@PLAIN@"
+  },
+  "env-secret-timeout": {
+    "tool_name": "Bash",
+    "tool_input": {
+      "command": "timeout 5 printenv GEECTL_OBS_PASSWORD"
+    },
+    "cwd": "@PLAIN@"
+  },
+  "env-secret-nice": {
+    "tool_name": "Bash",
+    "tool_input": {
+      "command": "nice -n 5 printenv GEECTL_OBS_PASSWORD"
+    },
+    "cwd": "@PLAIN@"
+  },
+  "env-secret-command": {
+    "tool_name": "Bash",
+    "tool_input": {
+      "command": "command printenv GEECTL_GITEA_TOKEN"
+    },
+    "cwd": "@PLAIN@"
+  },
+  "env-secret-env-printenv": {
+    "tool_name": "Bash",
+    "tool_input": {
+      "command": "env printenv GEECTL_OBS_PASSWORD"
+    },
+    "cwd": "@PLAIN@"
+  },
+  "env-secret-stdbuf": {
+    "tool_name": "Bash",
+    "tool_input": {
+      "command": "stdbuf -oL printenv GEECTL_OBS_APIKEY"
+    },
+    "cwd": "@PLAIN@"
+  },
+  "env-secret-timeout-env": {
+    "tool_name": "Bash",
+    "tool_input": {
+      "command": "timeout 5 env | sort"
+    },
+    "cwd": "@PLAIN@"
+  },
+  "env-ok-wrapped-printenv-path": {
+    "tool_name": "Bash",
+    "tool_input": {
+      "command": "timeout 5 printenv PATH"
+    },
+    "cwd": "@PLAIN@"
+  },
+  "env-ok-command-v-printenv": {
+    "tool_name": "Bash",
+    "tool_input": {
+      "command": "command -v printenv"
+    },
+    "cwd": "@PLAIN@"
+  },
+  "env-ok-nice-env-command": {
+    "tool_name": "Bash",
+    "tool_input": {
+      "command": "nice env LC_ALL=C sort notes.txt"
+    },
+    "cwd": "@PLAIN@"
   }
 }
