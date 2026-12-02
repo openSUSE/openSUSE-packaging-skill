@@ -386,8 +386,10 @@ Usage: gate.sh [DIR] [--entries N] [--amend-top AUTHOR] [--squash-mine AUTHOR] [
                project's standard; 16.N and openSUSE_Leap_16.N unless the
                stamp's target is openSUSE:Factory) on x86_64 and aarch64; any
                other repo/arch is a note with its state, never red or pending.
-               A red (failed, unresolvable, broken) the link origin has at the
-               same repo/arch is PRE-EXISTING: listed, not red, and GREEN needs
+               A red (failed, unresolvable, broken) the link origin (else the
+               stamp's target, when another package) has at the same repo/arch
+               with the same code (unresolvable: the same detail) is
+               PRE-EXISTING: listed, not red, and GREEN needs
                at least one judged build that succeeded; a repo/arch the origin disables
                is not judged (one it excludes is). The stamp records the repos
                judged, the green ones --repos added, whether a Tumbleweed build
