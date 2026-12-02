@@ -102,10 +102,32 @@ print(json.dumps({"name":sys.argv[2],"title":None,"description":None,"persons":[
             [ -f "$f" ] || { echo "not_found: project $1 does not exist"; exit 3; }
             python3 "$(dirname "$0")/meta2json.py" prj "$f" ;;
         esac ;;
-      package-meta)
+      list-packages)
         [ "${FAKE_HOMEMETA_FAIL:-}" != pkg ] || { echo "Server returned an error: HTTP Error 503: Service Unavailable"; exit 1; }
+        [ -f "$FAKE/meta-prj-${1//:/_}" ] || { echo "not_found: project $1 does not exist"; exit 3; }
+        [ -z "${FAKE_LIST_GARBAGE:-}" ] || { echo '<html>'; exit 0; }
+        python3 -c 'import glob,json,sys
+pre = sys.argv[1] + "/meta-pkg-" + sys.argv[2].replace(":", "_") + "-"
+print(json.dumps({"project": sys.argv[2], "packages": sorted(f[len(pre):] for f in glob.glob(pre + "*"))}))' "$FAKE" "$1" ;;
+      package-meta)
+        # As live: once this read has answered 404 for a package, it keeps
+        # answering 404 for it after the package was created.
         f="$FAKE/meta-pkg-${1//:/_}-$2"
-        [ -f "$f" ] || { echo "not_found: package $1/$2 does not exist"; exit 3; }
+        [ -f "$f" ] && [ ! -e "$FAKE/meta-404-${1//:/_}-$2" ] || { : > "$FAKE/meta-404-${1//:/_}-$2"; echo "not_found: package $1/$2 does not exist"; exit 3; }
+        python3 "$(dirname "$0")/meta2json.py" pkg "$f" ;;
+      create-package)
+        title=""; desc=""; scm=""; prj=""; pkg=""; live=""
+        while [ $# -gt 0 ]; do
+          case "$1" in --title) title=$2; shift 2;; --description) desc=$2; shift 2;; --scmsync) scm=$2; shift 2;; --live) live=1; shift;;
+            *) [ -z "$prj" ] && prj=$1 || pkg=$1; shift;; esac
+        done
+        [ -n "$title" ] && [ -n "$desc" ] && [ -n "$live" ] || { echo "fake geectl: create-package needs --title, --description and --live" >&2; exit 2; }
+        [ -z "${FAKE_CREATE_FAIL:-}" ] || { echo "Server returned an error: HTTP Error 403: Forbidden" >&2; exit 1; }
+        # FAKE_CREATE_NOOP: a creation that reports success and creates nothing
+        [ -z "${FAKE_CREATE_NOOP:-}" ] || { echo '{}'; exit 0; }
+        f="$FAKE/meta-pkg-${prj//:/_}-$pkg"
+        printf '<package name="%s" project="%s"><title>%s</title><description>%s</description><scmsync>%s</scmsync></package>\n' \
+          "$pkg" "$prj" "$title" "$desc" "${scm//&/&amp;}" > "$f"
         python3 "$(dirname "$0")/meta2json.py" pkg "$f" ;;
       set-project-meta|set-package-meta)
         kind=${leaf#set-}; kind=${kind%-meta}
@@ -114,10 +136,21 @@ print(json.dumps({"name":sys.argv[2],"title":None,"description":None,"persons":[
         [ "$kind" = project ] && kind=prj || kind=pkg
         file=""; prj=""; pkg=""
         while [ $# -gt 0 ]; do
-          case "$1" in --from-file) file=$2; shift 2;; --live) shift;; *) [ -z "$prj" ] && prj=$1 || pkg=$1; shift;; esac
+          case "$1" in --from-file) file=$2; shift 2;; --title) shift 2;; --live) shift;; *) [ -z "$prj" ] && prj=$1 || pkg=$1; shift;; esac
         done
-        [ "${FAKE_METAWRITE_FAIL:-}" != "$kind" ] || { echo "Server returned an error: HTTP Error 400: bad meta" >&2; exit 1; }
-        cp "$file" "$FAKE/meta-$kind-${prj//:/_}${pkg:+-$pkg}"; exit 0 ;;
+        f="$FAKE/meta-$kind-${prj//:/_}${pkg:+-$pkg}"
+        [ "$kind" = prj ] && {
+          [ "${FAKE_METAWRITE_FAIL:-}" != prj ] || { echo "Server returned an error: HTTP Error 400: bad meta" >&2; exit 1; }
+          cp "$file" "$f"; exit 0; }
+        # As live: a package meta write changes an existing package only, and
+        # prints the meta it leaves (the file for --from-file, else unchanged).
+        [ -f "$f" ] || { echo "not_found: package $prj/$pkg does not exist" >&2; exit 3; }
+        if [ -n "$file" ]; then
+          [ "${FAKE_METAWRITE_FAIL:-}" != pkg ] || { echo "Server returned an error: HTTP Error 400: bad meta" >&2; exit 1; }
+          # FAKE_METAWRITE_NOOP: a write that reports success and changes nothing
+          [ -n "${FAKE_METAWRITE_NOOP:-}" ] || cp "$file" "$f"
+        fi
+        python3 "$(dirname "$0")/meta2json.py" pkg "$f" ;;
       package-log)
         limit=""; prj=""; pkg=""
         while [ $# -gt 0 ]; do
@@ -836,6 +869,7 @@ PY
 }
 export FAKE_LFS='*'
 case_ remote-first-call 3 "pointed $GPRJ/foo at $BR#${H:0:12}" "bash $TG $C --remote"
+check_ remote-creates-package "grep -qx 'geectl remote create-package --title .* --scmsync https://src.opensuse.org/$U/foo?trackingbranch=$BR#$H $GPRJ foo --live' $FAKE/calls && [ \"\$(calls '^geectl remote package-meta')\" = 0 ]"
 check_ remote-pushed-branch "[ \"\$(git -C $work/forge/$U/foo.git rev-parse refs/heads/$BR)\" = $H ]"
 check_ remote-pushed-lfs "grep -q '^git-lfs push --object-id leapgate a\{64\}$' $FAKE/calls && grep -qx 'geectl gitea repo-fork pool foo --live' $FAKE/calls && ! grep -q '^tea ' $FAKE/calls"
 check_ remote-pushes-over-ssh "[ \"\$(git -C $C config --get remote.leapgate.url)\" = gitea@src.opensuse.org:$U/foo.git ]"
@@ -843,7 +877,7 @@ check_ remote-lfs-before-ref "l=\$(grep -n '^git-lfs push' $FAKE/calls | cut -d:
 check_ remote-pkg-meta "grep -qF '<scmsync>https://src.opensuse.org/$U/foo?trackingbranch=$BR#$H</scmsync>' $PKGMETA && grep -qF '<disable repository=\"leap-16.1\" />' $PKGMETA"
 check_ remote-prj-meta "python3 -c 'import sys,xml.etree.ElementTree as E; r=E.parse(sys.argv[1]).getroot(); g={x.get(\"name\"):([(p.get(\"project\"),p.get(\"repository\")) for p in x.findall(\"path\")],[a.text for a in x.findall(\"arch\")]) for x in r.findall(\"repository\")}; a=[\"i586\",\"x86_64\",\"aarch64\"]; sys.exit(g!={\"leap-16.0\":([(\"openSUSE:Backports:SLE-16.0\",\"standard\")],a+[\"ppc64le\",\"s390x\"]),\"leap-16.1\":([(\"openSUSE:Backports:SLE-16.1\",\"standard\")],a)})' $PRJMETA"
 case_ remote-not-synced 3 "has no _scmsync.obsinfo yet" "bash $TG $C --remote"
-check_ remote-meta-not-rewritten "[ \"\$(calls '^geectl remote set-.*-meta --from-file')\" = 0 ]"
+check_ remote-meta-not-rewritten "[ \"\$(calls '^geectl remote set-.*-meta --from-file')\" = 0 ] && [ \"\$(calls '^geectl remote create-package')\" = 0 ]"
 case_ remote-pr-meta-failed 2 "cannot read the openSUSE:Backports:SLE-16.0:PullRequest meta: Server returned an error: HTTP Error 503" \
   "FAKE_META_FAIL=1 bash $TG $C --remote"
 C2=$(fresh pushfail); (cd "$C2" && printf -- '- push\n' >> foo.changes && git commit -qam push)
@@ -853,7 +887,7 @@ case_ remote-lfs-push-failed 2 "LFS object push to $U/foo failed" "FAKE_LFS_PUSH
 # A meta that cannot be read is not a meta that does not exist: never overwrite it.
 case_ remote-prj-meta-unreadable 2 "cannot read the meta of prj $GPRJ: Server returned an error: HTTP Error 503" \
   "FAKE_HOMEMETA_FAIL=prj bash $TG $C --remote"
-case_ remote-pkg-meta-unreadable 2 "cannot read the meta of pkg $GPRJ foo: Server returned an error: HTTP Error 503" \
+case_ remote-pkg-list-unreadable 2 "cannot list the packages of $GPRJ: Server returned an error: HTTP Error 503" \
   "FAKE_HOMEMETA_FAIL=pkg bash $TG $C --remote"
 cp "$PRJMETA" "$work/prjmeta.bak"; cp "$PKGMETA" "$work/pkgmeta.bak"
 echo '<project name="broken"' > "$PRJMETA"
@@ -866,7 +900,23 @@ case_ remote-prj-meta-write-failed 2 "writing the $GPRJ meta failed: Server retu
 cp "$work/prjmeta.bak" "$PRJMETA"; rm -f "$PKGMETA"
 case_ remote-pkg-meta-write-failed 2 "writing the $GPRJ/foo meta failed: Server returned an error: HTTP Error 400" \
   "FAKE_METAWRITE_FAIL=pkg bash $TG $C --remote"
+rm -f "$PKGMETA"
+case_ remote-pkg-create-failed 2 "creating $GPRJ/foo failed: Server returned an error: HTTP Error 403" \
+  "FAKE_CREATE_FAIL=1 bash $TG $C --remote"
+# A creation or a write that exits 0 is no proof of a package or of its meta.
+case_ remote-pkg-create-noop 2 "VERDICT: REFUSED — writing the $GPRJ/foo meta failed: not_found" \
+  "FAKE_CREATE_NOOP=1 bash $TG $C --remote"
+check_ remote-pkg-create-noop-no-package "[ ! -e $PKGMETA ]"
+rm -f "$PKGMETA"
+case_ remote-pkg-write-noop 2 "VERDICT: REFUSED — $GPRJ/foo is not what was written" \
+  "FAKE_METAWRITE_NOOP=1 bash $TG $C --remote"
 cp "$work/pkgmeta.bak" "$PKGMETA"
+case_ remote-pkg-list-garbage 2 "unparseable package list of $GPRJ" "FAKE_LIST_GARBAGE=1 bash $TG $C --remote"
+# The public meta read answers 404 for minutes after it did once for a package
+# not yet there: a package created after such a read is still set up.
+rm -f "$PKGMETA"; PATH="$work/bin:$PATH" geectl remote package-meta "$GPRJ" foo >/dev/null 2>&1
+case_ remote-pkg-created-after-404-read 3 "pointed $GPRJ/foo at $BR#${H:0:12}" "bash $TG $C --remote"
+check_ remote-pkg-created-after-404-read-meta "grep -qF '<scmsync>https://src.opensuse.org/$U/foo?trackingbranch=$BR#$H</scmsync>' $PKGMETA && grep -qF '<disable repository=\"leap-16.1\" />' $PKGMETA && ! PATH=$work/bin:\$PATH geectl remote package-meta $GPRJ foo >/dev/null 2>&1"
 # An existing meta that drifted is put back.
 sed -i 's/openSUSE:Backports:SLE-16.0/openSUSE:Leap:16.0/' "$PRJMETA"
 case_ remote-prj-path-repaired 3 "set up $GPRJ (leap-16.0, leap-16.1)" "bash $TG $C --remote"

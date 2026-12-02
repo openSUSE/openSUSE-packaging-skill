@@ -27,8 +27,8 @@ Call geectl exactly as below: don't guess a form and don't run `geectl <cmd> --h
 
 - `geectl remote create-package --title TITLE --description DESC PRJ PKG --live` — **creates a new package**; `--scmsync URL` creates it git-backed.
 - `geectl remote create-project --title TITLE --description DESC PROJECT --live` — **creates a new project**; set its repositories and meta with `geectl remote set-project-meta --from-file`.
-- `geectl remote set-package-meta --from-file meta.xml PRJ PKG --live` — replace a package's meta wholesale (write `meta.xml` first: `<package name="PKG" project="PRJ"><title/><description/></package>`, plus `<person>`/`<url>` as needed).
-- `geectl remote package-meta PRJ PKG` — print a package's meta.
+- `geectl remote set-package-meta --from-file meta.xml PRJ PKG --live` — replace a package's meta wholesale (write `meta.xml` first: `<package name="PKG" project="PRJ"><title/><description/></package>`, plus `<person>`/`<url>` as needed). An existing package only: on an absent one it exits 3 `not_found`, so create it first. It prints the meta it leaves.
+- `geectl remote package-meta PRJ PKG` — print a package's meta. Once it answered 404 for a package it keeps doing so for minutes after the package is created: test existence with `geectl remote list-packages PRJ`, and take a new package's meta from what the write printed.
 - `geectl remote project-meta PRJ` — print project meta (maintainers, reviewers, repositories).
 - `geectl remote set-project-meta --from-file FILE PRJ --live` — write a project's meta.
 - `geectl checkout PRJ PKG --live` — run from the working area; creates `PRJ/PKG/`. `--rev REV` (a revision number or a srcmd5) checks out that revision.

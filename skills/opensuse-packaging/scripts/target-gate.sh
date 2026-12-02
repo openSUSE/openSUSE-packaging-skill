@@ -431,13 +431,23 @@ def prjmeta(prj, user, *triples):
     print(ET.tostring(root, encoding="unicode"))
     return 0
 
+def haspkg(pkg):
+    # The list-packages JSON names PKG: 0, does not: 1, unreadable: 2.
+    try:
+        names = json.load(sys.stdin)["packages"]
+    except (ValueError, KeyError, TypeError):
+        return 2
+    if not isinstance(names, list):
+        return 2
+    return 0 if pkg in names else 1
+
 def pkgmeta(prj, pkg, url, other):
-    # The current meta arrives as the package-meta JSON (geectl remote
-    # package-meta); the new meta goes out as XML (geectl remote
+    # The current meta arrives as the meta JSON a geectl meta write
+    # prints; the new meta goes out as XML (geectl remote
     # set-package-meta --from-file reads the meta document). The
-    # no-change check reads the scmsync URL and the build/disable flag
-    # for the other base: a matching scmsync with the flag set means
-    # the meta is as target-gate left it.
+    # no-change check reads the name, the scmsync URL and the
+    # build/disable flag for the other base: a matching scmsync with the
+    # flag set means the meta is as target-gate left it.
     text = sys.stdin.read().strip()
     if text:
         try:
@@ -446,7 +456,7 @@ def pkgmeta(prj, pkg, url, other):
             return 1
         if not isinstance(d, dict):
             return 1
-        if (d.get("scmsync") or "").strip() == url and any(
+        if d.get("name") == pkg and (d.get("scmsync") or "").strip() == url and any(
             f.get("enabled") is False
             and f.get("repository") == other
             and not f.get("arch")
@@ -575,6 +585,7 @@ fn = {
     "carry": carry,
     "review": review,
     "prjmeta": prjmeta,
+    "haspkg": haspkg,
     "pkgmeta": pkgmeta,
     "results": results,
     "srcmd5": srcmd5,
@@ -734,16 +745,15 @@ if [ "$mode" = remote ]; then
   git push -q --no-verify leapgate "HEAD:refs/heads/$br" \
     || refuse "push to $guser/$pkg:$br failed"
 
-  metaget() {   # metaget prj|pkg ARGS... — current meta, empty when it does not exist
+  metaget() {   # metaget prj PROJECT — current meta, empty when it does not exist
     local out rc
     case "$1" in
       prj) out=$(geectl remote project-meta "$2" 2>&1); rc=$? ;;
-      pkg) out=$(geectl remote package-meta "$2" "$3" 2>&1); rc=$? ;;
       *) refuse "metaget: unknown kind $1" ;;
     esac
     [ $rc = 0 ] && { printf '%s' "$out"; return 0; }
-    # A missing project or package is not an error here: geectl reports
-    # it as not_found (rc 3), and the callers treat an empty meta as
+    # A missing project is not an error here: geectl reports it as
+    # not_found (rc 3), and the caller treats an empty meta as
     # "does not exist yet".
     case "$out" in *not_found*|*404*|*"Not Found"*) return 0 ;; esac
     [ $rc = 3 ] && return 0
@@ -759,11 +769,28 @@ if [ "$mode" = remote ]; then
     4) ;;
     *) refuse "unparseable $gprj meta" ;;
   esac
-  cur=$(metaget pkg "$gprj" "$pkg") || exit 2
+  # geectl remote package-meta is never asked about this package: its route
+  # keeps answering 404 for minutes once it has for a package not yet there.
+  # The listing says whether it exists, a meta write prints the meta it left.
+  title="$pkg at the tree under review"
+  pkgs=$(geectl remote list-packages "$gprj" 2>&1) || refuse "cannot list the packages of $gprj: $(tail -1 <<<"$pkgs")"
+  py haspkg "$pkg" <<<"$pkgs"; rc=$?
+  case $rc in
+    0) cur=$(geectl remote set-package-meta --title "$title" "$gprj" "$pkg" --live 2>"$tmpd/err") \
+         || refuse "cannot read the $gprj/$pkg meta: $(tail -1 "$tmpd/err")" ;;
+    1) # set-package-meta rewrites an existing meta only
+       geectl remote create-package --title "$title" --description "$title" --scmsync "$url" "$gprj" "$pkg" --live >/dev/null 2>"$tmpd/err" \
+         || refuse "creating $gprj/$pkg failed: $(tail -1 "$tmpd/err")"
+       cur="" ;;
+    *) refuse "unparseable package list of $gprj" ;;
+  esac
   new=$(py pkgmeta "$gprj" "$pkg" "$url" "$other" <<<"$cur"); rc=$?
   case $rc in
     0) printf '%s\n' "$new" > "$tmpd/pkg.xml"
-       geectl remote set-package-meta --from-file "$tmpd/pkg.xml" "$gprj" "$pkg" --live >/dev/null 2>"$tmpd/err" || refuse "writing the $gprj/$pkg meta failed: $(tail -1 "$tmpd/err")"
+       cur=$(geectl remote set-package-meta --from-file "$tmpd/pkg.xml" "$gprj" "$pkg" --live 2>"$tmpd/err") || refuse "writing the $gprj/$pkg meta failed: $(tail -1 "$tmpd/err")"
+       # a write that exits 0 is no proof: the meta it prints is
+       py pkgmeta "$gprj" "$pkg" "$url" "$other" <<<"$cur" >/dev/null; [ $? = 4 ] \
+         || refuse "$gprj/$pkg is not what was written (no package, or another scmsync than $url)"
        changed=1 ;;
     4) ;;
     *) refuse "unparseable $gprj/$pkg meta" ;;
