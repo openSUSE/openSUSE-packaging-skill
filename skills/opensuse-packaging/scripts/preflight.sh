@@ -322,7 +322,7 @@ if [ -n "$devel" ]; then
   if [ -n "$scm" ]; then
     org="$(printf '%s' "$scm" | sed -E 's#https?://src\.opensuse\.org/##; s#[/?].*##')"
     echo "scmsync:        $scm (git devel project — checking Gitea PRs on $org/$pkg)"
-    resp="$(timeout 30 geectl pull-request search --backend gitea --repo "$org/$pkg" --state open 2>"$errf")"; grc=$?
+    resp="$(timeout 30 geectl --format json pull-request search --backend gitea --repo "$org/$pkg" --state open 2>"$errf")"; grc=$?
     err="$(cat "$errf" 2>/dev/null || true)"
     [ "$grc" = 124 ] && err="geectl timed out after 30s"
     [ "$grc" = 0 ] || fail "could not query open PRs on $org/$pkg: ${err:-geectl exit $grc}"

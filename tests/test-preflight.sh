@@ -18,6 +18,11 @@ mkdir -p "$work/bin"
 cat > "$work/bin/geectl" <<'EOF'
 #!/bin/bash
 echo "geectl $*" >> "$FIX/calls"; readlink "/proc/$$/fd/2" >> "$FIX/stderr-paths"
+# --format json overrides GEECTL_FORMAT; without it a text setting renders text.
+fmt=${GEECTL_FORMAT:-json}; [ "$1 $2" = "--format json" ] && { fmt=json; shift 2; }
+case "$*" in
+  "pull-request search "*) [ "$fmt" = json ] || { echo "#5 Update foo to 1.2 (open)"; exit 0; } ;;
+esac
 case "$*" in
   "remote devel-project "*) [ -e "$FIX/no-develproject" ] && exit 1; f=devel-project ;;
   "remote package-meta "*) f="meta-$(printf %s "$3" | tr '/' '_')_$(printf %s "$4" | tr '/' '_')" ;;
@@ -232,6 +237,11 @@ no_curl scm-no-prs
 case_ scm-pr-open 3 "VERDICT: STOP - already in flight: PR #5 -> factory: Update foo to 1.2" \
   "$SCM && prs \"\$Q_PRS\" '[{\"reference\": \"gitea:example/foo#5\", \"title\": \"Update foo to 1.2\", \"author\": \"tester\", \"status\": \"open\", $SRC, $TGT}]'"
 ! grep -qF "$HEAD1" <<<"$LAST" && pass "scm-pr-open: the head is not shown" || fail "scm-pr-open: $LAST"
+# A text GEECTL_FORMAT in the environment does not turn the PR list into text.
+XENV=(GEECTL_FORMAT=text)
+case_ scm-pr-open-text-format 3 "VERDICT: STOP - already in flight: PR #5 -> factory: Update foo to 1.2" \
+  "$SCM && prs \"\$Q_PRS\" '[{\"reference\": \"gitea:example/foo#5\", \"title\": \"Update foo to 1.2\", \"author\": \"tester\", \"status\": \"open\", $SRC, $TGT}]'"
+XENV=()
 case_ scm-pr-lookup-failed 2 "CHECK FAILED: could not query open PRs on example/foo: {\"error\":{\"code\":\"not_found\",\"context\":\"no such thing\"}}" "$SCM"
 grep -qF "VERDICT: CHECK-FAILED" <<<"$LAST" && ! grep -qF "open PRs:       none" <<<"$LAST" \
   && pass "scm-pr-lookup-failed: not read as none" || fail "scm-pr-lookup-failed: $LAST"
