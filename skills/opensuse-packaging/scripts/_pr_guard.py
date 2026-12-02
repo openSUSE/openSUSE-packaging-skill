@@ -1480,6 +1480,9 @@ def geectl_live(run, ctx, cwd):
 
 # The architectures a host builds natively, beyond its own.
 NATIVE = {"x86_64": {"x86_64", "i386", "i486", "i586", "i686"}}
+# The kernel's names for an architecture that OBS spells otherwise (macOS
+# reports arm64, the BSDs amd64).
+MACHINE = {"arm64": "aarch64", "amd64": "x86_64"}
 
 
 def geectl_arch(run, ctx, cwd):
@@ -1491,6 +1494,7 @@ def geectl_arch(run, ctx, cwd):
     if leaf not in ("local-build build", "local-build chroot"):
         return
     native = os.environ.get("PR_GUARD_ARCH") or platform.machine()
+    native = MACHINE.get(native.lower(), native)
     for k, v in geectl_args(leaf, args)[0]:
         if k != "--arch":
             continue

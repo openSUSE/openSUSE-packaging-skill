@@ -1453,6 +1453,10 @@ case_ geectl-build-emulated       2 emulated-build "a geectl local-build build f
 case_ geectl-chroot-emulated      2 emulated-build "a geectl local-build chroot for riscv64 on aarch64"
 case_ geectl-build-native         0 - ""
 ask_ geectl-build-arch-unknown    build-arch "geectl local-build build --arch \$ARCH"
+# The host's own name for its architecture is OBS's: arm64 (macOS) is aarch64, amd64 x86_64.
+case_ geectl-build-native         0 - ""                PR_GUARD_ARCH=arm64
+case_ geectl-build-emulated       2 emulated-build "a geectl local-build build for x86_64 on aarch64" PR_GUARD_ARCH=arm64
+case_ geectl-build-emulated       0 - ""                PR_GUARD_ARCH=amd64
 # Maintenance and update projects take no direct write, by commit or by a remote leaf;
 # a target the guard cannot place is refused too.
 case_ geectl-maintenance-write    2 maintenance-write "a geectl remote set-project-meta into openSUSE:Maintenance:12345"
