@@ -327,8 +327,9 @@ Usage: gate.sh [DIR] [--entries N] [--amend-top AUTHOR] [--squash-mine AUTHOR] [
   DIR          package checkout (default .)
   --entries N  entries the submission adds vs the target (`geectl changelog
                validate` and changes-patches, default 1); a finding validate
-               makes in an older entry, or a file-level one the unchanged tree
-               has too, is printed as pre-existing, not judged
+               makes in an older entry, or a file-level one a run over the
+               target's files (read from OBS) has too, is printed as
+               pre-existing, not judged
   --amend-top  the .changes top entry is yours and still unaccepted (changes-guard)
   --squash-mine  the new top entry folds the run of your own unaccepted entries
                under it into one, when the user asks for it (changes-guard)
@@ -342,7 +343,9 @@ Usage: gate.sh [DIR] [--entries N] [--amend-top AUTHOR] [--squash-mine AUTHOR] [
                changes-guard then compares against the target's .changes and
                changes-patches against the target
   --git-base   git checkout: the target's ref for changes-patches and patch-tags
-               (a fork PR's upstream is the pushed fork branch, which compares clean)
+               (a fork PR's upstream is the pushed fork branch, which compares clean),
+               and the tree --entries takes file-level findings against: a ref
+               that already holds the change excuses them
   --build-log  also run build-summary.sh on this local-build log, in any form
                build-summary.sh takes (verdict only). Red unless it is a build
                of this tree: a spec of the checkout, its source RPM of the
