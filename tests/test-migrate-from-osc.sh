@@ -49,6 +49,10 @@ case "$1 $2" in
     while [ $# -gt 0 ]; do
       case $1 in --apiurl) url=$2; shift ;; --live) live=1 ;; esac; shift
     done
+    if [ -z "$url" ] && [ -e "$FIX/import-multi-comma" ]; then
+      echo '{"error":{"code":"config_error","message":"config","context":"/x/oscrc: more than one oscrc section carries a username; pass --apiurl to pick one: https://api.suse.de, https://obs.example.org/a,b"}}'
+      exit 9
+    fi
     if [ -z "$url" ] && [ -e "$FIX/import-multi" ]; then
       echo '{"error":{"code":"config_error","message":"config","context":"/x/oscrc: more than one oscrc section carries a username; pass --apiurl to pick one: https://api.suse.de, https://api.opensuse.org"}}'
       exit 9
@@ -175,6 +179,13 @@ verdict 1 ACTION && called "config import-oscrc --apiurl https://api.suse.de --l
   && called "config import-oscrc --apiurl https://api.opensuse.org --live" \
   && pass "several sections, --live: each URL imported" || { fail "several sections, --live: rc=$rc"; show_; }
 
+# geectl joins the URLs with ", ": a comma inside one URL does not split it.
+setup multi-comma new; touch "$C/import-multi-comma"; show "$C/show" '{}' configured configured "$READY_ID"
+run_ "$work/bin:$SYS"
+verdict 1 ACTION && called "config import-oscrc --apiurl https://obs.example.org/a,b" \
+  && ! grep -qxF "config import-oscrc --apiurl https://obs.example.org/a" "$C/calls" \
+  && pass "several sections, a comma in a URL: imported whole" || { fail "several sections, comma: rc=$rc"; show_; }
+
 setup oldpath old; show "$C/show" '{}' configured configured "$READY_ID"
 run_ "$work/bin:$SYS"
 verdict 1 ACTION && called "config import-oscrc --oscrc $C/home/.oscrc" \
@@ -194,6 +205,14 @@ verdict 1 ACTION && grep -qF "set GEECTL_OBS_USERNAME and GEECTL_OBS_PASSWORD_FI
   && grep -qF "GEECTL_GITEA_TOKEN_FILE" <<<"$out" && grep -qF "chmod 0600" <<<"$out" \
   && called "config show --format json --instance api_suse_de" \
   && pass "logins not configured: variable names, alias suffix" || { fail "logins not configured: rc=$rc"; show_; }
+
+# An alias is one line of the list, a space in it included.
+setup alias-space; SPACED='{"api_opensuse_org": "https://api.opensuse.org", "my obs": "https://obs.example.org"}'
+show "$C/show" "$SPACED" configured configured "$READY_ID"
+show "$C/show-my obs" "$SPACED" configured configured "$READY_ID"
+run_ "$work/bin:$SYS"
+verdict 0 READY && called "config show --format json --instance my obs" && grep -qF "(instance my obs)" <<<"$out" \
+  && pass "an alias with a space: one instance" || { fail "an alias with a space: rc=$rc"; show_; }
 
 echo "--- d. identity"
 setup noident; show "$C/show" "$ONE" configured configured
@@ -229,6 +248,7 @@ co_case() {
   case $1 in
     co-modified) echo 'Version: 2' >>"$D/foo.spec" ;;
     co-added) echo new >"$D/extra.patch" ;;
+    co-added-subdir) mkdir -p "$D/patches" && echo new >"$D/patches/extra.patch" ;;
     co-deleted) rm "$D/foo.changes" ;;
     co-pending) echo extra.patch >"$D/.osc/_to_be_added" ;;
     co-unknown) rm -r "$D/.osc/sources" ;;
@@ -242,6 +262,9 @@ grep -qF -- "+Version: 2" <<<"$out" && grep -qF "changed:  foo.spec" <<<"$out" &
   && pass "--checkout modified file: diff against the pristine copy" || { fail "--checkout modified: no diff"; show_; }
 co_case co-added CHANGED 1 "added file"
 grep -qF "added:    extra.patch" <<<"$out" && pass "--checkout added file: listed" || fail "--checkout added file: not listed"
+co_case co-added-subdir CHANGED 1 "file added in a subdirectory"
+grep -qF "added:    patches/extra.patch" <<<"$out" && pass "--checkout file in a subdirectory: listed by its path" \
+  || { fail "--checkout file in a subdirectory: not listed"; show_; }
 co_case co-deleted CHANGED 1 "deleted file"
 grep -qF "removed:  foo.changes" <<<"$out" && pass "--checkout deleted file: listed" || fail "--checkout deleted file: not listed"
 co_case co-pending CHANGED 1 "pending add marker"
