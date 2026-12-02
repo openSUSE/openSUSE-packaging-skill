@@ -49,6 +49,9 @@ case_ help-exits-nonzero 1 "scripts/gpg-verify.sh:0: --help exits 1, want 0" \
   "sed -i 's/^\(  -h|--help) .*\)exit 0;;\$/\1exit 1;;/' $SK/scripts/gpg-verify.sh && grep -q -- '-h|--help).*exit 1;;' $SK/scripts/gpg-verify.sh"
 case_ foreign-exemption-stale 1 "soname-check.sh: FOREIGN exempts --provides, --help no longer shows it" \
   "sed -i 's/(\`--provides\` gives/(the provides query gives/' $SK/scripts/soname-check.sh && ! bash $SK/scripts/soname-check.sh --help | grep -q -- --provides"
+# The guard's help may name a geectl option of a form it judges, or not.
+case_ guard-help-names-geectl-flag 0 "flag citations match --help" \
+  "sed -i 's/0\.3\.0 files with cleanup by default;/0.3.0 files with cleanup by default (--without-cleanup keeps it);/' $SK/scripts/pr-guard.py && python3 $SK/scripts/pr-guard.py --help | grep -q -- --without-cleanup"
 case_ undocumented-script 1 "no synopsis line for x.sh" \
   "printf '#!/bin/bash\n# Usage: x.sh\n# Exit: 0 = ok.\ncase \"\${1:-}\" in -h|--help) sed -n 2,3p \"\$0\"; exit 0;; esac\n' > $SK/scripts/x.sh && [ -s $SK/scripts/x.sh ]"
 case_ synopsis-for-missing-script 1 "names ghost.sh, which is not a runnable script" \

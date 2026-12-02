@@ -61,6 +61,17 @@ FOREIGN = {
     "soname-check.sh": {"--provides"},
     "watch-submissions.sh": {"--reviewer"},
 }
+# Flags of other commands a script's --help may quote or not: the guard's help
+# names a geectl form it judges only while that rule's wording needs it.
+FOREIGN_MAY = {
+    "pr-guard.py": {
+        "--arch",
+        "--commit",
+        "--live",
+        "--no-forward",
+        "--without-cleanup",
+    },
+}
 # `-o, --output` (argparse) or `-o|--output` (bash, synopsis).
 # argparse before 3.13 repeats the metavar: `-o OUTPUT, --output OUTPUT`.
 SHORT_PAIR = re.compile(
@@ -206,6 +217,7 @@ def check_usage(scripts, usage_path, runnable):
             findings.append((rel, n, f"{name} has no usable --help"))
             continue
         want = set(FLAG.findall(out)) - {"--help"} - FOREIGN.get(name, set())
+        want -= FOREIGN_MAY.get(name, set())
         have = set(FLAG.findall(line)) - {"--help"}
         for flag in sorted(want - have):
             findings.append((rel, n, f"{name}: synopsis lacks {flag} (in --help)"))
