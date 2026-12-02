@@ -21,8 +21,9 @@
 #        gate.sh [DIR] --obs-build [--repos REGEX] [--arches REGEX]
 #   DIR          package checkout (default .)
 #   --entries N  entries the submission adds vs the target (`geectl changelog
-#                validate` and changes-patches, default 1); a header finding
-#                (V5) validate makes in an older entry is printed, not judged
+#                validate` and changes-patches, default 1); a finding validate
+#                makes in an older entry, or a file-level one the unchanged tree
+#                has too, is printed as pre-existing, not judged
 #   --amend-top  the .changes top entry is yours and still unaccepted (changes-guard)
 #   --squash-mine  the new top entry folds the run of your own unaccepted entries
 #                under it into one, when the user asks for it (changes-guard)
@@ -1797,18 +1798,17 @@ def hasfile(path, name):
     return 0 if name in files else 1
 
 
-FINDING = re.compile(r"^(\S+\.changes):(\d+): (V\d+): (.*)$")
+FINDING = re.compile(r"^(\S+):(\d+): (V\d+): (.*)$")
 
 
-def oldentries(out, entries):
-    # 0 when every finding `geectl changelog validate` wrote to OUT is a V5
-    # (header) finding inside an entry older than the newest ENTRIES of its
-    # .changes: old entries are never rewritten, so those are not judged.
-    # Prints them. 1 otherwise, or when the findings cannot all be read.
+def findings(out):
+    # The findings `geectl changelog validate` wrote to OUT, as (file, line,
+    # rule, message), from its plain lines and its JSON error's context; None
+    # when they cannot all be read.
     try:
         text = open(out, encoding="utf-8", errors="replace").read()
     except OSError:
-        return 1
+        return None
     lines = text.splitlines()
     for ln in text.splitlines():
         try:
@@ -1820,29 +1820,102 @@ def oldentries(out, entries):
     count = next((int(m.group(1)) for m in (re.search(r"(\d+) finding\(s\):", ln) for ln in lines) if m), None)
     found = list(dict.fromkeys(m.groups() for m in map(FINDING.match, lines) if m))
     if not count or len(found) != count:
+        return None
+    return found
+
+
+def oldentries(out, entries, baseout=""):
+    # 0 when no finding `geectl changelog validate` wrote to OUT is the
+    # change's own: one in an entry older than the newest ENTRIES of its
+    # .changes is not judged, whatever its rule (old entries are never
+    # rewritten); one with no entry line (line 0, or a file other than a
+    # .changes) is not judged only when the validate run of the base tree in
+    # BASEOUT reports it too, but V2 (no entry differs from the target)
+    # always is. Prints those. 1 otherwise, or when the findings cannot all
+    # be read.
+    found = findings(out)
+    if found is None:
         return 1
-    bounds = {}
-    for name, line, rule, msg in found:
-        if name not in bounds:
-            try:
-                with open(name, encoding="utf-8", errors="replace") as fh:
-                    seps = [i for i, s in enumerate(fh, 1) if len(s.rstrip()) >= 3 and set(s.rstrip()) == {"-"}]
-            except OSError:
-                return 1
-            bounds[name] = seps[int(entries)] if len(seps) > int(entries) else None
-        bound = bounds[name]
-        if rule != "V5" or bound is None or int(line) < bound:
-            return 1
-        prev = re.search(r"the one at line (\d+)", msg)
-        if prev and int(prev.group(1)) < bound:
-            return 1
+    base = set(findings(baseout) or []) if baseout else set()
+    bounds, old, judged = {}, [], []
     for f in found:
-        print("not judged, in an older entry: %s:%s: %s: %s" % f)
-    return 0
+        name, line, rule, msg = f
+        line = int(line)
+        if name.endswith(".changes") and line > 0:
+            if name not in bounds:
+                try:
+                    with open(name, encoding="utf-8", errors="replace") as fh:
+                        seps = [i for i, s in enumerate(fh, 1) if len(s.rstrip()) >= 3 and set(s.rstrip()) == {"-"}]
+                except OSError:
+                    return 1
+                bounds[name] = seps[int(entries)] if len(seps) > int(entries) else None
+            bound = bounds[name]
+            prev = re.search(r"the one at line (\d+)", msg)
+            if bound is not None and line >= bound and not (prev and int(prev.group(1)) < bound):
+                old.append(("in an older entry", f))
+            else:
+                judged.append(f)
+        elif f in base and rule != "V2":
+            old.append(("also on the base", f))
+        else:
+            judged.append(f)
+    for why, f in old:
+        print("pre-existing, not judged (%s): %s:%s: %s: %s" % ((why,) + f))
+    return 1 if judged else 0
+
+
+def validatebase(dest, ref=""):
+    # The package directory as the change found it, in DEST/<dir name>, for a
+    # validate run whose findings oldentries() takes as pre-existing: in git,
+    # the working tree with every file that differs from REF (the target's or
+    # base revision) put back as REF has it and every untracked one removed;
+    # in an osc checkout, its committed files (.osc/sources). validate reads
+    # only .spec and .changes, so other files are empty stand-ins. 1 when
+    # there is no base with a spec to rebuild (a new package).
+    out = os.path.join(dest, os.path.basename(os.getcwd()))
+    shutil.rmtree(dest, ignore_errors=True)
+    os.makedirs(out)
+
+    def put(name, data):
+        path = os.path.join(out, name)
+        if os.path.lexists(path):
+            os.unlink(path)
+        if data is not None:
+            with open(path, "wb") as fh:
+                fh.write(data if name.endswith((".spec", ".changes")) else b"")
+
+    def git(*a):
+        return subprocess.run(["git", *a], capture_output=True)
+
+    def names(raw):
+        return [n for n in map(os.fsdecode, filter(None, raw.split(b"\0"))) if "/" not in n]
+
+    if ref:
+        tree = git("ls-tree", "-z", "--name-only", ref, "--", ".")
+        if tree.returncode != 0 or not any(n.endswith(".spec") for n in names(tree.stdout)):
+            return 1
+        for name in os.listdir("."):
+            if not name.startswith(".") and os.path.isfile(name) and not os.path.islink(name):
+                with open(name, "rb") as fh:
+                    put(name, fh.read())
+        for name in names(git("ls-files", "-z", "--others", "--exclude-standard", "--", ".").stdout):
+            put(name, None)
+        for name in names(git("diff", "--relative", "--name-only", "-z", ref, "--", ".").stdout):
+            r = git("show", f"{ref}:./{name}")
+            put(name, r.stdout if r.returncode == 0 else None)
+        return 0
+    src = os.path.join(".osc", "sources")
+    if os.path.isdir(src) and any(n.endswith(".spec") for n in os.listdir(src)):
+        for name in os.listdir(src):
+            if not name.startswith(".") and os.path.isfile(os.path.join(src, name)):
+                with open(os.path.join(src, name), "rb") as fh:
+                    put(name, fh.read())
+        return 0
+    return 1
 
 
 cmd, args = sys.argv[1], sys.argv[2:]
-fn = {"oldentries": oldentries, "link": link, "tracked": tracked, "stamp": stamp, "review": review, "obsbuild": obsbuild,
+fn = {"oldentries": oldentries, "validatebase": validatebase, "link": link, "tracked": tracked, "stamp": stamp, "review": review, "obsbuild": obsbuild,
       "buildlogs": buildlogs, "copyright": copyright, "tags": tags,
       "parse": parse, "cleaned": cleaned, "prepkey": prepkey, "hostonly": hostonly, "excerpt": excerpt,
       "need": need, "entry": entry, "comments": comments,
@@ -2292,8 +2365,25 @@ if [ -e "${changes[0]}" ]; then
   vargs=(--entries "$entries")
   if [ -n "$tprj" ] && [ "$tprj" != "$own" ]; then vargs+=(--target-project "$tprj" --target-package "$tpkg"); fi
   geectl changelog validate . "${vargs[@]}" > "$log/changelog-validate.txt" 2>&1; rc=$?
-  # validate reads every header (V5); only the entries being added are judged
-  [ $rc -eq 0 ] || ! py oldentries "$log/changelog-validate.txt" "$entries" >> "$log/changelog-validate.txt" || rc=0
+  # Only the change's own findings are judged: one in an entry older than the
+  # newest --entries is not (old entries are never rewritten), nor one without
+  # an entry line that the base tree's run reports too. The base: --git-base,
+  # a geectl working copy's base revision, the upstream ref unless it is a
+  # pushed branch holding HEAD, an osc checkout's committed copy; else none.
+  if [ $rc -ne 0 ]; then
+    : > "$log/changelog-validate-base.txt"; vref=""
+    if [ -n "$gitbase" ]; then vref=$gitbase
+    elif [ -n "$gitwc" ]; then vref=$(git rev-list --max-parents=0 HEAD 2>/dev/null | head -n 1)
+    elif [ ! -d .osc ] && ref=$(git rev-parse --abbrev-ref --symbolic-full-name '@{upstream}' 2>/dev/null) && [ -n "$ref" ]; then
+      vremote=$(git for-each-ref --format='%(upstream:remotename)' "$(git symbolic-ref -q HEAD)" 2>/dev/null)
+      vdefault=""; [ -z "$vremote" ] || vdefault=$(git symbolic-ref -q --short "refs/remotes/$vremote/HEAD" 2>/dev/null)
+      if [ "$ref" = "$vdefault" ] || ! git merge-base --is-ancestor HEAD "$ref" 2>/dev/null; then vref=$ref; fi
+    fi
+    if py validatebase "$log/validate-base" "$vref" 2>> "$log/changelog-validate-base.txt"; then
+      geectl changelog validate "$log/validate-base/$(basename "$PWD")" "${vargs[@]}" >> "$log/changelog-validate-base.txt" 2>&1
+    fi
+    ! py oldentries "$log/changelog-validate.txt" "$entries" "$log/changelog-validate-base.txt" >> "$log/changelog-validate.txt" || rc=0
+  fi
   show changelog-validate $rc "$log/changelog-validate.txt"
   guard=(); [ -n "$amend" ] && guard+=(--amend-top "$amend"); [ -n "$squash" ] && guard+=(--squash-mine "$squash")
   if [ -n "$tprj" ] && [ "$tprj" != "$own" ]; then
