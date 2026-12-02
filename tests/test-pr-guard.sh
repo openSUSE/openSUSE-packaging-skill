@@ -1494,6 +1494,11 @@ case_ geectl-unknown-dry          0 - ""
 case_ geectl-known-live           0 - ""
 case_ geectl-new-leaf-live        0 - ""
 case_ geectl-team-list            0 - ""
+# geectl 0.3.1's read leaves are known ones.
+case_ geectl-verdict-live           0 - ""
+case_ geectl-check-sonames-live     0 - ""
+case_ geectl-install-conflicts-live 0 - ""
+case_ geectl-forward-check-live     0 - ""
 # geectl push --live pushes the working copy's branch to origin: judged as that push.
 case_ geectl-push-pr-head         2 push-pool "a push to $F/pool/tesseract-ocr.git"
 case_ geectl-push-dry             0 - ""
