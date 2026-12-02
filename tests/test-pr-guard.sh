@@ -993,6 +993,8 @@ echo "--- script paths the shell expands: this call's values, \$PWD, \$TMPDIR, g
 case_ var-path-assigned         2 create-api "a write to pool pulls"
 case_ var-path-for-glob         2 create-api "a write to pool pulls"
 case_ var-path-glob             2 create-api "a write to pool pulls"
+# A word that is no valid glob ([o-b] in Python's list text) is a literal, not a failure.
+case_ prog-python-glob-range    0 - ""
 case_ var-path-python           2 create-api "a write to pool pulls"
 case_ var-path-dir              2 create-api "a write to pool pulls"
 case_ var-path-export           2 create-api "a write to pool pulls"
