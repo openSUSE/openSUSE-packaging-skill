@@ -13571,5 +13571,33 @@
       "command": "geectl service trigger home:tester:x mypkg --live"
     },
     "cwd": "@PLAIN@"
+  },
+  "geectl-verdict-live": {
+    "tool_name": "Bash",
+    "tool_input": {
+      "command": "geectl build verdict devel:tools termit --live"
+    },
+    "cwd": "@PLAIN@"
+  },
+  "geectl-check-sonames-live": {
+    "tool_name": "Bash",
+    "tool_input": {
+      "command": "geectl build check-sonames --build-root /var/tmp/build-root/x --live"
+    },
+    "cwd": "@PLAIN@"
+  },
+  "geectl-install-conflicts-live": {
+    "tool_name": "Bash",
+    "tool_input": {
+      "command": "geectl check install-conflicts devel:tools termit vte openSUSE_Tumbleweed x86_64 --live"
+    },
+    "cwd": "@PLAIN@"
+  },
+  "geectl-forward-check-live": {
+    "tool_name": "Bash",
+    "tool_input": {
+      "command": "geectl request forward-check --mine --live"
+    },
+    "cwd": "@PLAIN@"
   }
 }

@@ -360,6 +360,10 @@ GEETL_OPTS = {
     "build buildconfig": ("", ";"),
     "build buildinfo": ("", "format alternative-project; debug debug-body live help"),
     "build check-constraints": ("", "constraints format; debug debug-body live help"),
+    "build check-sonames": (
+        "",
+        "build-root format against; debug debug-body live help",
+    ),
     "build dependson": ("", "format package; debug debug-body live help"),
     "build download-binary": ("", "format output; debug debug-body live help all"),
     "build fileinfo": ("", "format; ext debug debug-body live help"),
@@ -378,6 +382,10 @@ GEETL_OPTS = {
         "",
         "format package repository arch code deadline-secs; debug debug-body live multibuild local-link locallink last-build lastbuild help",
     ),
+    "build verdict": (
+        "",
+        "format repo arch repos arches target deadline-secs; debug debug-body live all event-bus help",
+    ),
     "build whatdependson": ("", "format; debug debug-body live help"),
     "build wipe-binaries": (
         "",
@@ -386,6 +394,9 @@ GEETL_OPTS = {
     "changelog generate": ("", "target-project target-package author; write"),
     "changelog identity": ("", "; help"),
     "changelog validate": ("", "target-project target-package entries;"),
+    "check": ("", "format; debug debug-body live help"),
+    "check help": ("", "; "),
+    "check install-conflicts": ("", "format; debug debug-body live help"),
     "checkout": ("", "rev;"),
     "checkout-pr": ("", "; help"),
     "commit": ("m", "message; no-service noservice"),
@@ -448,7 +459,7 @@ GEETL_OPTS = {
         "",
         "format package attribute update-project-attribute target-project; debug debug-body live help",
     ),
-    "meta set": ("", "project package repo description url clear; help"),
+    "meta set": ("", "project package repo description url clear from-file; help"),
     "person search": ("", "backend; help"),
     "prjconf clean": ("", "; include-path-dependent help"),
     "prjconf show": ("", "; help"),
@@ -476,7 +487,7 @@ GEETL_OPTS = {
     "pull-request help": ("", "; "),
     "pull-request merge": (
         "m",
-        "format comment message method forward-message; debug debug-body force live no-forward help",
+        "format comment method forward-message; debug debug-body force live no-forward help",
     ),
     "pull-request reopen": ("", "format; debug debug-body live help"),
     "pull-request request-changes": (
@@ -630,6 +641,10 @@ GEETL_OPTS = {
     "request file-maintenance-incident": (
         "",
         "format source-project source-package target-project release-project description; debug debug-body live with-cleanup help",
+    ),
+    "request forward-check": (
+        "",
+        "format batch since user; mine debug debug-body live help",
     ),
     "request help": ("", "; "),
     "request list": ("", "project package state since limit; help"),
