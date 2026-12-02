@@ -88,6 +88,10 @@ jq -e '.mcp.servers.memory | has("environment") | not' /etc/opencode/opencode.js
 { ! grep -qE '^ *"(experimental|compaction)"' /etc/opencode/opencode.jsonc &&
 	jq -e 'has("experimental") or has("compaction") | not' /etc/opencode/opencode.json >/dev/null; } ||
 	fail "/etc/opencode sets experimental or compaction, which the user's settings file then cannot change"
+# The build's edit of opencode.jsonc left a file opencode can read (whole-line //
+# comments dropped, as in the Dockerfile).
+python3 -c 'import json, re, sys; d = json.loads(re.sub(r"(?m)^[ \t]*//.*$", "", open(sys.argv[1]).read())); sys.exit("experimental" in d and "opencode.jsonc still sets experimental")' /etc/opencode/opencode.jsonc >/dev/null 2>&1 ||
+	fail "/etc/opencode/opencode.jsonc does not parse after the build's edit, or still sets experimental"
 # No key is mounted here: the server must stop at the key, not at its own options.
 mapfile -t mcp < <(jq -r '.mcp.servers.bugzilla.command[]' /etc/opencode/opencode.json)
 out=$("${mcp[@]}" </dev/null 2>&1 || true)

@@ -1177,15 +1177,17 @@ jq -e 'has("experimental") or has("compaction") | not' "$HERE/../contrib/contain
   && ! sed "$ocsed" "$ocjsonc" | grep -qE '^ *"(experimental|compaction)"' \
   && pass "the image's /etc/opencode sets neither experimental nor compaction" \
   || fail "the image sets experimental or compaction above the settings file"
-# up keeps the user's own experimental and compaction and fills in only what is missing.
-upconf="$(sed -n "/^upconf='$/,/^'$/p" "$SC" | sed '1d;$d')"
-[ -n "$upconf" ] \
-  && [ "$(jq -c --arg m '' "$upconf" <<<'{"experimental":{"automations":false},"compaction":{"auto":false},"model":"a/b"}')" \
-    = '{"experimental":{"automations":false},"compaction":{"auto":false},"model":"a/b"}' ] \
-  && [ "$(jq -c --arg m '' "$upconf" <<<'{}')" \
-    = '{"experimental":{"subagent_depth":2,"automations":true},"compaction":{"auto":true,"background":true}}' ] \
-  && pass "up keeps the user's own experimental and compaction settings and fills in only what is missing" \
-  || fail "up's settings filter: $upconf"
+# The sed takes one line: the build and image-check parse what is left, so an
+# experimental object over several lines fails the build instead of leaving lines.
+ocpy="$(grep -o "python3 -c '[^']*' /etc/opencode/opencode.jsonc" "$df" | cut -d"'" -f2)"
+icpy="$(grep -o "python3 -c '[^']*' /etc/opencode/opencode.jsonc" "$HERE/../contrib/container/image-check" | cut -d"'" -f2)"
+sed "$ocsed" "$ocjsonc" > "$work/oc-one.jsonc"
+sed 's/^\(  "experimental": {\) \(.*\)$/\1\n    \2/' "$ocjsonc" | sed "$ocsed" > "$work/oc-multi.jsonc"
+[ -n "$ocpy" ] && [ "$ocpy" = "$icpy" ] && grep -q "&& python3 -c '" "$df" \
+  && python3 -c "$ocpy" "$work/oc-one.jsonc" \
+  && ! python3 -c "$ocpy" "$work/oc-multi.jsonc" 2> /dev/null && ! python3 -c "$ocpy" "$ocjsonc" 2> /dev/null \
+  && pass "the build and image-check refuse an opencode.jsonc the sed left unparsable or with experimental" \
+  || fail "the check after the image's opencode.jsonc edit: ${ocpy:-none}"
 ! grep -qF "$N-model" <<<"$out" && grep -qF MODEL-SECRET-6 "$FIX/imported" \
   && grep -q "^exec -i $N-obs-agent opencode auth import --server http://127.0.0.1:4096$" "$FIX/podman-calls" \
   && pass "the model credential is imported through a pipe, not mounted" \
