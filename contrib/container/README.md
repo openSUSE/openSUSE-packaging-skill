@@ -97,7 +97,9 @@ volume. The drop-in also carries your changelog identity, the name and address g
 writes into a `.changes` entry, as `VC_REALNAME` and `VC_MAILADDR`: taken from those two
 variables when both are set where you run `install`, else from the `[identity]` section
 (`name`, `email`) of `~/.config/geectl/config.toml`, read through `geectl config show`
-(the geectl on the launcher's `PATH`, see below). It is never taken from git or the OBS
+(the geectl on the launcher's `PATH`, see below; one in `~/.local/bin` is not on it, so
+set `SKILL_CONTAINER_PATH` to a `PATH` that holds it, or set `VC_REALNAME` and
+`VC_MAILADDR`). It is never taken from git or the OBS
 account, whose address may be another; without one `install` says so and geectl in the
 container falls back to the OBS account. A later `install` takes the current one. It
 refuses

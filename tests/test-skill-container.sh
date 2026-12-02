@@ -2474,6 +2474,14 @@ rm "$FIX/geectl-hangs" "$FIX/timeout-short"
 [ "$rc" = 0 ] && [ -z "$(vclines)" ] && grep -qF "no changelog identity found" <<<"$out" \
   && pass "a geectl that hangs is bounded: install goes on without a changelog identity" \
   || fail "install with a hanging geectl: rc=$rc $out"
+# geectl in ~/.local/bin is not on the launcher's PATH: the notice says so and what helps.
+mv "$tools/bin/geectl" "$tools/geectl.kept"
+out="$(sc install vci --workdir "$work/ws" 2>&1)"; rc=$?
+mv "$tools/geectl.kept" "$tools/bin/geectl"
+[ "$rc" = 0 ] && [ -z "$(vclines)" ] && grep -qF "no geectl on the launcher's PATH ($tools/bin)" <<<"$out" \
+  && grep -qF "SKILL_CONTAINER_PATH" <<<"$out" && grep -qF "VC_REALNAME and VC_MAILADDR" <<<"$out" \
+  && pass "install without geectl on its PATH says so, and that SKILL_CONTAINER_PATH or VC_* give the identity" \
+  || fail "install without geectl on its PATH: rc=$rc $out"
 sc install vci --workdir "$work/ws" > /dev/null 2>&1
 before="$(cat "$vcdrop")"
 n=0
