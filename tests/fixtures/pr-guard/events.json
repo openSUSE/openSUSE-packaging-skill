@@ -13522,5 +13522,12 @@
       "content": "#!/bin/bash\n# the maintainer runs: geectl request accept 1234567 --live\necho done\n"
     },
     "cwd": "@PLAIN@"
+  },
+  "prog-python-glob-range": {
+    "tool_name": "Bash",
+    "tool_input": {
+      "command": "python3 -c \"print(['foo-bar', 'baz-qux'])\""
+    },
+    "cwd": "@PLAIN@"
   }
 }

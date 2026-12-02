@@ -6276,7 +6276,10 @@ def locate(raw, ctx, cwd, normalise=True):
             if not cwd:
                 return None, "the working directory is unknown"
             p = os.path.join(cwd, p)
-        found = sorted(glob.glob(p)) if GLOB.search(p) else []
+        try:
+            found = sorted(glob.glob(p)) if GLOB.search(p) else []
+        except re.error:  # not a valid glob (a descending [z-a]): a literal
+            found = []
         paths += [
             os.path.normpath(f) if normalise else re.sub(r"/(?:\.(?:/|$))+", "/", f)
             for f in found or [p]
