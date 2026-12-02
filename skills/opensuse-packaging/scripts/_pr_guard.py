@@ -2145,7 +2145,8 @@ def geectl_submit_as_file(run, ctx, cwd):
     return out
 
 
-# Stands until the skill's minimum geectl refuses cleanup from a non-home: source itself.
+# geectl 0.3.1, the skill's minimum, refuses cleanup from a non-home: source
+# itself; a host may still run 0.3.0, which files it.
 CLEANUP_SUBMITS = GEETL_SUBMITS | {"pull-request submit"}
 
 

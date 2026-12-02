@@ -23,7 +23,8 @@ file a submit request to a project other than the package's devel project in
 Factory's _meta, or into an _aggregate or a _link of another project,
 file a submit request from a home subproject that does not have OBS delete
 its branch once accepted, a live one from outside home: that does (geectl
-0.3.0's default cleanup; one whose source is unknown asks), or from a home branch whose package links to a
+0.3.0 files with cleanup by default; 0.3.1 refuses that itself, but a host may
+still run 0.3.0; one whose source is unknown asks), or from a home branch whose package links to a
 project other than the target (a link within the branch's own project
 passes), file a request without --description (and --changes-entry), or
 commit without -m, where geectl opens an editor and hangs, run a .sh file
