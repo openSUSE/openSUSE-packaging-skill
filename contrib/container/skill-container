@@ -297,7 +297,7 @@ vc_identity() {
 		python3 -I -c "$vcprog" env "$VC_REALNAME" "$VC_MAILADDR"
 		return
 	fi
-	out=$(VC_REALNAME='' VC_MAILADDR='' geectl --format json config show 2>/dev/null </dev/null) || return 0
+	out=$(VC_REALNAME='' VC_MAILADDR='' timeout -k 5 30 geectl --format json config show 2>/dev/null </dev/null) || return 0
 	python3 -I -c "$vcprog" config <<<"$out"
 }
 # gh's hosts file with the github.com login alone. gh reads its own store, so a
