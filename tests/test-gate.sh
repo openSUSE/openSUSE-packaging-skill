@@ -1297,6 +1297,39 @@ rm -f "$work/ob/origin.json"; ob
 [ "$rc" = 1 ] && grep -qF "VERDICT: RED" <<<"$out" && grep -qF "cannot read the build results of devel:example/foo, the target" <<<"$out" \
   && pass "--obs-build without a link: a failed lookup of the target excuses nothing: red" \
   || { fail "--obs-build target lookup failed: rc=$rc"; printf '%s\n' "$out" | sed 's/^/    /'; }
+# Neither a link nor a stamp target that is another package (a branch whose
+# _link was removed): nothing to compare with, unless --target names it.
+stt "$P/foo"; tgr "$(st_ x86_64 '' foo succeeded)$(lpd unresolvable "$NP")"; ob
+[ "$rc" = 1 ] && grep -qF "VERDICT: RED" <<<"$out" && grep -qF "16.1/x86_64 unresolvable" <<<"$out" \
+  && pass "--obs-build without a link, the stamp's target the package itself: a red has no reference, red" \
+  || { fail "--obs-build no reference: rc=$rc"; printf '%s\n' "$out" | sed 's/^/    /'; }
+for t in devel:example/foo devel:example; do
+  ob --target "$t"
+  [ "$rc" = 0 ] && grep -qF "VERDICT: GREEN" <<<"$out" && grep -qF "PRE-EXISTING, red in devel:example too (reported, not red): 16.1/x86_64 unresolvable" <<<"$out" \
+    && pass "--obs-build --target $t, no link and no stamp target: a 16.1 unresolvable it has, same detail, is PRE-EXISTING" \
+    || { fail "--obs-build --target $t pre-existing: rc=$rc"; printf '%s\n' "$out" | sed 's/^/    /'; }
+done
+tgr "$(st_ x86_64 '' foo succeeded)$(lpd unresolvable "nothing provides python3-bar")"; ob --target devel:example/foo
+[ "$rc" = 1 ] && grep -qF "VERDICT: RED" <<<"$out" && grep -qF "16.1/x86_64 unresolvable" <<<"$out" \
+  && pass "--obs-build --target: unresolvable there for another reason is red" \
+  || { fail "--obs-build --target other detail: rc=$rc"; printf '%s\n' "$out" | sed 's/^/    /'; }
+tgr "$(st_ x86_64 '' foo succeeded)$(lpd succeeded "")"; ob --target devel:example/foo
+[ "$rc" = 1 ] && grep -qF "VERDICT: RED" <<<"$out" && grep -qF "16.1/x86_64 unresolvable" <<<"$out" \
+  && pass "--obs-build --target: a red it builds green is red" \
+  || { fail "--obs-build --target green there: rc=$rc"; printf '%s\n' "$out" | sed 's/^/    /'; }
+rm -f "$work/ob/origin.json"; ob --target devel:example/foo
+[ "$rc" = 1 ] && grep -qF "VERDICT: RED" <<<"$out" && grep -qF "cannot read the build results of devel:example/foo, the target" <<<"$out" \
+  && pass "--obs-build --target: a failed lookup excuses nothing: red" \
+  || { fail "--obs-build --target lookup failed: rc=$rc"; printf '%s\n' "$out" | sed 's/^/    /'; }
+ob --target "$P/foo"
+[ "$rc" = 2 ] && grep -qF -- "--obs-build --target names the project being judged" <<<"$out" \
+  && pass "--obs-build --target the checkout's own project: usage" || { fail "--obs-build --target own project: rc=$rc"; printf '%s\n' "$out" | sed 's/^/    /'; }
+stt devel:example/foo; tgr "$(st_ x86_64 '' foo succeeded)$(lpd unresolvable "$NP")"; ob --target other:example/foo
+[ "$rc" = 0 ] && grep -qF "note: --target other:example/foo is not consulted: the reds are compared with devel:example/foo, the stamp's target" <<<"$out" \
+  && grep -qF "PRE-EXISTING, red in devel:example too" <<<"$out" \
+  && pass "--obs-build --target beside a stamp target: the stamp's is the reference, the option named as unused" \
+  || { fail "--obs-build --target with a stamp target: rc=$rc"; printf '%s\n' "$out" | sed 's/^/    /'; }
+rm -f "$work/ob/origin.json"
 rx "$(st_ x86_64 '' foo succeeded)$(st_ aarch64 '' foo succeeded)$(lp 15.7 failed)"; ob --repos '15\.7'
 [ "$rc" = 1 ] && grep -qF "VERDICT: RED" <<<"$out" && grep -qF "15.7/x86_64" <<<"$out" \
   && pass "--obs-build --repos '15\.7': a red 15.7 is red" || { fail "--obs-build --repos 15.7: rc=$rc"; printf '%s\n' "$out" | sed 's/^/    /'; }
