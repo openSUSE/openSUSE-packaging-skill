@@ -1145,6 +1145,32 @@ rx "$(st_ x86_64 '' foo building)$(st_ aarch64 '' foo building)"; ob --repos '15
 [ "$rc" = 4 ] && grep -qF "wait with obs-wait.py build $P foo --target openSUSE:Factory --repos '15\.7' --arches s390x, then rerun" <<<"$out" \
   && pass "--obs-build: the PENDING hint waits on the gate's own scope" || { fail "--obs-build pending hint scope: rc=$rc"; printf '%s\n' "$out" | sed 's/^/    /'; }
 stt devel:example/foo
+# No link origin: a red is compared with the stamp's target, another package.
+# Only the same code (unresolvable: the same detail) there is PRE-EXISTING.
+lpd() { printf '{"repository": "16.1", "arch": "x86_64", "code": "%s", "dirty": false, "statuses": [{"package": "foo", "code": "%s", "details": "%s"}]},' "$1" "$1" "$2"; }
+tgr() { printf '{"results": [%s]}\n' "${1%,}" > "$work/ob/origin.json"; }
+NP="nothing provides python3-foo"
+rx "$(st_ x86_64 '' foo succeeded)$(st_ aarch64 '' foo succeeded)$(lpd unresolvable "$NP")"
+tgr "$(st_ x86_64 '' foo succeeded)$(lpd unresolvable "$NP")"; ob
+[ "$rc" = 0 ] && grep -qF "VERDICT: GREEN" <<<"$out" && grep -qF "PRE-EXISTING, red in devel:example too (reported, not red): 16.1/x86_64 unresolvable" <<<"$out" \
+  && pass "--obs-build without a link: a 16.1 unresolvable the target has, same detail, is PRE-EXISTING" \
+  || { fail "--obs-build target pre-existing: rc=$rc"; printf '%s\n' "$out" | sed 's/^/    /'; }
+tgr "$(st_ x86_64 '' foo succeeded)$(lpd unresolvable "nothing provides python3-bar")"; ob
+[ "$rc" = 1 ] && grep -qF "VERDICT: RED" <<<"$out" && grep -qF "16.1/x86_64 unresolvable" <<<"$out" \
+  && pass "--obs-build without a link: unresolvable in the target for another reason is red" \
+  || { fail "--obs-build target other detail: rc=$rc"; printf '%s\n' "$out" | sed 's/^/    /'; }
+tgr "$(st_ x86_64 '' foo succeeded)$(lpd succeeded "")"; ob
+[ "$rc" = 1 ] && grep -qF "VERDICT: RED" <<<"$out" && grep -qF "16.1/x86_64 unresolvable" <<<"$out" \
+  && pass "--obs-build without a link: a red the target builds green is red" \
+  || { fail "--obs-build target green: rc=$rc"; printf '%s\n' "$out" | sed 's/^/    /'; }
+tgr "$(st_ x86_64 '' foo succeeded)$(lpd broken "")"; ob
+[ "$rc" = 1 ] && grep -qF "VERDICT: RED" <<<"$out" && grep -qF "16.1/x86_64 unresolvable" <<<"$out" \
+  && pass "--obs-build without a link: a red the target has with another code is red" \
+  || { fail "--obs-build target other code: rc=$rc"; printf '%s\n' "$out" | sed 's/^/    /'; }
+rm -f "$work/ob/origin.json"; ob
+[ "$rc" = 1 ] && grep -qF "VERDICT: RED" <<<"$out" && grep -qF "cannot read the build results of devel:example/foo, the target" <<<"$out" \
+  && pass "--obs-build without a link: a failed lookup of the target excuses nothing: red" \
+  || { fail "--obs-build target lookup failed: rc=$rc"; printf '%s\n' "$out" | sed 's/^/    /'; }
 rx "$(st_ x86_64 '' foo succeeded)$(st_ aarch64 '' foo succeeded)$(lp 15.7 failed)"; ob --repos '15\.7'
 [ "$rc" = 1 ] && grep -qF "VERDICT: RED" <<<"$out" && grep -qF "15.7/x86_64" <<<"$out" \
   && pass "--obs-build --repos '15\.7': a red 15.7 is red" || { fail "--obs-build --repos 15.7: rc=$rc"; printf '%s\n' "$out" | sed 's/^/    /'; }

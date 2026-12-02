@@ -81,8 +81,10 @@
 #                project's standard; 16.N and openSUSE_Leap_16.N unless the
 #                stamp's target is openSUSE:Factory) on x86_64 and aarch64; any
 #                other repo/arch is a note with its state, never red or pending.
-#                A red (failed, unresolvable, broken) the link origin has at the
-#                same repo/arch is PRE-EXISTING: listed, not red, and GREEN needs
+#                A red (failed, unresolvable, broken) the link origin (else the
+#                stamp's target, when another package) has at the same repo/arch
+#                with the same code (unresolvable: the same detail) is
+#                PRE-EXISTING: listed, not red, and GREEN needs
 #                at least one judged build that succeeded; a repo/arch the origin disables
 #                is not judged (one it excludes is). The stamp records the repos
 #                judged, the green ones --repos added, whether a Tumbleweed build
@@ -818,7 +820,7 @@ def obsbuild(path, d, prj, pkg, tmp, outdir, summary, repos="", arches=""):
     if not isinstance(res, dict):
         print("VERDICT: UNKNOWN — cannot read the build results of %s: %s" % (who, err or "unparseable"))
         return 1
-    entries, notes = [], []
+    entries, notes, mine = [], [], {}
     for r in res.get("results", []):
         repo, arch = r.get("repository") or "", r.get("arch") or ""
         fac = scope.factory(prj, repo)
@@ -836,28 +838,53 @@ def obsbuild(path, d, prj, pkg, tmp, outdir, summary, repos="", arches=""):
                 notes.append("%s %s" % (label, state))
                 continue
             entries.append((repo, arch, name, label, code, state, fac))
-    # the link origin's state of each judged repo/arch, read only when one is not green
-    theirs = {}
+            mine[(repo, arch, name[len(pkg):])] = s.get("details") or ""
+    # A red is compared with the link origin (read when one is not green),
+    # else with the stamp's target when that is another package (read when one
+    # is red; a failed read excuses nothing).
+    ref = origin
+    if not ref:
+        tp, _, tk = (st.get("target") or "").partition("/")
+        if tp and (tp, tk or pkg) != (prj, pkg):
+            ref = (tp, tk or pkg)
+    theirs, tdet, ores = {}, {}, {}
     if origin and any(e[5] != "succeeded" for e in entries):
-        text, err = geectl_run(["build", "results", origin[0], "--package", origin[1], "--multibuild"])
+        text, err = geectl_run(["build", "results", ref[0], "--package", ref[1], "--multibuild"])
         try:
             ores = json.loads(text) if text else None
         except ValueError:
             ores = None
         if not isinstance(ores, dict):
             return unknown("cannot read the build results of %s/%s, the link origin: %s"
-                           % (origin[0], origin[1], err or "unparseable"))
-        theirs = scope.codes(ores, origin[1])
+                           % (ref[0], ref[1], err or "unparseable"))
+    elif ref and any(e[4] in REDS for e in entries):
+        text, err = geectl_run(["build", "results", ref[0], "--package", ref[1], "--multibuild"])
+        try:
+            ores = json.loads(text) if text else None
+        except ValueError:
+            ores = None
+        if not isinstance(ores, dict):
+            print("note: cannot read the build results of %s/%s, the target: %s; no red is excused"
+                  % (ref[0], ref[1], err or "unparseable"))
+            ores = {}
+    if ref:
+        theirs = scope.codes(ores, ref[1])
+        for r in ores.get("results", []):
+            for s in r.get("statuses", []):
+                name = s.get("package") or ""
+                if name == ref[1] or name.startswith(ref[1] + ":"):
+                    tdet[(r.get("repository"), r.get("arch"), name[len(ref[1]):])] = s.get("details") or ""
     rows, bad, odd, waiting, pre, judged = [], [], [], [], [], set()
     for repo, arch, name, label, code, state, fac in entries:
-        there = theirs.get((repo, arch, name[len(pkg):]))
+        k = (repo, arch, name[len(pkg):])
+        there = theirs.get(k)
         if there in scope.OFF:
-            notes.append("%s %s (%s in %s)" % (label, state, there, origin[0]))
+            notes.append("%s %s (%s in %s)" % (label, state, there, ref[0]))
             continue
         judged.add(repo)
         if state == "dirty" or code in WAITING:
             waiting.append("%s %s" % (label, state))
-        elif code in REDS and there in REDS:
+        elif code in REDS and there == code and (code != "unresolvable" or mine.get(k) == tdet.get(k)):
             if code == "failed":
                 rows.append((repo, arch, name, label, fac, True))
             else:
@@ -943,7 +970,7 @@ def obsbuild(path, d, prj, pkg, tmp, outdir, summary, repos="", arches=""):
                 if not (leap and scope.LEAP16_REPO.fullmatch(repo)):
                     added.add(repo)
     if pre:
-        print("note: PRE-EXISTING, red in %s too (reported, not red): %s" % (origin[0], ", ".join(pre)))
+        print("note: PRE-EXISTING, red in %s too (reported, not red): %s" % (ref[0], ", ".join(pre)))
     if reds:
         return red("build-summary.sh: %s (summaries: %s)" % ("; ".join(reds), outdir))
     # Every judged repo/arch/flavor must be green from the current sources:
@@ -958,7 +985,7 @@ def obsbuild(path, d, prj, pkg, tmp, outdir, summary, repos="", arches=""):
             why.append("green so far: " + ", ".join(done[:6]) + (" +%d more" % (len(done) - 6) if len(done) > 6 else ""))
         return pending("; ".join(why))
     if not done:
-        return unknown("no judged build succeeded, only reds %s has too" % origin[0])
+        return unknown("no judged build succeeded, only reds %s has too" % ref[0])
     cur = load(path)  # as it is now: a review recorded meanwhile stays
     if not cur or cur.get("verdict") != "GREEN" or cur.get("tree") != t:
         print("VERDICT: UNKNOWN — the stamp of %s changed during the run: rerun --obs-build" % who)
