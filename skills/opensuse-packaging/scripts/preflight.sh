@@ -336,8 +336,12 @@ import re, sys, json
 raw = sys.stdin.read()
 try: d = json.loads(raw)
 except Exception: sys.exit(2)
-if not isinstance(d, list): sys.exit(2)
-for p in d:
+# {"pull_requests": [...], "count", "skipped", "skipped_items"}: a skipped arm
+# or item is a PR the list may lack, so it is no answer
+if not isinstance(d, dict) or d.get("skipped") or d.get("skipped_items"): sys.exit(2)
+if not isinstance(d.get("pull_requests"), list): sys.exit(2)
+for p in d["pull_requests"]:
+    if not isinstance(p, dict): sys.exit(2)
     m = re.fullmatch(r"gitea:([A-Za-z0-9][A-Za-z0-9_.-]*)/([A-Za-z0-9_][A-Za-z0-9_.+-]*)#([0-9]+)", p.get("reference") or "")
     if not m: sys.exit(2)
     org, repo, num = m.group(1), m.group(2), m.group(3)
