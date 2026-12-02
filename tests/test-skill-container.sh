@@ -318,7 +318,9 @@ cat > "$tools/bin/timeout" <<'EOF'
 . "$FIX/envcheck"
 # A call that outlives its time is killed five seconds later.
 if [ "$1 $2" = "-k 5" ]; then shift 2; else printf '%s\n' "$*" >> "$FIX/unkilled"; fi
-shift; FAKE_TIMEOUT=1 exec "$@"
+# With $FIX/timeout-short the bound holds, at two seconds.
+shift; [ ! -e "$FIX/timeout-short" ] || FAKE_TIMEOUT=1 exec "$(< "$FIX/real-timeout")" -k 1 2 "$@"
+FAKE_TIMEOUT=1 exec "$@"
 EOF
 # gh: the login's name and its token, each on request only, from the config
 # directory the caller names.
@@ -368,10 +370,13 @@ for f in python3 jq realpath head base64 tr id mkdir seq sleep cat ls cp cmp mkt
   printf '%s\n' '#!/bin/bash' '. "$FIX/envcheck"' "exec $real \"\$@\"" > "$tools/bin/$f"
 done
 # geectl of the host: what `config show` prints is $FIX/geectl-config; without
-# it geectl has no config file to read. It records the VC_* it was given.
+# it geectl has no config file to read. It records the VC_* it was given. With
+# $FIX/geectl-hangs it never answers.
+command -v timeout > "$FIX/real-timeout"
 printf '%s\n' '#!/bin/bash' '. "$FIX/envcheck"' \
   'printf "%s|%s|%s\n" "$*" "${VC_REALNAME-unset}" "${VC_MAILADDR-unset}" >> "$FIX/geectl-calls"' \
   '[ "$*" = "--format json config show" ] || exit 99' \
+  "[ ! -e \"\$FIX/geectl-hangs\" ] || exec $(command -v sleep) 600" \
   '[ -e "$FIX/geectl-config" ] || { echo "error: no config" >&2; exit 2; }' \
   'cat "$FIX/geectl-config"' > "$tools/bin/geectl"
 # The launcher's pauses are recorded; with $FIX/sleep-fast they take no time.
@@ -2463,6 +2468,12 @@ for gone in env none; do
     || fail "no changelog identity ($gone): rc=$rc $out / $(vclines)"
 done
 vcconf 'Ann Example <ann@example.org>'
+touch "$FIX/geectl-hangs" "$FIX/timeout-short"
+out="$(timeout 60 "${scenv[@]}" HOME="$work/home" bash "$SC" install vci --workdir "$work/ws" 2>&1)"; rc=$?
+rm "$FIX/geectl-hangs" "$FIX/timeout-short"
+[ "$rc" = 0 ] && [ -z "$(vclines)" ] && grep -qF "no changelog identity found" <<<"$out" \
+  && pass "a geectl that hangs is bounded: install goes on without a changelog identity" \
+  || fail "install with a hanging geectl: rc=$rc $out"
 sc install vci --workdir "$work/ws" > /dev/null 2>&1
 before="$(cat "$vcdrop")"
 n=0
