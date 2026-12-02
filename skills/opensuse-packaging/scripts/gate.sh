@@ -25,6 +25,8 @@
 #                finding (V5) validate makes in an older entry, or a file-level or
 #                end-of-file one a run over the target's files (read from OBS)
 #                has too, is printed as pre-existing, not judged
+#                (so is an older entry that differs from the target's
+#                only by blank lines trimmed at the end of the file)
 #   --amend-top  the .changes top entry is yours and still unaccepted (changes-guard)
 #   --squash-mine  the new top entry folds the run of your own unaccepted entries
 #                under it into one, when the user asks for it (changes-guard)
@@ -1861,7 +1863,10 @@ def oldentries(out, entries, baseout="", basedir=""):
     # (old entries are never rewritten), but one there that compares with
     # the target is. One about the end of a .changes is not judged when the
     # base tree's run (BASEOUT, its files in BASEDIR) reports it too, at any
-    # line, and that copy ends in no fewer blank lines. One with no entry line
+    # line, and that copy ends in no fewer blank lines. A V11 that an older
+    # entry differs from the target is not judged when the base tree's copy
+    # differs from this one, below the new entries, only by blank lines
+    # removed at its very end. One with no entry line
     # (line 0, or a file other than a .changes) is not judged when the base
     # tree's run reports it too, but V2 (no entry differs from the target)
     # always is. Prints those. 1 otherwise, or when the findings cannot all
@@ -1878,6 +1883,18 @@ def oldentries(out, entries, baseout="", basedir=""):
         except OSError:
             return None
         return len(text) - len(text.rstrip("\n"))
+
+    def eoftrim(path, basepath):
+        # the base's copy, less blank lines at its very end, is the tail of PATH
+        try:
+            new, was = open(path, "rb").read(), open(basepath, "rb").read()
+        except OSError:
+            return False
+        body, ends = was.rstrip(b"\n"), len(new) - len(new.rstrip(b"\n"))
+        kept = body + b"\n" * ends
+        head = new[:-len(kept)]
+        return bool(body) and 1 <= ends < len(was) - len(body) and new.endswith(kept) \
+            and (not head or head.endswith(b"\n"))
 
     bounds, old, judged = {}, [], []
     for f in found:
@@ -1899,6 +1916,9 @@ def oldentries(out, entries, baseout="", basedir=""):
             elif (name, rule, msg) in baseends and basedir and None not in (blanks(name), blanks(os.path.join(basedir, name))) \
                     and blanks(name) <= blanks(os.path.join(basedir, name)):
                 old.append(("also on the base", f))
+            elif rule == "V11" and msg.startswith("an older entry differs from the target") and basedir \
+                    and eoftrim(name, os.path.join(basedir, name)):
+                old.append(("end-of-file blank lines trimmed", f))
             else:
                 judged.append(f)
         elif f in base and rule != "V2":
@@ -2440,6 +2460,8 @@ if [ -e "${changes[0]}" ]; then
     fi
     if [ ${#bargs[@]} -gt 0 ] && py validatebase "$log/validate-base" "${bargs[@]}" 2>> "$log/changelog-validate-base.txt"; then
       geectl changelog validate "$log/validate-base/$(basename "$PWD")" "${vargs[@]}" >> "$log/changelog-validate-base.txt" 2>&1
+    else
+      rm -rf "$log/validate-base"   # a base cut short by a failed read is no base
     fi
     ! py oldentries "$log/changelog-validate.txt" "$entries" "$log/changelog-validate-base.txt" "$log/validate-base/$(basename "$PWD")" \
       >> "$log/changelog-validate.txt" || rc=0

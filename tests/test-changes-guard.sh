@@ -153,5 +153,42 @@ mk squashother; { run3; old1; old2; } > "$work/squashother/base/foo.changes"
 case_ squash-new-entry-not-yours 1 "not an exact suffix" --squash-mine 'Jane Packager' \
   --released "$work/squash/factory" --base "$work/squashother/base/foo.changes" "$work/squashother/foo.changes"
 
+# Blank lines at the very end of the committed file may go (geectl refuses a
+# .changes that ends in them); nothing else is loosened by it.
+TRIM="blank line(s) at the end of the committed .changes trimmed"
+tail3() { { old1; old2; echo; echo; } > "$work/$1/base/foo.changes"; }
+mk trim; tail3 trim; { new1; old1; old2 | sed '$d'; } > "$work/trim/foo.changes"
+case_ trim-eof-blanks 0 "3 $TRIM" --base "$work/trim/base/foo.changes" "$work/trim/foo.changes"
+grep -qF "insertion-only" <<<"$(bash "$GUARD" --base "$work/trim/base/foo.changes" "$work/trim/foo.changes" 2>&1)" \
+  && pass "trim-eof-blanks: the rest is insertion-only" || fail "trim-eof-blanks: no insertion-only verdict"
+mk trimpart; tail3 trimpart; { new1; old1; old2; } > "$work/trimpart/foo.changes"
+case_ trim-some-eof-blanks 0 "2 $TRIM" --base "$work/trimpart/base/foo.changes" "$work/trimpart/foo.changes"
+mk trimedit; tail3 trimedit; { new1; old1 | sed 's/(upstreamed)/(upstream)/'; old2 | sed '$d'; } > "$work/trimedit/foo.changes"
+case_ trim-plus-old-entry-edit 1 "not an exact suffix" --base "$work/trimedit/base/foo.changes" "$work/trimedit/foo.changes"
+mk trimmid; tail3 trimmid; { new1; old1 | sed '$d'; old2 | sed '$d'; } > "$work/trimmid/foo.changes"
+case_ trim-plus-blank-between-entries 1 "not an exact suffix" --base "$work/trimmid/base/foo.changes" "$work/trimmid/foo.changes"
+mk midonly; { old1; old2; } > "$work/midonly/base/foo.changes"; { new1; old1 | sed '$d'; old2; } > "$work/midonly/foo.changes"
+case_ blank-between-entries-removed 1 "not an exact suffix" --base "$work/midonly/base/foo.changes" "$work/midonly/foo.changes"
+mk lastline; tail3 lastline; { new1; old1; old2 | sed '$d' | sed '$d'; } > "$work/lastline/foo.changes"
+case_ trim-plus-last-line-removed 1 "not an exact suffix" --base "$work/lastline/base/foo.changes" "$work/lastline/foo.changes"
+mk nonl; tail3 nonl; { new1; old1; old2 | sed '$d'; } | head -c -1 > "$work/nonl/foo.changes"
+case_ trim-plus-final-newline-removed 1 "not an exact suffix" --base "$work/nonl/base/foo.changes" "$work/nonl/foo.changes"
+mk wsline; { old1; old2 | sed '$d'; echo '  '; } > "$work/wsline/base/foo.changes"; { new1; old1; old2 | sed '$d'; } > "$work/wsline/foo.changes"
+case_ whitespace-only-last-line-removed 1 "not an exact suffix" --base "$work/wsline/base/foo.changes" "$work/wsline/foo.changes"
+mk trimamend; mkdir -p "$work/trimamend/factory"; old2 > "$work/trimamend/factory/foo.changes"
+{ mine "Sat Oct 17 08:00:00 UTC 2026" "- Update to 2.3"; old1; old2; echo; } > "$work/trimamend/base/foo.changes"
+{ mine "Sun Oct 18 10:00:00 UTC 2026" "- Update to 2.3; fix the build"; old1; old2 | sed '$d'; } > "$work/trimamend/foo.changes"
+case_ trim-with-amend-top 0 "the top entry is yours" --amend-top 'Jane Packager' \
+  --released "$work/trimamend/factory" --base "$work/trimamend/base/foo.changes" "$work/trimamend/foo.changes"
+sed -i 's/(upstreamed)/(upstream)/' "$work/trimamend/foo.changes"
+case_ trim-with-amend-top-older-edit 1 "not an exact suffix" --amend-top 'Jane Packager' \
+  --released "$work/trimamend/factory" --base "$work/trimamend/base/foo.changes" "$work/trimamend/foo.changes"
+mk trimsquash; { run3; old1; old2; echo; } > "$work/trimsquash/base/foo.changes"; { one; old1; old2 | sed '$d'; } > "$work/trimsquash/foo.changes"
+case_ trim-with-squash-mine 0 "3 of your unreleased entries folded into one" --squash-mine 'Jane Packager' \
+  --released "$work/squash/factory" --base "$work/trimsquash/base/foo.changes" "$work/trimsquash/foo.changes"
+{ one; old1 | sed '$d'; old2 | sed '$d'; } > "$work/trimsquash/foo.changes"
+case_ trim-with-squash-mine-blank-between-entries 1 "not an exact suffix" --squash-mine 'Jane Packager' \
+  --released "$work/squash/factory" --base "$work/trimsquash/base/foo.changes" "$work/trimsquash/foo.changes"
+
 echo "---"; [ "$fails" = 0 ] && echo "all changes-guard checks passed" || echo "$fails FAILED"
 exit $((fails > 0))
