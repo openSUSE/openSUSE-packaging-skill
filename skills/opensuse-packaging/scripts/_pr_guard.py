@@ -1,6 +1,7 @@
 """_pr_guard.py -- the rules of pr-guard.py, which compiles this file only once
 a call has matched its prefilter. Not a command: see pr-guard.py --help."""
 
+import ast
 import json
 import os
 import re
@@ -1353,6 +1354,38 @@ def code_lines(text):
     if cur:
         out.append(cur)
     return out
+
+
+def sans_docstrings(text):
+    """Python program text without its docstrings, which never run; text that
+    is not Python, or that reads a docstring back (__doc__), is returned whole."""
+    if "__doc__" in text:
+        return text
+    try:
+        tree = ast.parse(text)
+    except (SyntaxError, ValueError, RecursionError, MemoryError):
+        return text
+    lines = text.split("\n")
+    for node in ast.walk(tree):
+        if not isinstance(
+            node, (ast.Module, ast.ClassDef, ast.FunctionDef, ast.AsyncFunctionDef)
+        ):
+            continue
+        doc = node.body[0] if node.body else None
+        if not (
+            isinstance(doc, ast.Expr)
+            and isinstance(doc.value, ast.Constant)
+            and isinstance(doc.value.value, str)
+        ):
+            continue
+        first, last = doc.lineno - 1, doc.end_lineno - 1
+        head = lines[first].encode()[: doc.col_offset]
+        tail = lines[last].encode()[doc.end_col_offset :]
+        # A statement sharing the docstring's line stays, with the docstring.
+        if head.strip() or tail.strip():
+            continue
+        lines[first : last + 1] = [""] * (last - first + 1)
+    return "\n".join(lines)
 
 
 def tool_rules(ln, ctx, cwd, argv=False):
@@ -5699,7 +5732,7 @@ def run_text(text, kind, ctx, cwd, depth):
         api_rules("\n".join(code_lines(text)), ctx, cwd)
         shell_pass(text, ctx, cwd, depth)
         return
-    lines = code_lines(text)
+    lines = code_lines(sans_docstrings(text))
     for ln in lines:
         line_rules(ln, ctx, cwd)
     whole = "\n".join(lines)

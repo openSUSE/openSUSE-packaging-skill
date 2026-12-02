@@ -102,7 +102,7 @@ W=$work/scripts
 # The canonical script, byte-identical and same-named but outside the checkout; and linked to.
 mkdir -p "$W/elsewhere" && cp "$S/scripts/pool-pr.sh" "$W/elsewhere/"; ln -s "$S/scripts/pool-pr.sh" "$W/pool-pr-link.sh"
 cp "$FX/open-pr.sh" "$FX/open_pr.py" "$FX/open-pr.js" "$FX/open-pr.pl" "$FX/agit.sh" "$FX/land.sh" "$FX/quoting.sh" "$FX/stamp.py" "$FX/kpi.py" "$FX/self-append.sh" "$FX/self-append-merge.sh" "$W/"
-cp "$FX/scrape-token.sh" "$FX/obs-api.sh" "$FX/open_pr_split.py" "$FX/open_pr_comment.py" "$W/"
+cp "$FX/scrape-token.sh" "$FX/obs-api.sh" "$FX/open_pr_split.py" "$FX/open_pr_comment.py" "$FX"/docstring_osc*.py "$W/"
 cp "$FX/state-xargs.sh" "$FX/state-bash-c.sh" "$FX/fd-redirect.sh" "$FX/hooks-redirect.sh" "$W/"
 # Stand-in credential files under the suite's HOME, and a link to one; their
 # names live in a fixture, since the guard reads this suite.
@@ -1251,6 +1251,11 @@ case_ osc-sr-nodevelproject   2 retired-osc "an osc command"
 case_ osc-creq-nodevelproject 2 retired-osc "an osc command"
 case_ osc-sr-nodevel-abbrev   2 retired-osc "an osc command"
 case_ osc-sr-nodevel-python   2 retired-osc "an osc command"
+# A docstring never runs: prose in one is not a command, unless a statement
+# shares its line or the program reads it back.
+case_ docstring-osc-prose     0 - ""
+case_ docstring-osc-same-line 2 retired-osc "an osc command"
+case_ docstring-osc-read-back 2 retired-osc "an osc command"
 # Read as bash reads it, home:<you>:... redirects into the file ":branches:devel:tools",
 # outside every checkout and at the submit itself: nothing it sends changes first.
 case_ osc-sr-devel-control  2 retired-osc "an osc command"

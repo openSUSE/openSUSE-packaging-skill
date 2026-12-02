@@ -13313,5 +13313,26 @@
       "command": "echo \"${GEECTL_OBS_PASSWORD:+yes} ${GEECTL_OBS_PASSWORD_FILE:+file}\""
     },
     "cwd": "@PLAIN@"
+  },
+  "docstring-osc-prose": {
+    "tool_name": "Bash",
+    "tool_input": {
+      "command": "python3 @WORK@/docstring_osc.py"
+    },
+    "cwd": "@CLONE@"
+  },
+  "docstring-osc-same-line": {
+    "tool_name": "Bash",
+    "tool_input": {
+      "command": "python3 @WORK@/docstring_osc_call.py"
+    },
+    "cwd": "@CLONE@"
+  },
+  "docstring-osc-read-back": {
+    "tool_name": "Bash",
+    "tool_input": {
+      "command": "python3 @WORK@/docstring_osc_used.py"
+    },
+    "cwd": "@CLONE@"
   }
 }
