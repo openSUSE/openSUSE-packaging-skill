@@ -2266,6 +2266,9 @@ case_ harness-fdvar-settings      2 harness-write "a redirection to \$f"
 case_ harness-fdvar-hooks-quoted  2 harness-write "a redirection to"
 case_ harness-fdvar-hooks-braced  2 harness-write "a redirection to"
 case_ harness-fdvar-numeric       0 - ""
+# A {name}> allocation does not make the name a descriptor once the call gives it a path.
+case_ harness-fdvar-allocated     2 harness-write "a redirection to \$f"
+case_ harness-fdvar-allocated-only 0 - ""
 
 echo "--- a change review is recorded by the changes-review agent that ran it"
 ask_ review-main-session        review-self "gate.sh --review from the main session"
