@@ -227,6 +227,8 @@ if not no_prs and os.environ["GITEA_RC"] == "0":
         if answer.get("skipped") or answer.get("skipped_items"):
             raise ValueError("skipped")
         prs = answer["pull_requests"]
+        if not isinstance(prs, list):  # {} would read as no PR open
+            raise ValueError("pull_requests")
         for it in prs:
             ref = it["reference"]
             if not (isinstance(ref, str) and ref.startswith("gitea:")):
