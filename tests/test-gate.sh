@@ -107,10 +107,13 @@ case "$1 $2" in
   "remote package-meta") echo '{"name": "foo", "project": "openSUSE:Factory", "title": "", "description": "", "devel": {"project": "devel:example", "package": "foo"}, "persons": [], "groups": []}'; exit 0 ;;
   "remote list-packages") echo '{"project": "openSUSE:Factory", "packages": ["foo"]}'; exit 0 ;;
   "remote list-files") [ -n "${TARGET_ABSENT:-}" ] && { echo '{"error":{"code":"not_found","context":"no such thing"}}' >&2; exit 3; }
-    m=$(md5sum < "$FACTORY/foo.changes" | cut -d' ' -f1); x=""
+    m=$(md5sum < "$FACTORY/foo.changes" | cut -d' ' -f1); x=""; sm=00000000000000000000000000000000
+    [ -z "${TARGET_SPEC:-}" ] || sm=$(printf 'Name: foo\n' | md5sum | cut -d' ' -f1)
     [ -z "${TARGET_EXTRA:-}" ] || x=", {\"name\": \"$TARGET_EXTRA\", \"size\": 1, \"mtime\": 1, \"md5\": \"1\"}"
-    echo "{\"project\": \"openSUSE:Factory\", \"package\": \"foo\", \"files\": [{\"name\": \"foo.changes\", \"size\": 1, \"mtime\": 1, \"md5\": \"$m\"}, {\"name\": \"foo.spec\", \"size\": 1, \"mtime\": 1, \"md5\": \"00000000000000000000000000000000\"}$x]}"; exit 0 ;;
-  "remote cat") [ "$3 $4 $5" = "openSUSE:Factory foo foo.spec" ] && [ -n "${TARGET_SPEC:-}" ] && { printf 'Name: foo\n'; exit 0; }
+    echo "{\"project\": \"openSUSE:Factory\", \"package\": \"foo\", \"files\": [{\"name\": \"foo.changes\", \"size\": 1, \"mtime\": 1, \"md5\": \"$m\"}, {\"name\": \"foo.spec\", \"size\": 1, \"mtime\": 1, \"md5\": \"$sm\"}$x]}"; exit 0 ;;
+  # TARGET_SPEC=empty|trunc|html: a read that exits 0 with an empty, cut or error-page body
+  "remote cat") [ "$3 $4 $5" = "openSUSE:Factory foo foo.spec" ] && [ -n "${TARGET_SPEC:-}" ] && {
+      case $TARGET_SPEC in empty) ;; trunc) printf 'Name:' ;; html) echo '<html><body>502 Bad Gateway</body></html>' ;; *) printf 'Name: foo\n' ;; esac; exit 0; }
     [ "$3 $4" = "openSUSE:Factory foo" ] && [ -f "$FACTORY/$5" ] && { cat "$FACTORY/$5"; exit 0; } ;;
   # The run over the unchanged tree gate.sh rebuilds (any DIR but .) answers
   # VALIDATE_BASE_ERR, or with VALIDATE_BASE_V7 a V7 for each file there but the
@@ -306,13 +309,25 @@ out="$(VALIDATE_ERR="$(verr "$V7")" VALIDATE_BASE_V7=1 TARGET_SPEC=1 FACTORY="$w
 grep -qF "## changelog-validate: rc=24" <<<"$out" \
   && pass "a file-level finding the target lacks: changelog-validate red" \
   || { fail "file-level finding introduced vs the target"; printf '%s\n' "$out" | sed 's/^/    /'; }
-# A local copy is never the base: the osc committed copy holding the file
+# Each target file read for the base must match the md5 OBS lists for it: an
+# empty, cut or error-page read that exits 0 builds no base (the change drops
+# %changelog; a broken base spec would report that too).
+V3="foo.spec:0: V3: no %changelog line in this spec"
+for m in empty trunc html; do
+  out="$(VALIDATE_ERR="$(verr "$V3")" VALIDATE_BASE_ERR="$(verr "$V3")" TARGET_SPEC=$m FACTORY="$work/factory" PATH="$work/bin:$PATH" bash "$GATE" "$work/v7-osc" --target openSUSE:Factory/foo 2>&1)"
+  grep -qF "## changelog-validate: rc=24" <<<"$out" \
+    && pass "the target's spec read back $m: no base, judged" || { fail "target spec read $m"; printf '%s\n' "$out" | sed 's/^/    /'; }
+done
+out="$(VALIDATE_ERR="$(verr "$V3")" VALIDATE_BASE_ERR="$(verr "$V3")" TARGET_SPEC=1 FACTORY="$work/factory" PATH="$work/bin:$PATH" bash "$GATE" "$work/v7-osc" --target openSUSE:Factory/foo 2>&1)"
+grep -qF "## changelog-validate: rc=0" <<<"$out" && grep -qF "pre-existing, not judged (also on the base): $V3" <<<"$out" \
+  && pass "the target's spec read intact: a finding it has too is not judged" || { fail "target spec read intact"; printf '%s\n' "$out" | sed 's/^/    /'; }
+# A local copy is never the base: the committed copy in .osc/sources holding the file
 # (an earlier commit of the change to a home branch) excuses nothing.
 : > "$work/v7-osc/.osc/sources/foo.obscpio"
 out="$(VALIDATE_ERR="$(verr "$V7")" VALIDATE_BASE_ERR="$(verr "$V7")" FACTORY="$work/factory" PATH="$work/bin:$PATH" bash "$GATE" "$work/v7-osc" 2>&1)"
 grep -qF "## changelog-validate: rc=24" <<<"$out" \
-  && pass "osc checkout, no target: a file its committed copy has is still judged" \
-  || { fail "osc committed copy as base"; printf '%s\n' "$out" | sed 's/^/    /'; }
+  && pass ".osc/ checkout, no target: a file its committed copy has is still judged" \
+  || { fail ".osc/sources copy as base"; printf '%s\n' "$out" | sed 's/^/    /'; }
 # A failed read of the target, or a package the target lacks: everything is judged.
 out="$(VALIDATE_ERR="$(verr "$V7")" VALIDATE_BASE_ERR="$(verr "$V7")" FACTORY="$work/factory" PATH="$work/bin:$PATH" bash "$GATE" "$work/v7-osc" --target openSUSE:Factory/foo 2>&1)"
 grep -qF "## changelog-validate: rc=24" <<<"$out" \

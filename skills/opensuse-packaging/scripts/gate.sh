@@ -1916,7 +1916,8 @@ def validatebase(dest, kind, a, b=""):
     # "target" reads project A package B from OBS, "ref" the git ref A the
     # caller named (--git-base). validate reads only .spec and .changes, so
     # other files are empty stand-ins. 1 when there is no such base with a
-    # spec (a new package) or a read fails: then everything is judged.
+    # spec (a new package) or a read fails or differs from the md5 OBS lists
+    # for it: then everything is judged.
     out = os.path.join(dest, os.path.basename(os.getcwd()))
     shutil.rmtree(dest, ignore_errors=True)
     os.makedirs(out)
@@ -1961,7 +1962,9 @@ def validatebase(dest, kind, a, b=""):
                                    capture_output=True, timeout=60)
             except (OSError, subprocess.TimeoutExpired):
                 return 1
-            if r.returncode != 0:
+            # an answer that exits 0 can still be empty, cut short or an error page
+            if r.returncode != 0 or not r.stdout or not files[name] \
+                    or hashlib.md5(r.stdout).hexdigest() != files[name]:
                 return 1
             data = r.stdout
         put(name, data)
