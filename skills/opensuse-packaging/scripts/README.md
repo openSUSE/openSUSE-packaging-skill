@@ -326,8 +326,9 @@ Usage: gate.sh [DIR] [--entries N] [--amend-top AUTHOR] [--squash-mine AUTHOR] [
        gate.sh [DIR] --obs-build [--repos REGEX] [--arches REGEX]
   DIR          package checkout (default .)
   --entries N  entries the submission adds vs the target (`geectl changelog
-               validate` and changes-patches, default 1); a header finding
-               (V5) validate makes in an older entry is printed, not judged
+               validate` and changes-patches, default 1); a finding validate
+               makes in an older entry, or a file-level one the unchanged tree
+               has too, is printed as pre-existing, not judged
   --amend-top  the .changes top entry is yours and still unaccepted (changes-guard)
   --squash-mine  the new top entry folds the run of your own unaccepted entries
                under it into one, when the user asks for it (changes-guard)

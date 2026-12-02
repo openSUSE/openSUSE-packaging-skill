@@ -109,7 +109,17 @@ case "$1 $2" in
   "remote list-files") m=$(md5sum < "$FACTORY/foo.changes" | cut -d' ' -f1)
     echo "{\"project\": \"openSUSE:Factory\", \"package\": \"foo\", \"files\": [{\"name\": \"foo.changes\", \"size\": 1, \"mtime\": 1, \"md5\": \"$m\"}, {\"name\": \"foo.spec\", \"size\": 1, \"mtime\": 1, \"md5\": \"00000000000000000000000000000000\"}]}"; exit 0 ;;
   "remote cat") [ "$3 $4" = "openSUSE:Factory foo" ] && [ -f "$FACTORY/$5" ] && { cat "$FACTORY/$5"; exit 0; } ;;
-  "changelog validate") [ -n "${VALIDATE_FAIL:-}" ] && { echo "foo.changes:2: V11: author must be 'Name <email>'" >&2; exit 24; }
+  # The run over the unchanged tree gate.sh rebuilds (any DIR but .) answers
+  # VALIDATE_BASE_ERR, or with VALIDATE_BASE_V7 a V7 for each file there but the
+  # specs, .changes and _ files.
+  "changelog validate") [ "$3" != . ] && { [ -n "${VALIDATE_BASE_ERR:-}" ] && { printf '%s\n' "$VALIDATE_BASE_ERR" >&2; exit 24; }
+      [ -n "${VALIDATE_BASE_V7:-}" ] && python3 -I -c 'import json, os, sys
+f = ["%s:0: V7: file is in the package directory but referenced by no Source: or Patch: in the spec" % n
+     for n in sorted(os.listdir(sys.argv[1])) if not n.endswith((".spec", ".changes")) and not n.startswith(("_", "."))]
+f and print(json.dumps({"error": {"code": "validation_failed", "context": "%d finding(s):\n" % len(f) + "\n".join(f)}}), file=sys.stderr)
+sys.exit(0 if f else 1)' "$3" && exit 24
+      exit 0; }
+    [ -n "${VALIDATE_FAIL:-}" ] && { echo "foo.changes:2: V11: author must be 'Name <email>'" >&2; exit 24; }
     [ -n "${VALIDATE_ERR:-}" ] && { printf '%s\n' "$VALIDATE_ERR" >&2; exit 24; }
     exit 0 ;;
   "changelog identity") [ -n "${IDENTITY_FAIL:-}" ] && { echo "geectl changelog identity: no identity resolves" >&2; exit 1; }
@@ -222,7 +232,7 @@ sed -i "${oh}s/.*/Mon Jan 5 2026 - Jane Packager <jane@example.com>/" "$work/old
 verr() { python3 -I -c 'import json, sys; f = sys.argv[1:]; print(json.dumps({"error": {"code": "validation_failed", "message": "the validation failed", "remediation": "fix the findings and retry", "context": "%d finding(s):\n" % len(f) + "\n".join(f)}}))' "$@"; }
 V5OLD="foo.changes:$oh: V5: header does not parse as 'Day Mon DD HH:MM:SS UTC YYYY - Name <email>': Mon Jan 5 2026 - Jane Packager <jane@example.com>"
 out="$(VALIDATE_ERR="$(verr "$V5OLD")" FACTORY="$work/factory" PATH="$work/bin:$PATH" bash "$GATE" "$work/old-hdr" 2>&1)"
-grep -qF "## changelog-validate: rc=0" <<<"$out" && grep -qF "not judged, in an older entry: foo.changes:$oh: V5" <<<"$out" \
+grep -qF "## changelog-validate: rc=0" <<<"$out" && grep -qF "pre-existing, not judged (in an older entry): foo.changes:$oh: V5" <<<"$out" \
   && pass "an old time-less header, a correct new entry: changelog-validate green, the old finding named" \
   || { fail "old time-less header"; printf '%s\n' "$out" | sed 's/^/    /'; }
 out="$(VALIDATE_ERR="$(verr "$V5OLD" "foo.changes:2: V11: author must be 'Name <email>'")" FACTORY="$work/factory" PATH="$work/bin:$PATH" bash "$GATE" "$work/old-hdr" 2>&1)"
@@ -238,6 +248,70 @@ out="$(VALIDATE_ERR="$(verr "foo.changes:$oe: V5: entry headers are not strictly
 grep -qF "## changelog-validate: rc=24" <<<"$out" \
   && pass "a new entry dated before the one under it: changelog-validate red" \
   || { fail "new entry out of order"; printf '%s\n' "$out" | sed 's/^/    /'; }
+
+# Any rule's finding in an older entry is not judged (a V11 format oddity the
+# devel copy already has); the same rule in the new entry is.
+V11OLD="foo.changes:$oh: V11: a blank line must separate the header from the bullets"
+out="$(VALIDATE_ERR="$(verr "$V11OLD")" FACTORY="$work/factory" PATH="$work/bin:$PATH" bash "$GATE" "$work/old-hdr" 2>&1)"
+grep -qF "## changelog-validate: rc=0" <<<"$out" && grep -qF "pre-existing, not judged (in an older entry): foo.changes:$oh: V11" <<<"$out" \
+  && pass "a V11 finding in an old entry, a clean new one: changelog-validate green, the old finding named" \
+  || { fail "old-entry V11"; printf '%s\n' "$out" | sed 's/^/    /'; }
+out="$(VALIDATE_ERR="$(verr "$V11OLD" "foo.changes:3: V11: a blank line must separate the header from the bullets")" FACTORY="$work/factory" PATH="$work/bin:$PATH" bash "$GATE" "$work/old-hdr" 2>&1)"
+grep -qF "## changelog-validate: rc=24" <<<"$out" \
+  && pass "a V11 finding in an old entry and one in the new entry: changelog-validate red" \
+  || { fail "old-entry V11 plus a new-entry V11"; printf '%s\n' "$out" | sed 's/^/    /'; }
+# A finding with no entry line (V7 on a file of the package) is judged unless
+# the unchanged tree has it too; an obscpio the devel copy already carries
+# passes, one the change brings in does not.
+V7="foo.obscpio:0: V7: file is in the package directory but referenced by no Source: or Patch: in the spec"
+out="$(VALIDATE_ERR="$(verr "$V7")" VALIDATE_BASE_ERR="$(verr "$V7")" FACTORY="$work/factory" PATH="$work/bin:$PATH" bash "$GATE" "$work/old-hdr" 2>&1)"
+grep -qF "## changelog-validate: rc=0" <<<"$out" && grep -qF "pre-existing, not judged (also on the base): $V7" <<<"$out" \
+  && pass "a file-level finding the base has too: not judged, named" \
+  || { fail "file-level finding on the base"; printf '%s\n' "$out" | sed 's/^/    /'; }
+out="$(VALIDATE_ERR="$(verr "$V7")" FACTORY="$work/factory" PATH="$work/bin:$PATH" bash "$GATE" "$work/old-hdr" 2>&1)"
+grep -qF "## changelog-validate: rc=24" <<<"$out" \
+  && pass "a file-level finding the change brings in: changelog-validate red" \
+  || { fail "file-level finding introduced"; printf '%s\n' "$out" | sed 's/^/    /'; }
+# The base is the committed copy, not the working tree: an obscpio only the
+# working tree has is the change's; one .osc/sources holds too is not.
+devel "$work/v7-osc" 1; : > "$work/v7-osc/foo.obscpio"
+out="$(VALIDATE_ERR="$(verr "$V7")" VALIDATE_BASE_V7=1 FACTORY="$work/factory" PATH="$work/bin:$PATH" bash "$GATE" "$work/v7-osc" 2>&1)"
+grep -qF "## changelog-validate: rc=24" <<<"$out" \
+  && pass "osc checkout: a file the working tree adds is judged against the committed copy" \
+  || { fail "osc checkout, added file"; printf '%s\n' "$out" | sed 's/^/    /'; }
+: > "$work/v7-osc/.osc/sources/foo.obscpio"
+out="$(VALIDATE_ERR="$(verr "$V7")" VALIDATE_BASE_V7=1 FACTORY="$work/factory" PATH="$work/bin:$PATH" bash "$GATE" "$work/v7-osc" 2>&1)"
+grep -qF "## changelog-validate: rc=0" <<<"$out" && grep -qF "pre-existing, not judged (also on the base): $V7" <<<"$out" \
+  && pass "osc checkout: a file the committed copy has too is not judged" \
+  || { fail "osc checkout, committed file"; printf '%s\n' "$out" | sed 's/^/    /'; }
+# A new package has no base: every finding is judged.
+mkdir -p "$work/v7-new/.osc/sources" && printf 'foo\n' > "$work/v7-new/.osc/_package"
+cp "$work/old-hdr/foo.spec" "$work/old-hdr/foo.changes" "$work/v7-new/"; : > "$work/v7-new/foo.obscpio"
+out="$(VALIDATE_ERR="$(verr "$V7")" VALIDATE_BASE_ERR="$(verr "$V7")" FACTORY="$work/factory" PATH="$work/bin:$PATH" bash "$GATE" "$work/v7-new" 2>&1)"
+grep -qF "## changelog-validate: rc=24" <<<"$out" \
+  && pass "a new package (no committed spec): a file-level finding is judged" \
+  || { fail "new package, file-level finding"; printf '%s\n' "$out" | sed 's/^/    /'; }
+# V2 (no .changes differs from the target) is the change's own even when the base has it.
+V2="foo.changes:0: V2: no .changes file differs from the target — every submit request carries an entry"
+out="$(VALIDATE_ERR="$(verr "$V2")" VALIDATE_BASE_ERR="$(verr "$V2")" FACTORY="$work/factory" PATH="$work/bin:$PATH" bash "$GATE" "$work/old-hdr" 2>&1)"
+grep -qF "## changelog-validate: rc=24" <<<"$out" \
+  && pass "V2 on the change and the base: judged" \
+  || { fail "V2 on the base"; printf '%s\n' "$out" | sed 's/^/    /'; }
+# In git the base is the upstream ref, not HEAD: a file a commit on top adds is judged.
+mkdir -p "$work/v7seed" && printf 'Name: foo\n' > "$work/v7seed/foo.spec" && cp "$work/factory/foo.changes" "$work/v7seed/"
+{ g -C "$work/v7seed" init -q && g -C "$work/v7seed" add . && g -C "$work/v7seed" commit -qm base \
+  && g clone -q "$work/v7seed" "$work/v7git" && : > "$work/v7git/foo.obscpio" \
+  && g -C "$work/v7git" add foo.obscpio && g -C "$work/v7git" commit -qm add; } || fail "could not build the v7 git fixture"
+out="$(VALIDATE_ERR="$(verr "$V7")" VALIDATE_BASE_V7=1 FACTORY="$work/factory" PATH="$work/bin:$PATH" bash "$GATE" "$work/v7git" 2>&1)"
+grep -qF "## changelog-validate: rc=24" <<<"$out" \
+  && pass "git clone: a file committed on top of the upstream ref is judged" \
+  || { fail "git clone, committed file"; printf '%s\n' "$out" | sed 's/^/    /'; }
+: > "$work/v7seed/foo.obscpio" && g -C "$work/v7seed" add foo.obscpio && g -C "$work/v7seed" commit -qm obscpio \
+  && g -C "$work/v7git" fetch -q && g -C "$work/v7git" reset -q --hard '@{upstream}' || fail "could not move the v7 git fixture"
+out="$(VALIDATE_ERR="$(verr "$V7")" VALIDATE_BASE_V7=1 FACTORY="$work/factory" PATH="$work/bin:$PATH" bash "$GATE" "$work/v7git" 2>&1)"
+grep -qF "## changelog-validate: rc=0" <<<"$out" && grep -qF "pre-existing, not judged (also on the base): $V7" <<<"$out" \
+  && pass "git clone: a file the upstream ref has too is not judged" \
+  || { fail "git clone, upstream file"; printf '%s\n' "$out" | sed 's/^/    /'; }
 
 # A fork-PR clone tracks the pushed fork branch, which already holds the
 # change, so changes-patches compares clean against it; --git-base names the
