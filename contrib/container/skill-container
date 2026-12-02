@@ -283,8 +283,8 @@ else:
         sys.exit(3)
     name, mail = m.groups()
 name, mail = name.strip(), mail.strip()
-# A unit file reads %, $, \ and " itself.
-bad = re.compile("[\x00-\x1f\x7f-\x9f%$\\\\\"]")
+# A unit file reads %, $, \ and " itself; a line or no-break space has no place here.
+bad = re.compile("[\x00-\x1f\x7f-\xa0\u2028\u2029%$\\\\\"]")
 if (not name or len(name) > 128 or bad.search(name) or len(mail) > 254 or bad.search(mail)
         or not re.fullmatch(r"[^\s@<>]+@[^\s@<>]+", mail)):
     sys.exit(3)
