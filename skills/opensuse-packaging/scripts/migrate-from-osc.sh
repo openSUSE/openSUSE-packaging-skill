@@ -121,10 +121,12 @@ classify() {
       changed+=("$n")
     fi
   done < <(sed -n 's/.*<entry name="\([^"]*\)".*/\1/p' "$s/_files" 2>/dev/null)
+  # The tree below DIR: a checkout tracks no subdirectory, so whatever sits in
+  # one is added (an empty directory counts too).
   while IFS= read -r -d '' n; do
-    n="${n##*/}"
+    n="${n#./}"
     [ -n "${tracked[$n]:-}" ] || added+=("$n")
-  done < <(find "$d" -mindepth 1 -maxdepth 1 ! -name .osc -print0)
+  done < <(cd "$d" && find . -mindepth 1 -path ./.osc -prune -o \( ! -type d -o -empty \) -print0)
   if [ "$unknown" = 1 ]; then
     cls=UNKNOWN
   elif [ "${#changed[@]}${#added[@]}${#removed[@]}${#pending[@]}" != 0000 ]; then
@@ -306,15 +308,16 @@ else
       if [ "$code" != config_error ] || [[ $ctx != *"pass --apiurl to pick one: "* ]]; then
         cannot "geectl config import-oscrc failed: ${ctx:-${code:-rc $irc}}"
       fi
-      IFS=',' read -r -a urls <<<"${ctx##*pick one: }"
-      echo "b. instances:  several logins in the oscrc, importing each: ${ctx##*pick one: }"
-      for u in "${urls[@]}"; do
-        u="${u# }"
+      urls="${ctx##*pick one: }"
+      echo "b. instances:  several logins in the oscrc, importing each: $urls"
+      # geectl joins the URLs with ", "; one per line, read on fd 3 so the
+      # imports cannot eat the list.
+      while IFS= read -r u <&3; do
         [ -n "$u" ] || continue
         import --apiurl "$u"
         [ "$irc" = 0 ] || cannot "geectl config import-oscrc --apiurl $u failed: $(why)"
         finish --apiurl "$u"
-      done
+      done 3< <(printf '%s\n' "${urls//, /$'\n'}")
     fi
     [ "$live" = 1 ] && show
   else
@@ -342,7 +345,7 @@ login() { # login <label> <status JSON> <vars to set>
 }
 login "OBS $default_url (default)" "$(jq -c '.obs_auth' <<<"$cfg")" \
   "GEECTL_OBS_USERNAME and GEECTL_OBS_PASSWORD_FILE (or GEECTL_OBS_APIKEY_FILE)"
-for alias in $(jq -r '.instances | keys[]' <<<"$cfg"); do
+while IFS= read -r alias <&3; do
   [ "$(jq -r --arg a "$alias" '.instances[$a]' <<<"$cfg")" = "$default_url" ] && continue
   base="$cfg"
   show --instance "$alias"
@@ -350,7 +353,7 @@ for alias in $(jq -r '.instances | keys[]' <<<"$cfg"); do
   login "OBS $(jq -r '.obs_url' <<<"$cfg") (instance $alias)" "$(jq -c '.obs_auth' <<<"$cfg")" \
     "GEECTL_OBS_USERNAME_$up and GEECTL_OBS_PASSWORD_FILE_$up (or GEECTL_OBS_APIKEY_FILE_$up)"
   cfg="$base"
-done
+done 3< <(jq -r '.instances | keys[]' <<<"$cfg")
 login "Gitea $(jq -r '.gitea_url // "src.opensuse.org"' <<<"$cfg")" "$(jq -c '.gitea_auth' <<<"$cfg")" \
   "GEECTL_GITEA_TOKEN_FILE (or GEECTL_GITEA_TOKEN)"
 if [ "${#todo[@]}" -gt 0 ] && printf '%s\n' "${todo[@]}" | grep -q '^login'; then
