@@ -106,9 +106,12 @@ case "$1 $2" in
   "remote link-target") echo '{"project": "devel:example", "package": "foo", "target": null}'; exit 0 ;;
   "remote package-meta") echo '{"name": "foo", "project": "openSUSE:Factory", "title": "", "description": "", "devel": {"project": "devel:example", "package": "foo"}, "persons": [], "groups": []}'; exit 0 ;;
   "remote list-packages") echo '{"project": "openSUSE:Factory", "packages": ["foo"]}'; exit 0 ;;
-  "remote list-files") m=$(md5sum < "$FACTORY/foo.changes" | cut -d' ' -f1)
-    echo "{\"project\": \"openSUSE:Factory\", \"package\": \"foo\", \"files\": [{\"name\": \"foo.changes\", \"size\": 1, \"mtime\": 1, \"md5\": \"$m\"}, {\"name\": \"foo.spec\", \"size\": 1, \"mtime\": 1, \"md5\": \"00000000000000000000000000000000\"}]}"; exit 0 ;;
-  "remote cat") [ "$3 $4" = "openSUSE:Factory foo" ] && [ -f "$FACTORY/$5" ] && { cat "$FACTORY/$5"; exit 0; } ;;
+  "remote list-files") [ -n "${TARGET_ABSENT:-}" ] && { echo '{"error":{"code":"not_found","context":"no such thing"}}' >&2; exit 3; }
+    m=$(md5sum < "$FACTORY/foo.changes" | cut -d' ' -f1); x=""
+    [ -z "${TARGET_EXTRA:-}" ] || x=", {\"name\": \"$TARGET_EXTRA\", \"size\": 1, \"mtime\": 1, \"md5\": \"1\"}"
+    echo "{\"project\": \"openSUSE:Factory\", \"package\": \"foo\", \"files\": [{\"name\": \"foo.changes\", \"size\": 1, \"mtime\": 1, \"md5\": \"$m\"}, {\"name\": \"foo.spec\", \"size\": 1, \"mtime\": 1, \"md5\": \"00000000000000000000000000000000\"}$x]}"; exit 0 ;;
+  "remote cat") [ "$3 $4 $5" = "openSUSE:Factory foo foo.spec" ] && [ -n "${TARGET_SPEC:-}" ] && { printf 'Name: foo\n'; exit 0; }
+    [ "$3 $4" = "openSUSE:Factory foo" ] && [ -f "$FACTORY/$5" ] && { cat "$FACTORY/$5"; exit 0; } ;;
   # The run over the unchanged tree gate.sh rebuilds (any DIR but .) answers
   # VALIDATE_BASE_ERR, or with VALIDATE_BASE_V7 a V7 for each file there but the
   # specs, .changes and _ files.
@@ -261,57 +264,91 @@ grep -qF "## changelog-validate: rc=24" <<<"$out" \
   && pass "a V11 finding in an old entry and one in the new entry: changelog-validate red" \
   || { fail "old-entry V11 plus a new-entry V11"; printf '%s\n' "$out" | sed 's/^/    /'; }
 # A finding with no entry line (V7 on a file of the package) is judged unless
-# the unchanged tree has it too; an obscpio the devel copy already carries
-# passes, one the change brings in does not.
+# a run over the target's files (read from OBS) has it too. TARGET_SPEC makes
+# the fake geectl serve the target's spec, TARGET_EXTRA list one more file there,
+# TARGET_ABSENT answer the listing with 404 (a new package).
 V7="foo.obscpio:0: V7: file is in the package directory but referenced by no Source: or Patch: in the spec"
-out="$(VALIDATE_ERR="$(verr "$V7")" VALIDATE_BASE_ERR="$(verr "$V7")" FACTORY="$work/factory" PATH="$work/bin:$PATH" bash "$GATE" "$work/old-hdr" 2>&1)"
-grep -qF "## changelog-validate: rc=0" <<<"$out" && grep -qF "pre-existing, not judged (also on the base): $V7" <<<"$out" \
-  && pass "a file-level finding the base has too: not judged, named" \
-  || { fail "file-level finding on the base"; printf '%s\n' "$out" | sed 's/^/    /'; }
-out="$(VALIDATE_ERR="$(verr "$V7")" FACTORY="$work/factory" PATH="$work/bin:$PATH" bash "$GATE" "$work/old-hdr" 2>&1)"
-grep -qF "## changelog-validate: rc=24" <<<"$out" \
-  && pass "a file-level finding the change brings in: changelog-validate red" \
-  || { fail "file-level finding introduced"; printf '%s\n' "$out" | sed 's/^/    /'; }
-# The base is the committed copy, not the working tree: an obscpio only the
-# working tree has is the change's; one .osc/sources holds too is not.
 devel "$work/v7-osc" 1; : > "$work/v7-osc/foo.obscpio"
-out="$(VALIDATE_ERR="$(verr "$V7")" VALIDATE_BASE_V7=1 FACTORY="$work/factory" PATH="$work/bin:$PATH" bash "$GATE" "$work/v7-osc" 2>&1)"
-grep -qF "## changelog-validate: rc=24" <<<"$out" \
-  && pass "osc checkout: a file the working tree adds is judged against the committed copy" \
-  || { fail "osc checkout, added file"; printf '%s\n' "$out" | sed 's/^/    /'; }
-: > "$work/v7-osc/.osc/sources/foo.obscpio"
-out="$(VALIDATE_ERR="$(verr "$V7")" VALIDATE_BASE_V7=1 FACTORY="$work/factory" PATH="$work/bin:$PATH" bash "$GATE" "$work/v7-osc" 2>&1)"
+out="$(VALIDATE_ERR="$(verr "$V7")" VALIDATE_BASE_V7=1 TARGET_SPEC=1 TARGET_EXTRA=foo.obscpio FACTORY="$work/factory" PATH="$work/bin:$PATH" bash "$GATE" "$work/v7-osc" --target openSUSE:Factory/foo 2>&1)"
 grep -qF "## changelog-validate: rc=0" <<<"$out" && grep -qF "pre-existing, not judged (also on the base): $V7" <<<"$out" \
-  && pass "osc checkout: a file the committed copy has too is not judged" \
-  || { fail "osc checkout, committed file"; printf '%s\n' "$out" | sed 's/^/    /'; }
-# A new package has no base: every finding is judged.
-mkdir -p "$work/v7-new/.osc/sources" && printf 'foo\n' > "$work/v7-new/.osc/_package"
-cp "$work/old-hdr/foo.spec" "$work/old-hdr/foo.changes" "$work/v7-new/"; : > "$work/v7-new/foo.obscpio"
-out="$(VALIDATE_ERR="$(verr "$V7")" VALIDATE_BASE_ERR="$(verr "$V7")" FACTORY="$work/factory" PATH="$work/bin:$PATH" bash "$GATE" "$work/v7-new" 2>&1)"
+  && pass "a file-level finding the target's files have too: not judged, named" \
+  || { fail "file-level finding in the target"; printf '%s\n' "$out" | sed 's/^/    /'; }
+out="$(VALIDATE_ERR="$(verr "$V7")" VALIDATE_BASE_V7=1 TARGET_SPEC=1 FACTORY="$work/factory" PATH="$work/bin:$PATH" bash "$GATE" "$work/v7-osc" --target openSUSE:Factory/foo 2>&1)"
 grep -qF "## changelog-validate: rc=24" <<<"$out" \
-  && pass "a new package (no committed spec): a file-level finding is judged" \
-  || { fail "new package, file-level finding"; printf '%s\n' "$out" | sed 's/^/    /'; }
+  && pass "a file-level finding the target lacks: changelog-validate red" \
+  || { fail "file-level finding introduced vs the target"; printf '%s\n' "$out" | sed 's/^/    /'; }
+# A local copy is never the base: the osc committed copy holding the file
+# (an earlier commit of the change to a home branch) excuses nothing.
+: > "$work/v7-osc/.osc/sources/foo.obscpio"
+out="$(VALIDATE_ERR="$(verr "$V7")" VALIDATE_BASE_ERR="$(verr "$V7")" FACTORY="$work/factory" PATH="$work/bin:$PATH" bash "$GATE" "$work/v7-osc" 2>&1)"
+grep -qF "## changelog-validate: rc=24" <<<"$out" \
+  && pass "osc checkout, no target: a file its committed copy has is still judged" \
+  || { fail "osc committed copy as base"; printf '%s\n' "$out" | sed 's/^/    /'; }
+# A failed read of the target, or a package the target lacks: everything is judged.
+out="$(VALIDATE_ERR="$(verr "$V7")" VALIDATE_BASE_ERR="$(verr "$V7")" FACTORY="$work/factory" PATH="$work/bin:$PATH" bash "$GATE" "$work/v7-osc" --target openSUSE:Factory/foo 2>&1)"
+grep -qF "## changelog-validate: rc=24" <<<"$out" \
+  && pass "the target's spec cannot be read: a file-level finding is judged" \
+  || { fail "target read fails"; printf '%s\n' "$out" | sed 's/^/    /'; }
+out="$(VALIDATE_ERR="$(verr "$V7")" VALIDATE_BASE_ERR="$(verr "$V7")" TARGET_ABSENT=1 FACTORY="$work/factory" PATH="$work/bin:$PATH" bash "$GATE" "$work/v7-osc" --target openSUSE:Factory/foo 2>&1)"
+grep -qF "## changelog-validate: rc=24" <<<"$out" \
+  && pass "a package the target lacks: a file-level finding is judged" \
+  || { fail "package absent in the target"; printf '%s\n' "$out" | sed 's/^/    /'; }
 # V2 (no .changes differs from the target) is the change's own even when the base has it.
 V2="foo.changes:0: V2: no .changes file differs from the target — every submit request carries an entry"
-out="$(VALIDATE_ERR="$(verr "$V2")" VALIDATE_BASE_ERR="$(verr "$V2")" FACTORY="$work/factory" PATH="$work/bin:$PATH" bash "$GATE" "$work/old-hdr" 2>&1)"
+out="$(VALIDATE_ERR="$(verr "$V2")" VALIDATE_BASE_ERR="$(verr "$V2")" TARGET_SPEC=1 FACTORY="$work/factory" PATH="$work/bin:$PATH" bash "$GATE" "$work/old-hdr" --target openSUSE:Factory/foo 2>&1)"
 grep -qF "## changelog-validate: rc=24" <<<"$out" \
   && pass "V2 on the change and the base: judged" \
   || { fail "V2 on the base"; printf '%s\n' "$out" | sed 's/^/    /'; }
-# In git the base is the upstream ref, not HEAD: a file a commit on top adds is judged.
-mkdir -p "$work/v7seed" && printf 'Name: foo\n' > "$work/v7seed/foo.spec" && cp "$work/factory/foo.changes" "$work/v7seed/"
-{ g -C "$work/v7seed" init -q && g -C "$work/v7seed" add . && g -C "$work/v7seed" commit -qm base \
-  && g clone -q "$work/v7seed" "$work/v7git" && : > "$work/v7git/foo.obscpio" \
-  && g -C "$work/v7git" add foo.obscpio && g -C "$work/v7git" commit -qm add; } || fail "could not build the v7 git fixture"
-out="$(VALIDATE_ERR="$(verr "$V7")" VALIDATE_BASE_V7=1 FACTORY="$work/factory" PATH="$work/bin:$PATH" bash "$GATE" "$work/v7git" 2>&1)"
+# git: no ref of the clone is the base, as one may hold the change already.
+v7seed() { mkdir -p "$1" && printf 'Name: foo\n' > "$1/foo.spec" && cp "$work/factory/foo.changes" "$1/" \
+  && g -C "$1" init -q -b main && g -C "$1" add . && g -C "$1" commit -qm base; }
+v7run() { out="$(VALIDATE_ERR="$(verr "$V7")" VALIDATE_BASE_ERR="$(verr "$V7")" FACTORY="$work/factory" PATH="$work/bin:$PATH" bash "$GATE" "$@" 2>&1)"; }
+v7run_ls() { out="$(VALIDATE_ERR="$(verr "$V7")" VALIDATE_BASE_V7=1 FACTORY="$work/factory" PATH="$work/bin:$PATH" bash "$GATE" "$@" 2>&1)"; }
+# a topic branch pushed with the file, one more local commit on top
+v7seed "$work/v7s1seed"; g clone -q "$work/v7s1seed" "$work/v7s1"
+# (the origin fetches the branch: what a push would leave there)
+( cd "$work/v7s1" && g checkout -q -b topic && : > foo.obscpio && g add foo.obscpio && g commit -qm add \
+  && g -C "$work/v7s1seed" fetch -q "$work/v7s1" topic:topic && g fetch -q origin && g branch -q -u origin/topic \
+  && printf '# x\n' >> foo.spec && g commit -qam more ) || fail "could not build the topic-branch fixture"
+v7run "$work/v7s1"
 grep -qF "## changelog-validate: rc=24" <<<"$out" \
-  && pass "git clone: a file committed on top of the upstream ref is judged" \
-  || { fail "git clone, committed file"; printf '%s\n' "$out" | sed 's/^/    /'; }
-: > "$work/v7seed/foo.obscpio" && g -C "$work/v7seed" add foo.obscpio && g -C "$work/v7seed" commit -qm obscpio \
-  && g -C "$work/v7git" fetch -q && g -C "$work/v7git" reset -q --hard '@{upstream}' || fail "could not move the v7 git fixture"
-out="$(VALIDATE_ERR="$(verr "$V7")" VALIDATE_BASE_V7=1 FACTORY="$work/factory" PATH="$work/bin:$PATH" bash "$GATE" "$work/v7git" 2>&1)"
+  && pass "git: a pushed topic branch holding the file is no base" \
+  || { fail "git topic branch as base"; printf '%s\n' "$out" | sed 's/^/    /'; }
+# the change committed and pushed to the default branch (HEAD is the upstream)
+v7seed "$work/v7s2seed"; g -C "$work/v7s2seed" checkout -q -b parked; g clone -q -b main "$work/v7s2seed" "$work/v7s2"
+( cd "$work/v7s2" && git remote set-head origin main && : > foo.obscpio && g add foo.obscpio && g commit -qm add \
+  && g -C "$work/v7s2seed" fetch -q "$work/v7s2" main:main && g fetch -q origin ) || fail "could not build the pushed-default fixture"
+v7run "$work/v7s2"
+grep -qF "## changelog-validate: rc=24" <<<"$out" \
+  && pass "git: the default branch already holding the pushed change is no base" \
+  || { fail "git pushed default branch as base"; printf '%s\n' "$out" | sed 's/^/    /'; }
+# --git-base is the caller's choice: a ref without the file judges it, one with it excuses it.
+v7run_ls "$work/v7s1" --git-base origin/main
+grep -qF "## changelog-validate: rc=24" <<<"$out" \
+  && pass "--git-base naming a ref without the file: judged" \
+  || { fail "--git-base without the file"; printf '%s\n' "$out" | sed 's/^/    /'; }
+v7run_ls "$work/v7s1" --git-base origin/topic
 grep -qF "## changelog-validate: rc=0" <<<"$out" && grep -qF "pre-existing, not judged (also on the base): $V7" <<<"$out" \
-  && pass "git clone: a file the upstream ref has too is not judged" \
-  || { fail "git clone, upstream file"; printf '%s\n' "$out" | sed 's/^/    /'; }
+  && pass "--git-base naming a ref that holds the file: not judged" \
+  || { fail "--git-base with the file"; printf '%s\n' "$out" | sed 's/^/    /'; }
+# A geectl working copy: its first commit is no base. A re-checkout of a home
+# branch that already carries the file is judged against the target, which lacks it.
+mkdir -p "$work/v7s3" && ( cd "$work/v7s3" && g init -q -b main && git config geectl.project 'home:<you>:branches:devel:example' \
+  && git config geectl.package foo && printf 'Name: foo\n' > foo.spec && cp "$work/factory/foo.changes" . && : > foo.obscpio \
+  && g add . && g commit -qm checkout && entry "Thu Oct 22 10:00:00 UTC 2026" "Update" > n && cat "$work/factory/foo.changes" >> n \
+  && mv n foo.changes ) || fail "could not build the working-copy fixture"
+out="$(VALIDATE_ERR="$(verr "$V7")" VALIDATE_BASE_V7=1 TARGET_SPEC=1 FACTORY="$work/factory" PATH="$work/bin:$PATH" bash "$GATE" "$work/v7s3" --target openSUSE:Factory/foo 2>&1)"
+grep -qF "## changelog-validate: rc=24" <<<"$out" \
+  && pass "working copy whose first commit holds the file: judged against the target" \
+  || { fail "working copy first commit as base"; printf '%s\n' "$out" | sed 's/^/    /'; }
+# a new package's working copy: its one commit holds the spec, the target has nothing
+mkdir -p "$work/v7s4" && ( cd "$work/v7s4" && g init -q -b main && git config geectl.project 'home:<you>' && git config geectl.package foo \
+  && printf 'Name: foo\n' > foo.spec && cp "$work/factory/foo.changes" . && : > foo.obscpio && g add . && g commit -qm new ) \
+  || fail "could not build the new-package fixture"
+out="$(VALIDATE_ERR="$(verr "$V7")" VALIDATE_BASE_ERR="$(verr "$V7")" TARGET_ABSENT=1 FACTORY="$work/factory" PATH="$work/bin:$PATH" bash "$GATE" "$work/v7s4" --target openSUSE:Factory/foo 2>&1)"
+grep -qF "## changelog-validate: rc=24" <<<"$out" \
+  && pass "a new package's working copy: its first commit is no base" \
+  || { fail "new package working copy"; printf '%s\n' "$out" | sed 's/^/    /'; }
 
 # A fork-PR clone tracks the pushed fork branch, which already holds the
 # change, so changes-patches compares clean against it; --git-base names the
