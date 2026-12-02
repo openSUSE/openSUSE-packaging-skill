@@ -66,9 +66,14 @@ COPY image-check /usr/local/bin/
 # opencode reads the whole "experimental" object from the highest layer that has
 # one, and /etc/opencode outranks your settings file: the harness's is taken out,
 # so that experimental (subagent_depth, automations) and compaction come from the
-# settings file `up` seeds, where you can change them.
+# settings file `up` seeds, where you can change them. The sed takes one line, so
+# what is left must still parse without the key: an object that spans lines would
+# leave its other lines behind. The parse drops whole-line // comments only, as the
+# file writes them; a block comment, a comment after a value or a trailing comma
+# fails it.
 RUN sed -i '/^  "experimental": {/d' /etc/opencode/opencode.jsonc \
-    && ! grep -q '^ *"experimental"' /etc/opencode/opencode.jsonc
+    && ! grep -q '^ *"experimental"' /etc/opencode/opencode.jsonc \
+    && python3 -c 'import json, re, sys; d = json.loads(re.sub(r"(?m)^[ \t]*//.*$", "", open(sys.argv[1]).read())); sys.exit("experimental" in d and "opencode.jsonc still sets experimental")' /etc/opencode/opencode.jsonc
 
 # opencode drops an agent file whose frontmatter it cannot read, and the playbooks
 # carry another harness's: each gets a wrapper that points at it.
