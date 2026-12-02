@@ -258,12 +258,22 @@ case_ flavor-at-current-sources 0 "VERDICT: GREEN at the PR head" \
   "extra $P4 tesseract-ocr:docs succeeded && jobhist $P4 x86_64/tesseract-ocr:docs $S4" --pr 'pool/tesseract-ocr#4'
 case_ flavor-from-older-sources 3 "standard/x86_64:docs succeeded (built ${OLD:0:12}, sources ${S4:0:12})" \
   "extra $P4 tesseract-ocr:docs succeeded && jobhist $P4 x86_64/tesseract-ocr:docs $OLD" --pr 'pool/tesseract-ocr#4'
-case_ history-missing 2 "could not read the $P4/standard/x86_64/tesseract-ocr job history (lookup failed)" \
+# One build's job history that cannot be read leaves that build to its results: a
+# green head stays green, the unread build named. Only when none reads is it unknown.
+case_ history-missing 0 "VERDICT: GREEN at the PR head" \
   "rm \$B/jobhist-${P4}_standard_x86_64_tesseract-ocr" --pr 'pool/tesseract-ocr#4'
-case_ history-unparsable 2 "could not read the $P4/standard/x86_64/tesseract-ocr job history (lookup failed)" \
+grep -qF "job history unreadable, judged by its results: standard/x86_64 succeeded" <<<"$LAST" \
+  && pass "history-missing: the unread build is named" || fail "history-missing: $LAST"
+case_ history-unparsable 0 "VERDICT: GREEN at the PR head" \
   "put \$B/jobhist-${P4}_standard_x86_64_tesseract-ocr '<jobhistlist'" --pr 'pool/tesseract-ocr#4'
-case_ history-network 6 "could not read the $P4/standard/x86_64/tesseract-ocr job history (network failure)" \
+case_ history-network 0 "VERDICT: GREEN at the PR head" \
   "put \$B/jobhist-${P4}_standard_x86_64_tesseract-ocr @NET" --pr 'pool/tesseract-ocr#4'
+case_ history-other-older 3 "standard/aarch64 succeeded (built ${OLD:0:12}, sources ${S4:0:12})" \
+  "rm \$B/jobhist-${P4}_standard_x86_64_tesseract-ocr && jobhist $P4 aarch64/tesseract-ocr $OLD" --pr 'pool/tesseract-ocr#4'
+case_ history-none-reads 2 "could not read the $P4 job histories (lookup failed)" \
+  "rm \$B/jobhist-${P4}_standard_x86_64_tesseract-ocr \$B/jobhist-${P4}_standard_aarch64_tesseract-ocr" --pr 'pool/tesseract-ocr#4'
+case_ history-none-reads-network 6 "could not read the $P4 job histories (network failure)" \
+  "put \$B/jobhist-${P4}_standard_x86_64_tesseract-ocr @NET && put \$B/jobhist-${P4}_standard_aarch64_tesseract-ocr @NET" --pr 'pool/tesseract-ocr#4'
 case_ srcmd5-missing 2 "could not read the $P4/tesseract-ocr srcmd5 (lookup failed)" \
   "rm \$B/log-${P4}_tesseract-ocr" --pr 'pool/tesseract-ocr#4'
 case_ srcmd5-unparsable 2 "could not read the $P4/tesseract-ocr srcmd5 (lookup failed)" \
@@ -836,6 +846,14 @@ case_ table-stale-home-leap 0 "STALE — source changed after the pinned revisio
    lst \$B $H:tester:spark foo 5 f5 x.spec m5 && lstrev \$B $H:tester:spark foo 3 f3 x.spec m3" --no-prs
 case_ table-stale-unknown 0 "| SR | 301 | foo | openSUSE:Factory | ⏳ new; STALE UNKNOWN (source lookup failed) |" \
   "stale_fixtures \$B && echo @NET > \$B/list-devel:example_foo" --no-prs
+# One failed lookup is that request's UNKNOWN; every lookup failing is the script's
+# or the host's failure, said once as an error line with the first cause.
+! grep -q "every source lookup failed" <<<"$LAST" && pass "table-stale-unknown: one failure is no error line" \
+  || fail "table-stale-unknown: $LAST"
+case_ table-stale-all-unknown 0 "ERROR: every source lookup failed (7 requests), first: geectl remote list-files" \
+  "stale_fixtures \$B && for f in \$B/list-*; do echo @NET > \$f; done" --no-prs
+case_ summary-stale-all-unknown 0 "ERROR: every source lookup failed (7 requests)" \
+  "stale_fixtures \$B && for f in \$B/list-*; do echo @NET > \$f; done" --summary --no-prs
 case_ table-stale-pinned-unknown 0 "STALE UNKNOWN (pinned revision lookup failed)" \
   "stale_fixtures \$B && rm \$B/list-devel:example_foo_rev_3" --no-prs
 case_ table-source-gone 0 "| SR | 301 | foo | openSUSE:Factory | ⏳ new; source gone: devel:example/foo |" \
