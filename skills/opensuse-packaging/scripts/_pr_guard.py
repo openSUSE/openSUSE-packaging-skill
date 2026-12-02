@@ -8157,10 +8157,10 @@ def fd_target(t, ctx, cwd):
     m = FD_VAR.fullmatch(t)
     if not m:
         return False
-    if m.group(1) in ctx.fd_vars:
-        return True
     vals = substitute(t, ctx, cwd)
-    return bool(vals) and all(v.isdigit() or v == "-" for v in vals)
+    if vals:  # a value the call gives it wins over an allocation
+        return all(v.isdigit() or v == "-" for v in vals)
+    return m.group(1) in ctx.fd_vars
 
 
 def one_command(argv, redirs, stdin, ctx, cwd, depth, lit=(None, None)):

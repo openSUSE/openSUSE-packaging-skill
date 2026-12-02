@@ -13599,5 +13599,19 @@
       "command": "geectl request forward-check --mine --live"
     },
     "cwd": "@PLAIN@"
+  },
+  "harness-fdvar-allocated": {
+    "tool_name": "Bash",
+    "tool_input": {
+      "command": "exec {f}>&2; f=$HOME/.claude/settings.json; echo x >&$f"
+    },
+    "cwd": "@PLAIN@"
+  },
+  "harness-fdvar-allocated-only": {
+    "tool_name": "Bash",
+    "tool_input": {
+      "command": "exec {f}>&2; echo x >&$f; exec {f}>&-"
+    },
+    "cwd": "@PLAIN@"
   }
 }
