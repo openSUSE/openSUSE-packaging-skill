@@ -2497,6 +2497,22 @@ done
 out="$(VC_REALNAME="Vic Env" VC_MAILADDR=vic@a@example.org sc install vci --workdir "$work/ws" 2>&1)"; rc=$?
 [ "$rc" != 0 ] && grep -qF "the changelog identity" <<<"$out" && [ "$(cat "$vcdrop")" = "$before" ] \
   && pass "VC_MAILADDR with two @ is refused" || fail "VC_MAILADDR with two @: rc=$rc $out"
+# CR, backslash, $, the C1 controls U+0085 and U+009B, and U+2028, U+2029 and
+# U+00A0 in a name from the config file; the last three from VC_REALNAME as well.
+for odd in cr:$'\r' backslash:\\ dollar:'$' u0085:$'\xc2\x85' u009b:$'\xc2\x9b' \
+  u2028:$'\xe2\x80\xa8' u2029:$'\xe2\x80\xa9' u00a0:$'\xc2\xa0'; do
+  vcconf "Ann${odd#*:}Odd <ann@example.org>"
+  out="$(sc install vci --workdir "$work/ws" 2>&1)"; rc=$?
+  [ "$rc" != 0 ] && grep -qF "the changelog identity" <<<"$out" && ! grep -qF Odd <<<"$out" \
+    && [ "$(cat "$vcdrop")" = "$before" ] \
+    && pass "a changelog identity with ${odd%%:*} in the name is refused" \
+    || fail "changelog identity with ${odd%%:*}: rc=$rc $out / $(vclines)"
+  case ${odd%%:*} in u2028 | u2029 | u00a0)
+    out="$(VC_REALNAME="Vic${odd#*:}Odd" VC_MAILADDR=vic@example.org sc install vci --workdir "$work/ws" 2>&1)"; rc=$?
+    [ "$rc" != 0 ] && grep -qF "the changelog identity" <<<"$out" && [ "$(cat "$vcdrop")" = "$before" ] \
+      && pass "VC_REALNAME with ${odd%%:*} is refused" || fail "VC_REALNAME with ${odd%%:*}: rc=$rc $out"
+  esac
+done
 rm -f "$FIX/geectl-config" "$work/home/.gitconfig"
 sc uninstall vci > /dev/null
 # import copies the project, its graph and its sessions into the instance.
