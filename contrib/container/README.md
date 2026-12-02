@@ -101,7 +101,9 @@ variables when both are set where you run `install`, else from the `[identity]` 
 set `SKILL_CONTAINER_PATH` to a `PATH` that holds it, or set `VC_REALNAME` and
 `VC_MAILADDR`). It is never taken from git or the OBS
 account, whose address may be another; without one `install` says so and geectl in the
-container falls back to the OBS account. A later `install` takes the current one. It
+container falls back to the OBS account. A later `install` takes the current one, and
+writes the drop-in from its own flags alone: a re-install gives `--workdir`, `--as` and
+`--image` again, or the defaults replace the earlier values. It
 refuses
 until `~/.local/bin/skill-container` is an identical copy of the launcher you
 run, so the update timer and your shell run the code you reviewed. Copy it
@@ -316,8 +318,10 @@ the `read:issue` scope for the pull-request search, and what the agent does with
 src.opensuse.org besides. `image-check` cannot try a login: the build has none. The
 first `geectl gitea whoami` and `geectl request search --creator <you>` in the container
 show whether both logins work. The secret `opensuse-packaging-osc` of the osc image is
-used by nothing now and nothing removes it: once geectl works in the container, remove
-it yourself with `podman secret rm opensuse-packaging-osc`.
+used by the new units for nothing, and `secrets` leaves it alone: the old units name it,
+and until `install` replaces them a restart (the nightly update's among them) fails
+without it. Once every instance is installed and up again and geectl works in the
+container, remove it yourself with `podman secret rm opensuse-packaging-osc`.
 
 ## Limits
 
