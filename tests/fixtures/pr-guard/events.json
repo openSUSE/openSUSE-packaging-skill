@@ -13529,5 +13529,47 @@
       "command": "python3 -c \"print(['foo-bar', 'baz-qux'])\""
     },
     "cwd": "@PLAIN@"
+  },
+  "geectl-maint-wipe": {
+    "tool_name": "Bash",
+    "tool_input": {
+      "command": "geectl build wipe-binaries openSUSE:Maintenance:12345 --all --live"
+    },
+    "cwd": "@PLAIN@"
+  },
+  "geectl-maint-prjconf-clean": {
+    "tool_name": "Bash",
+    "tool_input": {
+      "command": "geectl prjconf clean openSUSE:Maintenance:12345 --live"
+    },
+    "cwd": "@PLAIN@"
+  },
+  "geectl-update-service-trigger": {
+    "tool_name": "Bash",
+    "tool_input": {
+      "command": "geectl service trigger openSUSE:Backports:SLE-15-SP7:Update mypkg --live"
+    },
+    "cwd": "@PLAIN@"
+  },
+  "geectl-update-wipe-arch": {
+    "tool_name": "Bash",
+    "tool_input": {
+      "command": "geectl build wipe-binaries --arch x86_64 openSUSE:Leap:16.0:Update mypkg --live"
+    },
+    "cwd": "@PLAIN@"
+  },
+  "geectl-home-wipe": {
+    "tool_name": "Bash",
+    "tool_input": {
+      "command": "geectl build wipe-binaries home:tester:branches:openSUSE:Backports:SLE-15-SP7:Update mypkg --all --live"
+    },
+    "cwd": "@PLAIN@"
+  },
+  "geectl-home-service-trigger": {
+    "tool_name": "Bash",
+    "tool_input": {
+      "command": "geectl service trigger home:tester:x mypkg --live"
+    },
+    "cwd": "@PLAIN@"
   }
 }

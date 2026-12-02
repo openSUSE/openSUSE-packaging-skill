@@ -501,7 +501,8 @@ status, the session's tools) or nothing but "Forward … to Factory" (read from 
 repository whose title or description breaks the same rules (`tea pulls create`,
 `git-obs pr create`; the title is the headline), or writing into a
 `*:Update` or `*:Maintenance:*` project outside `home:` (a commit, or
-another direct write such as `branch copy-package`, `branch link-package`, `remote delete-package` or a meta write)
+another direct write such as `branch copy-package`, `branch link-package`, `remote delete-package`,
+`build wipe-binaries`, `prjconf clean`, `service trigger` or a meta write)
 or one it cannot place, running a `.sh` file with Python or a `.py` file with a shell, or
 fixed `sleep`s adding up to a minute or more in the call's own commands — not in the
 Monitor tool, a background call or a script the call runs (wait with `obs-wait.py` or
@@ -991,9 +992,8 @@ create must be refused too, the `AI/zzz` create must run, and so must
   printf width or reused format, or a brace expansion is refused as unknown.
 - The maintenance rule reads geectl command lines only, not program code running geectl,
   and covers the direct writes it names. It does not judge `geectl build rebuild-package`,
-  `restart-build`, `abort-build` or `wipe-binaries`, `service trigger`, `prjconf clean`
-  or `request file-add-role`, and there is no geectl leaf for an attribute or pattern
-  write, so those have nothing to judge.
+  `restart-build`, `abort-build` or `request file-add-role`, and there is no geectl leaf
+  for an attribute or pattern write, so those have nothing to judge.
 - The environment rules see the plain forms on the agent's own command line only (behind
   a wrapper such as `timeout`, `nice` or `env` too). A
   login printed by a name the call builds (`${!v}`, `printenv "$v"`), by a program

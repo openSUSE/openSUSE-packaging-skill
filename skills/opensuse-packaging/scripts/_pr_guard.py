@@ -1958,7 +1958,8 @@ def geectl_targets(leaf, pos, opts):
     that take one as a positional (create-project, create-package,
     set-project-meta, set-package-meta, repo-add, repo-remove, delete-package,
     delete-project, undelete-package, undelete-project, upload-file,
-    update-package-meta-from-spec, delete-link, delete-file, lock, unlock), the
+    update-package-meta-from-spec, delete-link, delete-file, lock, unlock) and
+    of build wipe-binaries, prjconf clean and service trigger, the
     --project of meta set, the destination of
     aggregate-package, the project and --target-project of release-package and
     release-project, the --target-project of maintenance-branch and of the
@@ -1989,6 +1990,9 @@ def geectl_targets(leaf, pos, opts):
         "remote delete-file",
         "remote lock",
         "remote unlock",
+        "build wipe-binaries",
+        "prjconf clean",
+        "service trigger",
     ):
         return [pos[0]] if pos else []
     if leaf == "meta set":
