@@ -1475,6 +1475,14 @@ case_ geectl-build-emulated       0 - ""                PR_GUARD_ARCH=amd64
 case_ geectl-maintenance-write    2 maintenance-write "a geectl remote set-project-meta into openSUSE:Maintenance:12345"
 case_ geectl-maintenance-unknown  2 maintenance-unknown "geectl remote set-project-meta to \$PRJ"
 case_ geectl-maintenance-commit   2 maintenance-commit "a geectl commit into openSUSE:Maintenance:12345"
+# A wipe, a prjconf clean and a service trigger write into the project they name; the
+# same into a home: branch pass.
+case_ geectl-maint-wipe             2 maintenance-write "a geectl build wipe-binaries into openSUSE:Maintenance:12345"
+case_ geectl-maint-prjconf-clean    2 maintenance-write "a geectl prjconf clean into openSUSE:Maintenance:12345"
+case_ geectl-update-service-trigger 2 maintenance-write "a geectl service trigger into openSUSE:Backports:SLE-15-SP7:Update"
+case_ geectl-update-wipe-arch       2 maintenance-write "a geectl build wipe-binaries into openSUSE:Leap:16.0:Update"
+case_ geectl-home-wipe              0 - ""
+case_ geectl-home-service-trigger   0 - ""
 # A rebuild, restart or abort names a build, not a write, and is not judged here.
 case_ geectl-rebuild-package      0 - ""
 case_ geectl-restart-build        0 - ""
