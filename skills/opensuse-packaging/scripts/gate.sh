@@ -2432,7 +2432,11 @@ if [ -e "${changes[0]}" ]; then
     if [ -n "$gitbase" ]; then bargs=(ref "$gitbase")
     elif [ -n "$tprj" ] && [ "$tprj" != "$own" ]; then bargs=(target "$tprj" "$tpkg")
     elif [ -z "$own" ] && [ -n "$target" ]; then
-      bargs=(target "${target%%/*}" "$pkg"); [[ $target == */* ]] && bargs[2]=${target#*/}
+      # a checkout without geectl.project names its own project in .osc/_project
+      oown=""; [ -f .osc/_project ] && oown=$(head -n 1 .osc/_project)
+      if [ "${target%%/*}" != "$oown" ]; then
+        bargs=(target "${target%%/*}" "$pkg"); [[ $target == */* ]] && bargs[2]=${target#*/}
+      fi
     fi
     if [ ${#bargs[@]} -gt 0 ] && py validatebase "$log/validate-base" "${bargs[@]}" 2>> "$log/changelog-validate-base.txt"; then
       geectl changelog validate "$log/validate-base/$(basename "$PWD")" "${vargs[@]}" >> "$log/changelog-validate-base.txt" 2>&1

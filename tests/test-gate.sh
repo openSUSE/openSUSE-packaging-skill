@@ -321,6 +321,13 @@ done
 out="$(VALIDATE_ERR="$(verr "$V3")" VALIDATE_BASE_ERR="$(verr "$V3")" TARGET_SPEC=1 FACTORY="$work/factory" PATH="$work/bin:$PATH" bash "$GATE" "$work/v7-osc" --target openSUSE:Factory/foo 2>&1)"
 grep -qF "## changelog-validate: rc=0" <<<"$out" && grep -qF "pre-existing, not judged (also on the base): $V3" <<<"$out" \
   && pass "the target's spec read intact: a finding it has too is not judged" || { fail "target spec read intact"; printf '%s\n' "$out" | sed 's/^/    /'; }
+# A --target that is the checkout's own project (.osc/_project, no geectl.project)
+# is no base: the change may be committed there already.
+cp -a "$work/v7-osc" "$work/v7-own" && printf 'openSUSE:Factory\n' > "$work/v7-own/.osc/_project"
+out="$(VALIDATE_ERR="$(verr "$V7")" VALIDATE_BASE_ERR="$(verr "$V7")" TARGET_SPEC=1 TARGET_EXTRA=foo.obscpio FACTORY="$work/factory" PATH="$work/bin:$PATH" bash "$GATE" "$work/v7-own" --target openSUSE:Factory/foo 2>&1)"
+grep -qF "## changelog-validate: rc=24" <<<"$out" \
+  && pass "--target naming the checkout's own .osc/_project: no base, judged" \
+  || { fail "--target is the own project"; printf '%s\n' "$out" | sed 's/^/    /'; }
 # A local copy is never the base: the committed copy in .osc/sources holding the file
 # (an earlier commit of the change to a home branch) excuses nothing.
 : > "$work/v7-osc/.osc/sources/foo.obscpio"
