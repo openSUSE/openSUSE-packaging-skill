@@ -130,7 +130,8 @@ case_() {
 # Only your own is yours to supersede, by its id with --supersede; someone
 # else's is theirs to revoke. The FORWARD command never prompts.
 FWD_CLOSED='VERDICT: FORWARD - stranded devel update (devel already has a newer version than openSUSE:Factory): the forward needs a devel→Factory request, filed after the forward check — report the update as ready to forward and stop'
-FWD_FILE_LEAP='run: geectl request file --source-project devel:example --source-package foo --target-project openSUSE:Leap:16.0 --target-package foo --description "<short message>" --changes-entry "<short message>" --live'
+FWD_FILE_LEAP='run: geectl request file --source-project devel:example --source-package foo --target-project openSUSE:Leap:16.0 --target-package foo --description "<short message>" --changes-entry "<short message>" --without-cleanup --live'
+FWD_REFILE_LEAP='run: geectl request refile --source-project devel:example --source-package foo --target-project openSUSE:Leap:16.0 --target-package foo --description "<short message>" --changes-entry "<short message>" --supersede 1375014 --without-cleanup --live'
 Q_OUT_LEAP="--target-project openSUSE:Leap:16.0 --target-package foo --type submit --state new --state review --source-project devel:example"
 Q_DEC_LEAP="--target-project openSUSE:Leap:16.0 --target-package foo --type submit --state declined --source-project devel:example"
 case_ declined-own 4 "-> 1375013 is yours: a refile would supersede it; a request targeting openSUSE:Factory is filed only after the forward check, so it stays listed as open" ":"
@@ -155,6 +156,8 @@ case_ no-declined 4 "$FWD_CLOSED" "srch \"\$Q_DEC\" '{\"requests\": []}'"
 # A non-Factory target still gets the exact filing command: the refusal is
 # Factory's, not the command's.
 case_ leap-forward 4 "$FWD_FILE_LEAP" "put \$B/cat-openSUSE:Leap:16.0_foo_foo.spec 'Version: 1.0' && srch \"$Q_OUT_LEAP\" '{\"requests\": []}' && srch \"$Q_DEC_LEAP\" '{\"requests\": []}'" 1.1 --target-project openSUSE:Leap:16.0
+# Its source is a devel project, which cleanup would delete on accept: the command keeps it.
+case_ leap-refile-own 4 "$FWD_REFILE_LEAP" "put \$B/cat-openSUSE:Leap:16.0_foo_foo.spec 'Version: 1.0' && srch \"$Q_OUT_LEAP\" '{\"requests\": []}' && srch \"$Q_DEC_LEAP\" '{\"requests\": [{\"id\": 1375014, \"creator\": \"tester\", \"state\": {\"name\": \"declined\", \"when\": \"2026-09-22T10:00:00\"}, \"actions\": [{\"type\": \"submit\", \"source_project\": \"devel:example\", \"source_package\": \"foo\", \"target_project\": \"openSUSE:Leap:16.0\", \"target_package\": \"foo\"}], \"reviews\": []}]}'" 1.1 --target-project openSUSE:Leap:16.0
 
 # The anchored queries are read against the devel and target projects, and
 # the outgoing one is filtered to devel sources. The target-agnostic sweep
