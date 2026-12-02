@@ -950,8 +950,11 @@ cmd_install() {
 	printf '%s\n' "$workdir" "$inside" "$image" >"$statefile"
 	systemctl --user daemon-reload >/dev/null ||
 		die "systemd would not reload: the files of $inst are written and not loaded yet; run install again"
-	[ -n "$vc" ] ||
+	if [ -z "$vc" ] && command -v geectl >/dev/null; then
 		echo "no changelog identity found: geectl in $inst falls back to the OBS account. Set name and email under [identity] in ~/.config/geectl/config.toml, or VC_REALNAME and VC_MAILADDR, and run install again"
+	elif [ -z "$vc" ]; then
+		echo "no changelog identity found: no geectl on the launcher's PATH ($PATH) reads its config file, so geectl in $inst falls back to the OBS account. Set SKILL_CONTAINER_PATH to a PATH that holds geectl, or VC_REALNAME and VC_MAILADDR, and run install again"
+	fi
 	echo "$inst is installed: work directory $workdir, mounted at $inside"
 }
 # Starts the unit and waits until the server has loaded both guard plugins;
