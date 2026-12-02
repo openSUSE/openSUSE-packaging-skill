@@ -2175,22 +2175,25 @@ def geectl_devel_cleanup(run, ctx, cwd):
                 block("cleanup-devel-source", f"geectl {leaf} from {src}")
 
 
-def geectl_submit_operands(run):
+def geectl_submit_operands(run, ctx, cwd):
     """The operands of each submit a command files, as [source project,
     source package, target project, target package]: geectl request file and
     refile take them as --source-project, --source-package, --target-project
-    and --target-package. Empty when it files none."""
+    and --target-package, a source not named from the working copy as
+    pull-request submit does. Empty when it files none."""
     leaf, args = geectl_sub(run)
     if leaf not in GEETL_SUBMITS:
         return []
     opts, _pos = geectl_args(leaf, args)
 
-    def val(k):
-        return [v for kk, v in opts if kk == k]
+    def val(k, what=None):
+        named = [v for kk, v in opts if kk == k]
+        held = what and checkout_package(ctx, cwd, what)
+        return named or ([held] if held else [])
 
     src, pkg, dst = (
-        val("--source-project"),
-        val("--source-package"),
+        val("--source-project", "project"),
+        val("--source-package", "package"),
         val("--target-project"),
     )
     if not src or not pkg or not dst:
@@ -2214,7 +2217,7 @@ def geectl_target(run, ctx, cwd):
     as the package's devel project: a sweep through a project lists its
     aggregates, links and siblings' packages, and an SR filed to it for one of
     those goes to the wrong project."""
-    for words in geectl_submit_operands(run):
+    for words in geectl_submit_operands(run, ctx, cwd):
         if len(words) >= 3:
             dsts, pkgs = [words[2]], [words[3] if len(words) > 3 else words[1]]
         elif words:
@@ -2232,7 +2235,7 @@ def geectl_link(run, ctx, cwd):
     copy in another project, filed to the devel project). A link within the
     branch's own project is its own source."""
     leaf = geectl_sub(run)[0]
-    for words in geectl_submit_operands(run):
+    for words in geectl_submit_operands(run, ctx, cwd):
         if len(words) >= 3:
             srcs, pkgs, dsts = [words[0]], [words[1]], [words[2]]
         elif words:
@@ -3158,7 +3161,7 @@ def geectl_home_factory(run, ctx, cwd):
 def geectl_forwards(run, ctx, cwd):
     """accept_forward's rules on a submit to Factory from outside home:."""
     leaf = geectl_sub(run)[0]
-    for words in geectl_submit_operands(run):
+    for words in geectl_submit_operands(run, ctx, cwd):
         to = [d for d in spellings(words[2], ctx, cwd)] if len(words) >= 3 else [None]
         if 0 < len(words) < 3:
             to = spellings(words[0], ctx, cwd)
@@ -3187,7 +3190,7 @@ def geectl_prefetch(run, ctx, cwd):
     query is always ?expand=1."""
     query = "?expand=1"
     paths = []
-    for words in geectl_submit_operands(run):
+    for words in geectl_submit_operands(run, ctx, cwd):
         dsts = spellings(words[2], ctx, cwd) if len(words) >= 3 else []
         for src, pkg in geectl_sources(words, ctx, cwd):
             if not src or not pkg or not PKG_NAME.fullmatch(pkg):
@@ -5035,7 +5038,7 @@ def gate_submit(run, ctx, cwd):
     if leaf not in GEETL_SUBMITS:
         return
     query = "?expand=1"  # request file names no revision
-    for words in geectl_submit_operands(run):
+    for words in geectl_submit_operands(run, ctx, cwd):
         # Factory takes no --no-entry stamp; a target geectl picks itself may be Factory
         dst = words[2] if len(words) >= 3 else words[0] if words else None
         dsts = spellings(dst, ctx, cwd) if dst else []

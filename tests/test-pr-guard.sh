@@ -1457,6 +1457,13 @@ done
 # its source the working copy; on the Gitea arm it files a PR and is not.
 case_ prsubmit-home-factory  2 devel-first "geectl request file from $h:tester:spark to openSUSE:Factory"
 case_ prsubmit-no-entry      2 request-no-message "geectl request file without --changes-entry"
+# request file without --source-project takes its source from the working copy too, and
+# is judged as such; outside one it names no source and geectl refuses it.
+case_ prsubmit-home-devel        2 request-link "$h:tester:spark/python-streamdeck is a _link to hardware/python-streamdeck, not to devel:languages:python"
+case_ rfile-checkout-link        2 request-link "$h:tester:spark/python-streamdeck is a _link to hardware/python-streamdeck, not to devel:languages:python"
+case_ rfile-checkout-home-devel  0 - ""
+case_ rfile-named-home-devel     0 - ""
+ask_ rfile-no-checkout-devel     cleanup-devel-source "geectl request file: its source is unknown"
 used="$used prsubmit-gitea "
 out="$(ev prsubmit-gitea | python3 "$GUARD" 2>&1)"
 ! grep -qE 'devel-first|request-no-message|cleanup-devel-source' <<<"$out" && pass "a Gitea pull-request submit is not judged as a request file" \
