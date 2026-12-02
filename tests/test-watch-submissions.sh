@@ -199,6 +199,9 @@ rm "$FIX/whoami-fails"
 echo '{"pull_requests": [{"reference": 5}]}' > "$FIX/gitea.json"
 run 0 "! gitea leg unavailable this run"
 ! grep -q "RESOLVE PR" <<<"$LAST" && pass "odd PR entry: no RESOLVE PR" || fail "odd PR entry: $LAST"
+echo '{"pull_requests": {}}' > "$FIX/gitea.json"
+run 0 "! gitea leg unavailable this run"
+! grep -q "RESOLVE PR" <<<"$LAST" && pass "pull_requests not a list: no RESOLVE PR" || fail "pull_requests not a list: $LAST"
 
 echo "---"; [ "$fails" = 0 ] && echo "all watch-submissions checks passed" || echo "$fails FAILED"
 exit $((fails > 0))
