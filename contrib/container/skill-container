@@ -983,15 +983,57 @@ start_wait() {
 	trap - INT TERM HUP
 }
 # The image leaves experimental and compaction to the settings file, the one
-# layer below /etc/opencode you edit: up gives it the container's defaults for
-# what it lacks, and keeps what it has.
-upconf='
-(if has("experimental") then . else .experimental = {subagent_depth: 2, automations: true} end)
-| (if has("compaction") then . else .compaction = {auto: true, background: true} end)
-| (if $m == "" then . else .model = $m end)
+# layer below /etc/opencode you edit: up gives it each of the container's
+# defaults it lacks, inside its own objects too, and keeps what it sets. An
+# empty file is {}. Ends with 4 on a file that is no plain JSON object, which
+# stays as it is, and with 3 on a symlink or what is no regular file. The new
+# file, with the old one's mode, is renamed over it, and only when it differs.
+setprog='
+import json, os, stat, sys, tempfile
+path, model = sys.argv[1], sys.argv[2]
+try:
+    st = os.lstat(path)
+except FileNotFoundError:
+    st = None
+if st and not stat.S_ISREG(st.st_mode):
+    sys.exit(3)
+data = b""
+if st:
+    with open(os.open(path, os.O_RDONLY | os.O_NOFOLLOW), "rb") as f:
+        data = f.read()
+try:
+    old = json.loads(data) if data.strip() else {}
+except ValueError:
+    sys.exit(4)
+if not isinstance(old, dict):
+    sys.exit(4)
+new = json.loads(json.dumps(old))
+for key, defaults in (("experimental", {"subagent_depth": 2, "automations": True}),
+                      ("compaction", {"auto": True, "background": True})):
+    if new.get(key) is None:
+        new[key] = {}
+    if isinstance(new[key], dict):
+        for k, v in defaults.items():
+            new[key].setdefault(k, v)
+if model:
+    new["model"] = model
+if st and data.strip() and new == old:
+    sys.exit(0)
+umask = os.umask(0o022)
+os.umask(umask)
+fd, tmp = tempfile.mkstemp(dir=os.path.dirname(path), prefix=".opencode.json.")
+try:
+    os.fchmod(fd, stat.S_IMODE(st.st_mode) if st else 0o666 & ~umask)
+    with open(fd, "w", encoding="utf-8") as f:
+        json.dump(new, f, indent=2, ensure_ascii=False)
+        f.write("\n")
+    os.replace(tmp, path)
+except BaseException:
+    os.unlink(tmp)
+    raise
 '
 cmd_up() {
-	local model='' out='' json
+	local model='' out='' rc=0
 	while (($#)); do
 		case $1 in
 		--model)
@@ -1008,9 +1050,13 @@ cmd_up() {
 		podman secret exists "$name-$s" || die "no secret $name-$s: run 'skill-container secrets' first"
 	done
 	mkdir -p "$userconf"
-	[ -s "$userconf/opencode.json" ] || echo '{}' >"$userconf/opencode.json"
-	json=$(jq --arg m "$model" "$upconf" "$userconf/opencode.json") || die "not JSON: $userconf/opencode.json"
-	printf '%s\n' "$json" >"$userconf/opencode.json"
+	python3 -I -c "$setprog" "$userconf/opencode.json" "$model" || rc=$?
+	case $rc in
+	0) ;;
+	3) die "refusing $userconf/opencode.json: it is a symlink or no regular file; up leaves it as it is" ;;
+	4) echo "skill-container: up added no defaults (automations, background compaction) to $userconf/opencode.json, which is not plain JSON${model:+, nor the --model choice}: add \"automations\": true under \"experimental\" and \"background\": true under \"compaction\" yourself" >&2 ;;
+	*) die "cannot write $userconf/opencode.json" ;;
+	esac
 	# The server asks every client for a password; it was created on the first
 	# start by ensure_password and keeps that value afterwards.
 	ensure_password

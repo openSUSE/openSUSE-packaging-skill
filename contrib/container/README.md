@@ -278,9 +278,12 @@ own.
 
 The `opencode.json` there is the one layer of the server's configuration you edit,
 below the image's `/etc/opencode`, which outranks it. So that it can decide them, the
-image sets neither `experimental` nor `compaction`, and `up` adds what the file lacks:
+image sets neither `experimental` nor `compaction`, and `up` adds each of these settings
+the file lacks, inside an object the file already has as well, and changes none it sets:
 `"experimental": {"subagent_depth": 2, "automations": true}` and
-`"compaction": {"auto": true, "background": true}`. opencode reads the whole
+`"compaction": {"auto": true, "background": true}`. An empty file gets them all; a file
+that is not plain JSON (comments, say) is left as it is, and `up` says which two to add
+by hand. opencode reads the whole
 `experimental` object from that file, so keep `subagent_depth` at 2 there: the update
 playbook starts its review agent one level deeper. An automation is an agent prompt the
 server runs on a schedule, unattended, with the container's stored logins. The container's

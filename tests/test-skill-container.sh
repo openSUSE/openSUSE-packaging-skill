@@ -2577,6 +2577,60 @@ out="$(sc import valg --from "$work/from" --memory "$work/mem-mixed/memory.json"
 [ "$rc" != 0 ] && grep -qF "with entities and relations only" <<<"$out" && [ -z "$(ls -A "$work/valws")" ] \
   && pass "import refuses a bad graph before copying" || fail "import with a bad graph: rc=$rc $out"
 sc down valg > /dev/null
+# up and the settings file: each missing default goes in, inside the file's own
+# objects too; what the file sets, an explicit false included, stays.
+cfg="$work/config/skill-container/$N/opencode.json"
+mv "$cfg" "$work/cfg.kept"
+upcfg() { : > "$FIX/systemctl-calls"; out="$(sc up valg 2>&1)"; rc=$?; sc down valg > /dev/null; }
+printf '%s\n' '{"experimental": {"automations": false}, "compaction": {"auto": false}}' > "$cfg"
+upcfg
+[ "$rc" = 0 ] && [ "$(jq -c . "$cfg")" \
+  = '{"experimental":{"automations":false,"subagent_depth":2},"compaction":{"auto":false,"background":true}}' ] \
+  && pass "up fills the missing keys inside experimental and compaction and keeps an explicit false" \
+  || fail "up and a partial settings file: rc=$rc $(cat "$cfg")"
+# A file that holds every default keeps its bytes and its time.
+printf '%s' '{"compaction":{"background":true,"auto":true},"experimental":{"automations":true,"subagent_depth":2}}' > "$cfg"
+cp "$cfg" "$work/cfg.same"; touch -d 2020-01-01 "$cfg"; t0="$(stat -c %Y "$cfg")"
+upcfg
+[ "$rc" = 0 ] && cmp -s "$cfg" "$work/cfg.same" && [ "$(stat -c %Y "$cfg")" = "$t0" ] \
+  && pass "up leaves a settings file that holds every default untouched" \
+  || fail "up rewrote a settings file that needed no change: rc=$rc $(cat "$cfg")"
+# A change goes into a new file renamed over the old one, with its mode.
+printf '{}\n' > "$cfg"; chmod 600 "$cfg"; i0="$(stat -c %i "$cfg")"
+upcfg
+[ "$rc" = 0 ] && [ "$(stat -c %a "$cfg")" = 600 ] && [ "$(stat -c %i "$cfg")" != "$i0" ] \
+  && jq -e '.experimental.automations and .compaction.background' "$cfg" > /dev/null \
+  && [ -z "$(compgen -G "${cfg%/*}/.opencode*")" ] \
+  && pass "up writes the settings file through a renamed new file and keeps its mode" \
+  || fail "up's write of the settings file: rc=$rc $(stat -c '%a %i' "$cfg") $i0 $(ls -A "${cfg%/*}")"
+# A symlink, or what is no file, stays as it is and nothing starts.
+rm "$cfg"; printf '{}\n' > "$work/cfg.target"; ln -s "$work/cfg.target" "$cfg"
+upcfg
+[ "$rc" != 0 ] && grep -qF "refusing $cfg: it is a symlink" <<<"$out" && [ -L "$cfg" ] \
+  && [ "$(cat "$work/cfg.target")" = '{}' ] && ! grep -q '^start ' "$FIX/systemctl-calls" \
+  && pass "up refuses a settings file that is a symlink and writes through none" \
+  || fail "up and a symlinked settings file: rc=$rc $out / $(cat "$work/cfg.target")"
+rm "$cfg"; mkdir "$cfg"
+upcfg
+[ "$rc" != 0 ] && grep -qF "refusing $cfg: it is a symlink or no regular file" <<<"$out" && [ -d "$cfg" ] \
+  && pass "up refuses a settings file that is no regular file" || fail "up and a directory as the settings file: rc=$rc $out"
+rmdir "$cfg"
+# A file with comments is left as it is, up says which settings to add, and starts.
+printf '// mine\n{"model": "a/b"}\n' > "$cfg"; cp "$cfg" "$work/cfg.same"
+upcfg
+[ "$rc" = 0 ] && cmp -s "$cfg" "$work/cfg.same" && grep -qF "valg is up" <<<"$out" \
+  && [ "$(grep -c 'not plain JSON' <<<"$out")" = 1 ] \
+  && grep 'not plain JSON' <<<"$out" | grep -qF '"automations": true under "experimental"' \
+  && grep 'not plain JSON' <<<"$out" | grep -qF '"background": true under "compaction"' \
+  && pass "up leaves a settings file with comments as it is, names the settings to add and starts" \
+  || fail "up and a settings file with comments: rc=$rc $out / $(cat "$cfg")"
+# An empty or a blank file is {}.
+printf ' \n\t\n' > "$cfg"
+upcfg
+[ "$rc" = 0 ] && jq -e '.experimental == {subagent_depth: 2, automations: true} and .compaction == {auto: true, background: true}' \
+  "$cfg" > /dev/null \
+  && pass "up gives a blank settings file the defaults" || fail "up and a blank settings file: rc=$rc $(od -c "$cfg" | head -3)"
+rm -f "$cfg" "$work/cfg.same" "$work/cfg.target"; mv "$work/cfg.kept" "$cfg"
 : > "$FIX/opencode-calls"; oc0=0
 # A locale widens a-z to accented letters: the launcher checks, and runs its
 # commands, in C whatever the caller's is.
