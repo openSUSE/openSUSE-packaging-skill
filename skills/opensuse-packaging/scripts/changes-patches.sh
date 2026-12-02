@@ -146,9 +146,8 @@ elif oscwc or gwc:
             def attr(name, _tag=tag):
                 mm = re.search(rf'\b{name}="([^"]*)"', _tag)
                 return mm.group(1) if mm else ""
-            tprj, tpkg, trev = attr("project"), attr("package"), attr("rev")
-            if not tprj or not tpkg:
-                return "FAILED"
+            # a _link that names no project or package keeps the linking one's
+            tprj, tpkg, trev = attr("project") or p, attr("package") or k, attr("rev")
             got = list_files(tprj, tpkg, trev or None)
             if got is None or got == "FAILED":
                 return got

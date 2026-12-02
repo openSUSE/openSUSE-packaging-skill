@@ -888,7 +888,7 @@ def listing(prj, pkg, rev=None, errors=None):
                 rev = entries[0].get("rev")
                 if rev is not None:
                     rev = str(rev)
-    depth = 0
+    depth, cprj, cpkg = 0, prj, pkg
     while tag is not None and depth < 5:
         depth += 1
 
@@ -896,14 +896,13 @@ def listing(prj, pkg, rev=None, errors=None):
             mm = re.search(rf'\b{name}="([^"]*)"', _tag)
             return mm.group(1) if mm else ""
 
-        tprj, tpkg, trev = attr("project"), attr("package"), attr("rev")
-        if not tprj or not tpkg:
-            errors.append(f"{prj}/{pkg}: a _link without a target: {tag}")
-            return LOOKUP_FAILED
+        # a _link that names no project or package keeps the linking one's
+        tprj, tpkg, trev = attr("project") or cprj, attr("package") or cpkg, attr("rev")
         traw = _raw_files(tprj, tpkg, trev or None, errors)
         if traw is None or traw is LOOKUP_FAILED:
             return traw
         tfiles, tag = traw
+        cprj, cpkg = tprj, tpkg
         merged = {n: m for n, m in tfiles if n != "_link"}
         merged.update({n: m for n, m in files if n != "_link"})
         files = frozenset(merged.items())

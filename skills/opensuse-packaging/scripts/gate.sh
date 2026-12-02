@@ -240,13 +240,13 @@ def remote_files(prj, pkg, rev=None, first=None):
             mm = re.search(rf'\b{name}="([^"]*)"', _tag)
             return mm.group(1) if mm else ""
 
-        tprj, tpkg, trev = attr("project"), attr("package"), attr("rev")
-        if not tprj or not tpkg:
-            return None
+        # a _link that names no project or package keeps the linking one's
+        tprj, tpkg, trev = attr("project") or prj, attr("package") or pkg, attr("rev")
         traw = _raw_files(tprj, tpkg, trev or None)
         if traw is None:
             return None
         tfiles, tag = traw
+        prj, pkg = tprj, tpkg
         merged = {n: m for n, m in tfiles.items() if n != "_link"}
         merged.update({n: m for n, m in files.items() if n != "_link"})
         files = merged

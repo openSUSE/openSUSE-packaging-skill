@@ -236,13 +236,13 @@ def tree(prj, pkg, rev=None):
         raise
     files = {(f.get("name"), f.get("md5")) for f in payload.get("files", [])}
     tag = link_tag(prj, pkg) if any(n == "_link" for n, _ in files) else None
-    depth = 0
+    depth, cprj, cpkg = 0, prj, pkg
     while tag is not None and depth < 5:
         depth += 1
-        tprj, tpkg = link_attr(tag, "project"), link_attr(tag, "package")
+        # a _link that names no project or package keeps the linking one's
+        tprj = link_attr(tag, "project") or cprj
+        tpkg = link_attr(tag, "package") or cpkg
         trev = link_attr(tag, "rev")
-        if not tprj or not tpkg:
-            raise Lookup(f"unreadable _link in {prj}/{pkg}", False)
         tcmd = ["remote", "list-files", tprj, tpkg]
         if trev:
             tcmd += ["--rev", trev]
@@ -257,6 +257,7 @@ def tree(prj, pkg, rev=None):
         merged = {n: m for n, m in tfiles if n != "_link"}
         merged.update({n: m for n, m in files if n != "_link"})
         files = set(merged.items())
+        cprj, cpkg = tprj, tpkg
     if tag is not None:
         raise Lookup(f"link chain deeper than 5 in {prj}/{pkg}", False)
     srcmd5 = None

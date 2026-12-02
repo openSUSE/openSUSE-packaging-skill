@@ -844,6 +844,11 @@ case_ table-stale-home 0 "STALE — source changed after the pinned revision: th
 case_ table-stale-home-leap 0 "STALE — source changed after the pinned revision: geectl request refile --source-project $H:tester:spark --source-package foo --target-project openSUSE:Leap:16.0 --target-package foo --description MSG --changes-entry MSG --supersede 301 --live |" \
   "stale_fixtures \$B && sed -i 's|\"source_project\": \"devel:example\", \"source_package\": \"foo\"|\"source_project\": \"$H:tester:spark\", \"source_package\": \"foo\"| ' \$(spath \"$Q_OPEN\") && sed -i 's|\"target_project\": \"openSUSE:Factory\"|\"target_project\": \"openSUSE:Leap:16.0\"|' \$(spath \"$Q_OPEN\") &&
    lst \$B $H:tester:spark foo 5 f5 x.spec m5 && lstrev \$B $H:tester:spark foo 3 f3 x.spec m3" --no-prs
+# A _link naming only its project links the same package name there.
+case_ table-stale-link-no-package 0 "| SR | 301 | foo |" \
+  "stale_fixtures \$B && put \$B/cat-devel:example_baz__link '<link project=\"devel:base\"/>'" --no-prs
+! grep -qE '\| 303 \|.*STALE' <<<"$LAST" && pass "table-stale-link-no-package: the relinked request is current" \
+  || fail "table-stale-link-no-package: $LAST"
 case_ table-stale-unknown 0 "| SR | 301 | foo | openSUSE:Factory | ⏳ new; STALE UNKNOWN (source lookup failed) |" \
   "stale_fixtures \$B && echo @NET > \$B/list-devel:example_foo" --no-prs
 # One failed lookup is that request's UNKNOWN; every lookup failing is the script's
