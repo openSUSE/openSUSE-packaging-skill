@@ -22,10 +22,9 @@
 #   DIR          package checkout (default .)
 #   --entries N  entries the submission adds vs the target (`geectl changelog
 #                validate` and changes-patches, default 1); a header or order
-#                finding (V5) validate makes in an older entry, or a file-level
-#                one a run over the
-#                target's files (read from OBS) has too, is printed as
-#                pre-existing, not judged
+#                finding (V5) validate makes in an older entry, or a file-level or
+#                end-of-file one a run over the target's files (read from OBS)
+#                has too, is printed as pre-existing, not judged
 #   --amend-top  the .changes top entry is yours and still unaccepted (changes-guard)
 #   --squash-mine  the new top entry folds the run of your own unaccepted entries
 #                under it into one, when the user asks for it (changes-guard)
@@ -1855,20 +1854,31 @@ def findings(out):
     return found
 
 
-def oldentries(out, entries, baseout=""):
+def oldentries(out, entries, baseout="", basedir=""):
     # 0 when no finding `geectl changelog validate` wrote to OUT is the
     # change's own: a V5 one about an older entry's own header or order, in
     # an entry older than the newest ENTRIES of its .changes, is not judged
     # (old entries are never rewritten), but one there that compares with
-    # the target or is about the file's end is; one with no entry line (line 0, or a file other than a
-    # .changes) is not judged only when the validate run of the base tree in
-    # BASEOUT reports it too, but V2 (no entry differs from the target)
+    # the target is. One about the end of a .changes is not judged when the
+    # base tree's run (BASEOUT, its files in BASEDIR) reports it too, at any
+    # line, and that copy ends in no fewer blank lines. One with no entry line
+    # (line 0, or a file other than a .changes) is not judged when the base
+    # tree's run reports it too, but V2 (no entry differs from the target)
     # always is. Prints those. 1 otherwise, or when the findings cannot all
     # be read.
     found = findings(out)
     if found is None:
         return 1
     base = set(findings(baseout) or []) if baseout else set()
+    baseends = {(n, r, m) for n, _, r, m in base if m.endswith("at end of file")}
+
+    def blanks(path):
+        try:
+            text = open(path, encoding="utf-8", errors="replace").read()
+        except OSError:
+            return None
+        return len(text) - len(text.rstrip("\n"))
+
     bounds, old, judged = {}, [], []
     for f in found:
         name, line, rule, msg = f
@@ -1886,6 +1896,9 @@ def oldentries(out, entries, baseout=""):
             own = rule == "V5" and "target" not in msg
             if own and bound is not None and line >= bound and not (prev and int(prev.group(1)) < bound):
                 old.append(("in an older entry", f))
+            elif (name, rule, msg) in baseends and basedir and None not in (blanks(name), blanks(os.path.join(basedir, name))) \
+                    and blanks(name) <= blanks(os.path.join(basedir, name)):
+                old.append(("also on the base", f))
             else:
                 judged.append(f)
         elif f in base and rule != "V2":
@@ -2421,7 +2434,8 @@ if [ -e "${changes[0]}" ]; then
     if [ ${#bargs[@]} -gt 0 ] && py validatebase "$log/validate-base" "${bargs[@]}" 2>> "$log/changelog-validate-base.txt"; then
       geectl changelog validate "$log/validate-base/$(basename "$PWD")" "${vargs[@]}" >> "$log/changelog-validate-base.txt" 2>&1
     fi
-    ! py oldentries "$log/changelog-validate.txt" "$entries" "$log/changelog-validate-base.txt" >> "$log/changelog-validate.txt" || rc=0
+    ! py oldentries "$log/changelog-validate.txt" "$entries" "$log/changelog-validate-base.txt" "$log/validate-base/$(basename "$PWD")" \
+      >> "$log/changelog-validate.txt" || rc=0
   fi
   show changelog-validate $rc "$log/changelog-validate.txt"
   guard=(); [ -n "$amend" ] && guard+=(--amend-top "$amend"); [ -n "$squash" ] && guard+=(--squash-mine "$squash")

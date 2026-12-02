@@ -262,6 +262,31 @@ for v in "foo.changes:$((oh - 1)): V11: an older entry differs from the target b
     && pass "an older entry's V11 (${v#*V11: }): judged, changelog-validate red" \
     || { fail "old-entry V11 judged: $v"; printf '%s\n' "$out" | sed 's/^/    /'; }
 done
+# The end of the .changes: not judged when the target's copy gives the same
+# finding (at its own line) and ends in no fewer blank lines; judged without
+# a target base, or when the change adds blank lines.
+TB="V11: trailing blank line(s) at end of file"
+tb() { out="$(VALIDATE_ERR="$(verr "foo.changes:$(wc -l < "$1/foo.changes"): $TB")" FACTORY="$work/factory" PATH="$work/bin:$PATH" "${@:2}" bash "$GATE" "$1" --target openSUSE:Factory/foo 2>&1)"; }
+tb "$work/old-hdr" env TARGET_SPEC=1 VALIDATE_BASE_ERR="$(verr "foo.changes:6: $TB")"
+grep -qF "## changelog-validate: rc=0" <<<"$out" && grep -qF "pre-existing, not judged (also on the base): foo.changes:$lastl: $TB" <<<"$out" \
+  && pass "trailing blank lines the target's .changes has too: not judged, named" \
+  || { fail "trailing blank in the target"; printf '%s\n' "$out" | sed 's/^/    /'; }
+tb "$work/old-hdr" env TARGET_SPEC=1
+grep -qF "## changelog-validate: rc=24" <<<"$out" \
+  && pass "trailing blank lines the target lacks: judged" || { fail "trailing blank, target lacks it"; printf '%s\n' "$out" | sed 's/^/    /'; }
+tb "$work/old-hdr" env VALIDATE_BASE_ERR="$(verr "foo.changes:6: $TB")"
+grep -qF "## changelog-validate: rc=24" <<<"$out" \
+  && pass "trailing blank lines, the target unreadable: judged" || { fail "trailing blank, target read fails"; printf '%s\n' "$out" | sed 's/^/    /'; }
+cp -a "$work/old-hdr" "$work/tb-more" && echo >> "$work/tb-more/foo.changes"
+tb "$work/tb-more" env TARGET_SPEC=1 VALIDATE_BASE_ERR="$(verr "foo.changes:6: $TB")"
+grep -qF "## changelog-validate: rc=24" <<<"$out" \
+  && pass "more trailing blank lines than the target's: judged" || { fail "trailing blank, more than the target"; printf '%s\n' "$out" | sed 's/^/    /'; }
+mkdir -p "$work/tb-own" && cp "$work/old-hdr/foo.spec" "$work/old-hdr/foo.changes" "$work/tb-own/" \
+  && ( cd "$work/tb-own" && g init -q -b main && git config geectl.project openSUSE:Factory && git config geectl.package foo \
+  && g add . && g commit -qm co ) || fail "could not build the own-project fixture"
+tb "$work/tb-own" env TARGET_SPEC=1 VALIDATE_BASE_ERR="$(verr "foo.changes:6: $TB")"
+grep -qF "## changelog-validate: rc=24" <<<"$out" \
+  && pass "trailing blank lines, the checkout's own project is the target: judged" || { fail "trailing blank, own project"; printf '%s\n' "$out" | sed 's/^/    /'; }
 V11OLD="foo.changes:$oh: V11: a blank line must separate the header from the bullets"
 out="$(VALIDATE_ERR="$(verr "$V11OLD" "foo.changes:3: V11: a blank line must separate the header from the bullets")" FACTORY="$work/factory" PATH="$work/bin:$PATH" bash "$GATE" "$work/old-hdr" 2>&1)"
 grep -qF "## changelog-validate: rc=24" <<<"$out" \
