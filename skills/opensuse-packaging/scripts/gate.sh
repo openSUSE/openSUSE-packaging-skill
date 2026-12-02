@@ -18,7 +18,7 @@
 #                [--git-base REF] [--build-log FILE] [--cleaner-deviation REASON]
 #                [--no-entry REASON] [--full]
 #        gate.sh [DIR] --review FILE
-#        gate.sh [DIR] --obs-build [--repos REGEX] [--arches REGEX]
+#        gate.sh [DIR] --obs-build [--repos REGEX] [--arches REGEX] [--target PRJ[/PKG]]
 #   DIR          package checkout (default .)
 #   --entries N  entries the submission adds vs the target (`geectl changelog
 #                validate` and changes-patches, default 1); a header or order
@@ -94,6 +94,10 @@
 #                is not judged (one it excludes is). The stamp records the repos
 #                judged, the green ones --repos added, whether a Tumbleweed build
 #                succeeded, and the PRE-EXISTING ones
+#   --target PRJ[/PKG]  with --obs-build: the package a red is compared with when
+#                the checkout has no link and its stamp names no other
+#                package (a branch whose _link was removed); another
+#                project than the checkout's
 #   --repos REGEX  with --obs-build: also judge the repos whose name matches
 #                (re.search), when the user says another target matters
 #   --arches REGEX  with --obs-build: also judge the arches that match
@@ -735,7 +739,7 @@ def link_bound(prj, pkg, origin):
     return bound or None
 
 
-def obsbuild(path, d, prj, pkg, tmp, outdir, summary, repos="", arches=""):
+def obsbuild(path, d, prj, pkg, tmp, outdir, summary, repos="", arches="", given=""):
     # the judged set is obs-wait.py's too: _obs_scope.py sits beside build-summary.sh
     sys.path.insert(0, os.path.dirname(os.path.abspath(summary)))
     import _obs_scope as scope
@@ -852,6 +856,12 @@ def obsbuild(path, d, prj, pkg, tmp, outdir, summary, repos="", arches=""):
         tp, _, tk = (st.get("target") or "").partition("/")
         if tp and (tp, tk or pkg) != (prj, pkg):
             ref = (tp, tk or pkg)
+    if given and ref:
+        print("note: --target %s is not consulted: the reds are compared with %s/%s, the %s"
+              % (given, ref[0], ref[1], "link origin" if origin else "stamp's target"))
+    elif given:
+        tp, _, tk = given.partition("/")
+        ref = (tp, tk or pkg)
     theirs, tdet, ores = {}, {}, {}
     if origin and any(e[5] != "succeeded" for e in entries):
         text, err = geectl_run(["build", "results", ref[0], "--package", ref[1], "--multibuild"])
@@ -2007,7 +2017,7 @@ dir=.; entries=1; amend=""; squash=""; target=""; gitbase=""; buildlogs=(); devi
 obsbuild=0; repos=""; arches=""
 while [ $# -gt 0 ]; do
   case "$1" in --entries|--amend-top|--squash-mine|--target|--git-base|--build-log|--cleaner-deviation|--no-entry|--review|--repos|--arches) [ $# -ge 2 ] || { echo "$1 needs a value" >&2; exit 2; };; esac
-  case "$1" in --entries|--amend-top|--squash-mine|--target|--git-base|--build-log|--cleaner-deviation|--no-entry|--full) nopts=$((nopts+1)) ;; esac
+  case "$1" in --entries|--amend-top|--squash-mine|--git-base|--build-log|--cleaner-deviation|--no-entry|--full) nopts=$((nopts+1)) ;; esac
   case "$1" in
     -h|--help) awk 'NR>1 { if (!/^#/) exit; print }' "$0" | sed 's/^# \{0,1\}//'; exit 0 ;;
     --entries) [[ $2 =~ ^[1-9][0-9]*$ ]] || { echo "gate.sh: --entries takes a positive integer, got '$2'" >&2; exit 2; }
@@ -2030,9 +2040,9 @@ while [ $# -gt 0 ]; do
     *) dir=$1; shift ;;
   esac
 done
-[ -z "$review" ] || [ "$nopts" = 0 ] || { echo "gate.sh: --review records a verdict and runs no gate: it takes DIR only" >&2; exit 2; }
+[ -z "$review" ] || { [ "$nopts" = 0 ] && [ -z "$target" ]; } || { echo "gate.sh: --review records a verdict and runs no gate: it takes DIR only" >&2; exit 2; }
 [ "$obsbuild" = 0 ] || { [ -z "$review" ] && [ "$nopts" = 0 ]; } \
-  || { echo "gate.sh: --obs-build records OBS's build and runs no gate: it takes DIR, --repos and --arches only" >&2; exit 2; }
+  || { echo "gate.sh: --obs-build records OBS's build and runs no gate: it takes DIR, --repos, --arches and --target only" >&2; exit 2; }
 [ -z "$repos$arches" ] || [ "$obsbuild" = 1 ] || { echo "gate.sh: --repos and --arches go with --obs-build" >&2; exit 2; }
 cd -P -- "$dir" || exit 2
 # Anywhere else source_validator reports rc=0 over nothing: a green piece of a
@@ -2060,10 +2070,11 @@ if [ -n "$review" ]; then
 fi
 if [ "$obsbuild" = 1 ]; then
   [ -n "$stampf" ] || { echo "gate.sh: --obs-build needs a geectl working copy" >&2; exit 2; }
+  [ "${target%%/*}" != "$own" ] || { echo "gate.sh: --obs-build --target names the project being judged: a red is compared with another project's build" >&2; exit 2; }
   # the logs go under /var/tmp, not the /tmp tmpfs; the summaries stay with the gate's output
   dl=$(mktemp -d -p /var/tmp "gate-obs-$pkg.XXXXXX") || { echo "VERDICT: UNKNOWN — no scratch directory under /var/tmp"; exit 1; }
   sums="${TMPDIR:-/tmp}/gate-$pkg/obs-build"; rm -rf "$sums"
-  py obsbuild "$stampf" . "$own" "$pkg" "$dl" "$sums" "$HERE/build-summary.sh" "$repos" "$arches"; rc=$?
+  py obsbuild "$stampf" . "$own" "$pkg" "$dl" "$sums" "$HERE/build-summary.sh" "$repos" "$arches" "$target"; rc=$?
   rm -rf "$dl"; exit $rc
 fi
 log="${TMPDIR:-/tmp}/gate-$pkg"; rm -rf "$log"; mkdir -p "$log"

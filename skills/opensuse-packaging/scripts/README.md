@@ -328,7 +328,7 @@ Usage: gate.sh [DIR] [--entries N] [--amend-top AUTHOR] [--squash-mine AUTHOR] [
                [--git-base REF] [--build-log FILE] [--cleaner-deviation REASON]
                [--no-entry REASON] [--full]
        gate.sh [DIR] --review FILE
-       gate.sh [DIR] --obs-build [--repos REGEX] [--arches REGEX]
+       gate.sh [DIR] --obs-build [--repos REGEX] [--arches REGEX] [--target PRJ[/PKG]]
   DIR          package checkout (default .)
   --entries N  entries the submission adds vs the target (`geectl changelog
                validate` and changes-patches, default 1); a header or order
@@ -404,6 +404,10 @@ Usage: gate.sh [DIR] [--entries N] [--amend-top AUTHOR] [--squash-mine AUTHOR] [
                is not judged (one it excludes is). The stamp records the repos
                judged, the green ones --repos added, whether a Tumbleweed build
                succeeded, and the PRE-EXISTING ones
+  --target PRJ[/PKG]  with --obs-build: the package a red is compared with when
+               the checkout has no link and its stamp names no other
+               package (a branch whose _link was removed); another
+               project than the checkout's
   --repos REGEX  with --obs-build: also judge the repos whose name matches
                (re.search), when the user says another target matters
   --arches REGEX  with --obs-build: also judge the arches that match
