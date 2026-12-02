@@ -991,7 +991,8 @@ create must be refused too, the `AI/zzz` create must run, and so must
   `restart-build`, `abort-build` or `wipe-binaries`, `service trigger`, `prjconf clean`
   or `request file-add-role`, and there is no geectl leaf for an attribute or pattern
   write, so those have nothing to judge.
-- The environment rules see the plain forms on the agent's own command line only. A
+- The environment rules see the plain forms on the agent's own command line only (behind
+  a wrapper such as `timeout`, `nice` or `env` too). A
   login printed by a name the call builds (`${!v}`, `printenv "$v"`), by a program
   (`python3 -c 'os.environ'`), or in a file the call writes first is not seen, and the
   files a `*_FILE` variable names are known only from the environment the guard itself runs in.

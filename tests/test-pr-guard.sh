@@ -2717,6 +2717,16 @@ case_ env-printenv-other      0 - ""
 case_ env-echo-other          0 - ""
 # ${NAME:+word} prints word, never the value.
 case_ env-echo-set-test       0 - ""
+# Behind a wrapper the printer is the same; command -v only looks it up.
+case_ env-secret-timeout      2 credential-read "printenv GEECTL_OBS_PASSWORD"
+case_ env-secret-nice         2 credential-read "printenv GEECTL_OBS_PASSWORD"
+case_ env-secret-command      2 credential-read "printenv GEECTL_GITEA_TOKEN"
+case_ env-secret-env-printenv 2 credential-read "printenv GEECTL_OBS_PASSWORD"
+case_ env-secret-stdbuf       2 credential-read "printenv GEECTL_OBS_APIKEY"
+case_ env-secret-timeout-env  2 credential-read "env prints the environment"
+case_ env-ok-wrapped-printenv-path 0 - ""
+case_ env-ok-command-v-printenv 0 - ""
+case_ env-ok-nice-env-command 0 - ""
 # The same alone in a call, with nothing else the prefilter would match.
 case_ env-bare-printenv        2 credential-read "printenv prints the environment"
 case_ env-bare-printenv-login  2 credential-read "printenv GEECTL_OBS_PASSWORD"
