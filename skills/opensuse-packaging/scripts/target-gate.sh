@@ -114,17 +114,24 @@ def geectluser():
     return 0
 
 def pulls(base, user):
-    # The pull-request search payload (PullRequestSummary): one row per
-    # own PR as "<number>\t<head sha>\t<head branch>". Yours = your fork
-    # heads it, as pool-pr.sh decides — the head repo's owner, in any
-    # letter case, not who opened it; a deleted fork has no repo.
+    # The pull-request search payload ({"pull_requests": [PullRequestSummary],
+    # "count", "skipped", "skipped_items"}): one row per own PR as
+    # "<number>\t<head sha>\t<head branch>". A skipped arm or item is a PR
+    # the list may lack, so it is no answer. Yours = your fork heads it, as
+    # pool-pr.sh decides — the head repo's owner, in any letter case, not who
+    # opened it; a deleted fork has no repo.
     try:
         d = json.load(sys.stdin)
     except ValueError:
         return 1
-    if not isinstance(d, list):
+    if not isinstance(d, dict) or d.get("skipped") or d.get("skipped_items"):
         return 1
-    for p in d:
+    prs = d.get("pull_requests")
+    if not isinstance(prs, list):
+        return 1
+    for p in prs:
+        if not isinstance(p, dict):
+            return 1
         m = re.fullmatch(r"gitea:([A-Za-z0-9][A-Za-z0-9_.-]*)/([A-Za-z0-9_][A-Za-z0-9_.+-]*)#([0-9]+)", p.get("reference") or "")
         if not m:
             return 1
@@ -644,7 +651,7 @@ gerr() { local e; e=$(grep -v '^Response:$' "$tmpd/gerr" | tail -1); echo "${e:-
 guser=$(timeout 60 geectl --format json gitea whoami 2>"$tmpd/gerr" | py login) || refuse "cannot read your src.opensuse.org user through geectl: $(gerr)"
 # One call: pull-request search pages the Gitea list internally (bounded
 # at 500), so there is no page loop here.
-js=$(timeout 60 geectl pull-request search --backend gitea --repo "pool/$pkg" --state open 2>"$tmpd/gerr") \
+js=$(timeout 60 geectl --format json pull-request search --backend gitea --repo "pool/$pkg" --state open 2>"$tmpd/gerr") \
   || refuse "cannot read the open PRs of pool/$pkg (lookup failed, not 'none'): $(gerr)"
 mine=$(printf '%s' "$js" | py pulls "$base" "$guser") || refuse "unparseable open-PR list for pool/$pkg"
 # One such PR is the one this tree updates; two means HEAD carries both.

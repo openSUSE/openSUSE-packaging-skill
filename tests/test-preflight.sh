@@ -59,7 +59,18 @@ spath() { printf '%s/search-%s' "$B" "$(printf %s "request search $1" | tr -c 'A
 Q_PRS="--backend gitea --repo example/foo --state open"
 # prs <query> <json> — the pull-request-search fixture for the query as preflight.sh passes it
 # shellcheck disable=SC2317,SC2329  # called from case mutations, through eval
-prs() { printf '%s\n' "$2" > "$B/prs-$(printf %s "pull-request search $1" | tr -c 'A-Za-z0-9._:-' '_')"; }
+# A JSON list is wrapped in the payload geectl prints: {"pull_requests": [...], "count",
+# "skipped", "skipped_items"}; RAW:TEXT writes TEXT, and anything else is written as given.
+prs() {
+  local f
+  f="$B/prs-$(printf %s "pull-request search $1" | tr -c 'A-Za-z0-9._:-' '_')"
+  case $2 in
+    '['*) python3 -I -c 'import json, sys; l = json.loads(sys.argv[1])
+print(json.dumps({"pull_requests": l, "count": len(l), "skipped": [], "skipped_items": []}))' "$2" > "$f" ;;
+    RAW:*) printf '%s\n' "${2#RAW:}" > "$f" ;;
+    *) printf '%s\n' "$2" > "$f" ;;
+  esac
+}
 Q_IN="--target-project devel:example --target-package foo --type submit --state new --state review"
 Q_OUT="--target-project openSUSE:Factory --target-package foo --type submit --state new --state review --source-project devel:example"
 Q_DEC="--target-project openSUSE:Factory --target-package foo --type submit --state declined --source-project devel:example"
@@ -226,6 +237,12 @@ grep -qF "VERDICT: CHECK-FAILED" <<<"$LAST" && ! grep -qF "open PRs:       none"
   && pass "scm-pr-lookup-failed: not read as none" || fail "scm-pr-lookup-failed: $LAST"
 case_ scm-pr-unparsable 2 "unparseable PR list for example/foo" "$SCM && prs \"\$Q_PRS\" '<html>'"
 case_ scm-pr-empty-answer 2 "unparseable PR list for example/foo" "$SCM && prs \"\$Q_PRS\" ''"
+# The bare list an older geectl printed, a skipped arm or item (a PR the list may
+# lack), and a pull_requests that is no list are no answer.
+case_ scm-pr-bare-list 2 "unparseable PR list for example/foo" "$SCM && prs \"\$Q_PRS\" 'RAW:[]'"
+case_ scm-pr-skipped 2 "unparseable PR list for example/foo" "$SCM && prs \"\$Q_PRS\" '{\"pull_requests\": [], \"count\": 0, \"skipped\": [{\"backend\": \"gitea\", \"reason\": \"x\"}], \"skipped_items\": []}'"
+case_ scm-pr-skipped-items 2 "unparseable PR list for example/foo" "$SCM && prs \"\$Q_PRS\" '{\"pull_requests\": [], \"count\": 0, \"skipped\": [], \"skipped_items\": [{\"reference\": \"gitea:example/foo#9\", \"kind\": \"not_found\", \"error\": \"x\"}]}'"
+case_ scm-pr-not-a-list 2 "unparseable PR list for example/foo" "$SCM && prs \"\$Q_PRS\" '{\"pull_requests\": {}, \"count\": 0, \"skipped\": [], \"skipped_items\": []}'"
 # Captured stderr goes to a mktemp file under $TMPDIR, never a predictable
 # /tmp path another user could plant first.
 paths="$(cat "$work/scm-no-prs/stderr-paths")"

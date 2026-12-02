@@ -264,7 +264,7 @@ print(json.dumps({"name":sys.argv[2],"title":None,"description":None,"persons":[
   pull-request)
     [ "$1" = search ] || { echo "fake geectl: unexpected pull-request $*" >&2; exit 99; }
     [ -z "${FAKE_PULLS_FAIL:-}" ] || { echo "ERROR: Failed to establish a new connection" >&2; exit 1; }
-    p=${FAKE_PULLS:-}; if [ -n "$p" ]; then cat "$p"; else echo '[]'; fi ;;
+    p=${FAKE_PULLS:-}; if [ -n "$p" ]; then cat "$p"; else echo '{"pull_requests": [], "count": 0, "skipped": [], "skipped_items": []}'; fi ;;
   gitea)
     case "$1" in
       repo-fork) ;;
@@ -747,28 +747,41 @@ C=$(fresh stacked); (cd "$C" && printf -- '- two\n' >> foo.changes && git commit
 B0=$(git -C "$C" rev-parse origin/leap-16.0); B1=$(git -C "$C" rev-parse HEAD~1); B2=$(git -C "$C" rev-parse HEAD)
 # pr NUM BASE AUTHOR SHA [HEAD-REPO-OWNER (default AUTHOR)]
 pr() { printf '{"reference":"gitea:pool/foo#%s","title":"t%s","author":"%s","status":"open","source":{"repository":"%s/foo","branch":"h%s","commit":"%s"},"target":{"repository":"pool/foo","branch":"%s","commit":"%s"}}' "$1" "$1" "$3" "${5:-$3}" "$1" "$4" "$2" "$B0"; }
-printf '[%s,%s]\n' "$(pr 7 leap-16.0 $U "$B1")" "$(pr 8 leap-16.0 $U "$B2")" > "$FAKE/stacked.json"
+# prlist PR... — the search payload geectl prints: the list, its count and no skips
+prlist() { local IFS=,; printf '{"pull_requests": [%s], "count": %s, "skipped": [], "skipped_items": []}\n' "$*" "$#"; }
+prlist "$(pr 7 leap-16.0 $U "$B1")" "$(pr 8 leap-16.0 $U "$B2")" > "$FAKE/stacked.json"
 case_ stacked-head 2 "stacked: HEAD contains the heads of your open PRs #7 (h7) #8 (h8) to leap-16.0" \
   "FAKE_PULLS=$FAKE/stacked.json bash $TG $C --build"
 # Control: one of your PRs is the one this tree updates; another base, another
 # author and an already-merged head do not count.
-printf '[%s,%s,%s,%s]\n' "$(pr 7 leap-16.0 $U "$B1")" "$(pr 8 leap-16.1 $U "$B2")" \
+prlist "$(pr 7 leap-16.0 $U "$B1")" "$(pr 8 leap-16.1 $U "$B2")" \
   "$(pr 9 leap-16.0 someone "$B2")" "$(pr 10 leap-16.0 $U "$B0")" > "$FAKE/one.json"
 case_ extends-one-pr 0 "note: HEAD extends your open PR #7 (h7)" "FAKE_PULLS=$FAKE/one.json bash $TG $C --build"
+# The list a pre-0.3 geectl printed, a skipped arm or item (a PR the list may lack),
+# and a pull_requests that is no list are no answer.
+printf '[%s]\n' "$(pr 7 leap-16.0 $U "$B1")" > "$FAKE/bare-list.json"
+case_ pr-list-bare 2 "unparseable open-PR list for pool/foo" "FAKE_PULLS=$FAKE/bare-list.json bash $TG $C --build"
+prlist "$(pr 7 leap-16.0 $U "$B1")" | sed 's/"skipped": \[\]/"skipped": [{"backend": "gitea", "reason": "x"}]/' > "$FAKE/skipped.json"
+case_ pr-list-skipped 2 "unparseable open-PR list for pool/foo" "FAKE_PULLS=$FAKE/skipped.json bash $TG $C --build"
+prlist "$(pr 7 leap-16.0 $U "$B1")" | sed 's/"skipped_items": \[\]/"skipped_items": [{"reference": "gitea:pool\/foo#9", "kind": "not_found", "error": "x"}]/' > "$FAKE/skipped-items.json"
+case_ pr-list-skipped-items 2 "unparseable open-PR list for pool/foo" "FAKE_PULLS=$FAKE/skipped-items.json bash $TG $C --build"
+echo '{"pull_requests": {}, "count": 0, "skipped": [], "skipped_items": []}' > "$FAKE/not-list.json"
+case_ pr-list-not-a-list 2 "unparseable open-PR list for pool/foo" "FAKE_PULLS=$FAKE/not-list.json bash $TG $C --build"
 # Control: your PR on a sibling commit is not under HEAD.
 SIB=$(git -C "$C" commit-tree 'HEAD~1^{tree}' -p HEAD~1 -m sibling)
-printf '[%s,%s]\n' "$(pr 7 leap-16.0 $U "$B1")" "$(pr 11 leap-16.0 $U "$SIB")" > "$FAKE/sibling.json"
+prlist "$(pr 7 leap-16.0 $U "$B1")" "$(pr 11 leap-16.0 $U "$SIB")" > "$FAKE/sibling.json"
 case_ sibling-pr-not-stacked 0 "note: HEAD extends your open PR #7 (h7)" "FAKE_PULLS=$FAKE/sibling.json bash $TG $C --build"
 # The stack sits among fifty other open PRs: one search call lists them all.
-{ printf '['; for n in $(seq 100 149); do [ "$n" = 100 ] || printf ','; pr "$n" leap-16.0 someone "$B0"; done; printf ',%s,%s' "$(pr 7 leap-16.0 $U "$B1")" "$(pr 8 leap-16.0 $U "$B2")"; echo ']'; } > "$FAKE/long.json"
+long=(); for n in $(seq 100 149); do long+=("$(pr "$n" leap-16.0 someone "$B0")"); done
+prlist "${long[@]}" "$(pr 7 leap-16.0 $U "$B1")" "$(pr 8 leap-16.0 $U "$B2")" > "$FAKE/long.json"
 case_ stacked-in-long-list 2 "stacked: HEAD contains the heads of your open PRs #7 (h7) #8 (h8) to leap-16.0" \
   "FAKE_PULLS=$FAKE/long.json bash $TG $C --build"
 # Yours = your fork heads it, as pool-pr.sh decides, in any letter case; not
 # who opened it.
-printf '[%s,%s]\n' "$(pr 7 leap-16.0 someone "$B1" Tester)" "$(pr 8 leap-16.0 someone "$B2" TESTER)" > "$FAKE/byfork.json"
+prlist "$(pr 7 leap-16.0 someone "$B1" Tester)" "$(pr 8 leap-16.0 someone "$B2" TESTER)" > "$FAKE/byfork.json"
 case_ stacked-by-head-repo-owner 2 "stacked: HEAD contains the heads of your open PRs #7 (h7) #8 (h8) to leap-16.0" \
   "FAKE_PULLS=$FAKE/byfork.json bash $TG $C --build"
-printf '[%s,%s]\n' "$(pr 7 leap-16.0 $U "$B1" someone)" "$(pr 8 leap-16.0 $U "$B2" someone)" > "$FAKE/otherfork.json"
+prlist "$(pr 7 leap-16.0 $U "$B1" someone)" "$(pr 8 leap-16.0 $U "$B2" someone)" > "$FAKE/otherfork.json"
 case_ authored-from-another-fork-not-yours 0 "VERDICT: GREEN" "FAKE_PULLS=$FAKE/otherfork.json bash $TG $C --build"
 
 case_ foreign-arch 2 "host arch riscv64 is not one openSUSE:Backports:SLE-16.0:PullRequest builds" "FAKE_ARCH=riscv64 bash $TG $X --build"
