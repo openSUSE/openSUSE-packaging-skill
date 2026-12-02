@@ -54,7 +54,7 @@ Call geectl exactly as below: don't guess a form and don't run `geectl <cmd> --h
 - `geectl remote link-target PRJ PKG` — the link target of a package, when it is a link.
 - `geectl remote list-packages PRJ` · `geectl remote list-files PRJ PKG [--rev REV]` · `geectl remote package-log PRJ PKG [--limit N]` — remote file list · files of a package · commit history.
 - `geectl remote diff-packages OLD_PRJ OLD_PKG NEW_PRJ NEW_PKG` · `geectl remote project-diff OLD_PRJ NEW_PRJ` — diff two remote packages · two projects.
-- `geectl remote update-package-meta-from-spec PRJ PKG --live` — copy the spec's URL/summary/description into the package meta.
+- `geectl remote update-package-meta-from-spec PRJ PKG --live` — copy the spec's URL/summary/description into the package meta; it reads the spec OBS holds, so run it after the commit.
 
 ## Build
 
