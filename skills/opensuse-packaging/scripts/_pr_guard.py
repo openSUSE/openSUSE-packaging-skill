@@ -1164,7 +1164,9 @@ ASKS = {
     "someone else filed acts on their work as a decline does, and --force skips its "
     "open reviews; that is the user's call.",
     "review-self": "{0}: only the changes-review agent that ran the review records "
-    "it (agents/changes-review.md runs {s}/gate.sh --review itself), and a PASS the "
+    "it -- an agent of that type (agent_type changes-review), not a general-purpose "
+    "one given the review to do (agents/changes-review.md runs {s}/gate.sh --review "
+    "itself), and a PASS the "
     "author wrote is no review. Without such an agent, stop at REVIEW-PENDING and "
     "leave this command to the user.",
     "incoming-accept": "{0}. A contributor's request: accept it only on the user's "
