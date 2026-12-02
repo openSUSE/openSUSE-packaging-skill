@@ -647,8 +647,9 @@ and keeps only the instance mapping, never a password); a process's
 `/proc/<pid>/environ` and a file a `GEECTL_*_FILE` (or `GEECTL_GITEA_SSH_KEY`) variable
 names, by the variable or by the path the environment gives it; printing geectl's logins
 from the environment: `env` or `printenv` with no command or name, `export -p`, `declare
--x`/`-p`, a bare `set`, or `printenv`, `echo` or `printf` of a `GEECTL_*` login variable
-(`env VAR=x cmd` runs a command and passes); setting or running an askpass program; the tools' own secret
+-x`/`-p`, `readonly`, a bare `set`, or `printenv`, `declare -p`, `typeset -p`, `echo` or
+`printf` of a `GEECTL_*` login variable, also behind a wrapper (`timeout`, `nice`, `env`)
+(`env VAR=x cmd` runs a command and passes; `${VAR+word}` and `${VAR:+word}` print the word); setting or running an askpass program; the tools' own secret
 printers (`gh auth` token/status/git-credential, `tea login` helper/edit, `git-obs login
 list`, git's credential `fill`/`get`, `secret-tool` lookup/search, `geectl remote create-token`); a credential on the command line of `curl`,
 `wget`, HTTPie, `tea api`, `git-obs api` or git; and `curl`, `wget` or HTTPie calls to the
