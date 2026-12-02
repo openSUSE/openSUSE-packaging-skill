@@ -286,9 +286,11 @@ that is not plain JSON (comments, say) is left as it is, and `up` says which two
 by hand. opencode reads the whole
 `experimental` object from that file, so keep `subagent_depth` at 2 there: the update
 playbook starts its review agent one level deeper. An automation is an agent prompt the
-server runs on a schedule, unattended, with the container's stored logins. The container's
-rules refuse every command that would ask, so an automation can read and report, but it
-cannot accept, decline or file anything that needs your go. Pause and resume each one
+server runs on a schedule, unattended, with the container's stored logins, and what its
+prompt asks for is what it will try. The container's guard and deny rules refuse the
+ordinary command forms of accepting, declining, merging and filing that need your go;
+they catch mistakes and are no containment against a prompt that sets out to get around
+them: the container is. Pause and resume each one
 from the client; `"automations": false` under `experimental` switches them all off. With
 compaction, a long session is summarised in the background before its context fills;
 `"compaction": {"auto": false}` switches that off.
