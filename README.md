@@ -14,7 +14,8 @@ read as ordinary instruction documents.
 
 Requirements: `bash`, `python3` (3.11+, standard library only), `geectl`, `curl`. Individual
 helpers use `tea` or `gh` where the task needs them; the agent runs `rpmcrab` over built
-packages itself.
+packages itself. Optional: a `memory` and a `sequentialthinking` MCP server — the agent uses
+them when its harness offers them, and works without them.
 
 ## Layout
 
