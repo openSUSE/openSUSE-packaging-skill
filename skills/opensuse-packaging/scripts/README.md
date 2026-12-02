@@ -197,6 +197,11 @@ stacking a twentieth entry.
 separators, line wrapping may move) passes when that is the entry's only change and at least one
 new entry is prepended to carry it; the same reference without a new entry is red.
 
+**Empty lines removed at the very end of the committed file** pass and are reported: `geectl
+changelog validate` and `geectl commit` refuse a `.changes` that ends in them ("trailing blank
+line(s) at end of file"), so trimming them is the only repair. A whitespace-only line, a blank
+line anywhere else and the last line's own newline are content: removing one is red.
+
 **The one sanctioned override** is a header `check_dates_in_changes` rejects: the guard goes red
 and you proceed anyway, but only with the evidence the rule demands — `references/changelog-rules.md`
 "Sanctioned exception 2". Every *other* red guard is a real defect.
@@ -330,6 +335,8 @@ Usage: gate.sh [DIR] [--entries N] [--amend-top AUTHOR] [--squash-mine AUTHOR] [
                finding (V5) validate makes in an older entry, or a file-level or
                end-of-file one a run over the target's files (read from OBS)
                has too, is printed as pre-existing, not judged
+               (so is an older entry that differs from the target's
+               only by blank lines trimmed at the end of the file)
   --amend-top  the .changes top entry is yours and still unaccepted (changes-guard)
   --squash-mine  the new top entry folds the run of your own unaccepted entries
                under it into one, when the user asks for it (changes-guard)

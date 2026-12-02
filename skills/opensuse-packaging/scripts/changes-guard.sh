@@ -58,6 +58,11 @@
 # the only change to it (line wrapping may move) AND a new entry is prepended
 # on top to carry the edit; the same references without a new entry fail.
 #
+# Empty lines removed at the very END of the committed file pass and are
+# reported (`geectl changelog validate` and `geectl commit` refuse a .changes
+# ending in them); a whitespace-only line, a blank line anywhere else, or the
+# last line's own newline is content like any other.
+#
 #   Exit: 0 = insertion-only (or an allowed --amend-top, --squash-mine or reference
 #         edit, or new file), 1 = a prior entry was modified, 2 = usage error,
 #         3 = an input (a .changes file or the --base FILE) is unreadable, or
@@ -246,6 +251,10 @@ sys.exit(0 if refs else 1)
 PY
 }
 
+eof_newlines() {                   # $1 = file -> the newlines it ends in
+  python3 -I -c 'import sys; d = open(sys.argv[1], "rb").read(); print(len(d) - len(d.rstrip(b"\n")))' "$1"
+}
+
 rc=0; unreadable=0
 for work in "$@"; do
   [ -r "$work" ] || { echo "$work: unreadable" >&2; unreadable=1; continue; }
@@ -253,6 +262,13 @@ for work in "$@"; do
   if [ ! -s "$base" ]; then
     echo "$work: OK — no prior committed .changes to protect (new file)"
     rm -f "$base"; continue
+  fi
+  # geectl refuses a .changes that ends in blank lines, so dropping those is
+  # the one removal allowed: the baseline is judged without the ones the file lost.
+  bn=$(eof_newlines "$base"); wn=$(eof_newlines "$work"); [ "$wn" -ge 1 ] || wn=1
+  if [ "$bn" -gt "$wn" ]; then
+    truncate -s "-$((bn - wn))" "$base"
+    echo "$work: $((bn - wn)) blank line(s) at the end of the committed .changes trimmed (allowed)"
   fi
   bsize=$(wc -c < "$base")
   # The last $bsize bytes of the working file must equal the baseline verbatim.
