@@ -2738,6 +2738,18 @@ case_ env-bare-ls-printenv     2 credential-read "printenv prints the environmen
 for n in env-ok-set-e env-ok-set-euo env-ok-set-m env-ok-export env-ok-declare env-ok-printenv-path env-ok-printenv-home; do
   case_ "$n" 0 - ""
 done
+# declare -p, typeset -p and readonly -p print a login they name; readonly alone lists.
+case_ env-declare-p-login      2 credential-read "declare -p GEECTL_OBS_PASSWORD"
+case_ env-typeset-p-login      2 credential-read "typeset -p GEECTL_GITEA_TOKEN"
+case_ env-readonly-p-login     2 credential-read "readonly -p GEECTL_OBS_PASSWORD"
+case_ env-readonly-p           2 credential-read "readonly -p prints the environment"
+case_ env-ok-declare-p-path    0 - ""
+case_ env-ok-readonly-assign   0 - ""
+case_ env-ok-declare-array     0 - ""
+# ${NAME+word} prints word too, for a login and for a login file.
+case_ env-echo-set-nocolon     0 - ""
+case_ env-echo-file-set-nocolon 0 - ""
+case_ env-wc-file-set-nocolon  0 - ""
 
 echo "--- a credential on a command line"
 case_ auth-header-curl           2 auth-header "curl with a credential header (Authorization)"

@@ -8625,8 +8625,8 @@ GEECTL_FILE_VAR = Rx(
     r"GEECTL_(?:(?:OBS_(?:PASSWORD|APIKEY)|GITEA_TOKEN|SCM_TOKEN)_FILE|GITEA_SSH_KEY)\w*"
 )
 SECRET_VAR = Rx(GEECTL_SECRET)
-# ${NAME:+word} prints word, not the value.
-SECRET_REF = Rx(r"\$\{?" + GEECTL_SECRET + r"(?!\w)(?!:\+)\}?")
+# ${NAME:+word} and ${NAME+word} print word, not the value.
+SECRET_REF = Rx(rf"\$(?:\{{{GEECTL_SECRET}(?!\w)(?!:?\+)\}}?|{GEECTL_SECRET}(?!\w))")
 # The same as a word spells them, for a path the guard cannot place.
 CRED_WORD = Rx(
     r"(?<![\w.\\-])\.(?:config\}?/+(?:tea|geectl|osc|gh|git/+credentials|mcp-[^/]*/+api-key)"
@@ -8635,7 +8635,8 @@ CRED_WORD = Rx(
     r"|\$\{?XDG_CONFIG_HOME\}?/+(?:tea|geectl|osc|gh|git/+credentials)(?![\w.-])"
     r"|\$\{?XDG_STATE_HOME\}?/+opencode/+service[\w.-]*\.json(?![\w.-])"
     r"|/proc/+[^/\s]+(?:/+task/+[^/\s]+)?/+environ(?![\w.-])"
-    rf"|\$\{{?{GEECTL_FILE_VAR.pattern}(?!\w)(?!:\+)"
+    rf"|\$(?:\{{{GEECTL_FILE_VAR.pattern}(?!\w)(?!:?\+)\}}?"
+    rf"|{GEECTL_FILE_VAR.pattern}(?!\w))"
 )
 # The same below $HOME, for a recursive read of a directory above them.
 CRED_ROOTS = (
@@ -8793,9 +8794,9 @@ def env_cred_files():
 
 def env_secrets(argv):
     """The agent printing geectl's logins from its environment: the whole
-    environment (env or printenv with no command or name, export or declare
-    listing, a bare set), or a login variable through printenv, echo or
-    printf."""
+    environment (env or printenv with no command or name, export, declare or
+    readonly listing, a bare set), or a login variable through printenv,
+    declare -p, echo or printf."""
     i = 0
     while i < len(argv) and ASSIGN.match(argv[i]):
         i += 1
@@ -8828,8 +8829,11 @@ def env_secrets(argv):
                 block("credential-read", f"printenv {v}")
     elif name == "export":
         dump = not ops and "f" not in flags
-    elif name in ("declare", "typeset"):
+    elif name in ("declare", "typeset", "readonly"):
         dump = not ops and not set(flags) & set("fF")
+        for v in ops if "p" in flags else ():
+            if SECRET_VAR.fullmatch(v):
+                block("credential-read", f"{name} -p {v}")
     elif name == "set":
         dump = not args
     elif name in ("echo", "printf"):

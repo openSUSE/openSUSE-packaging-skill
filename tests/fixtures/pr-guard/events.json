@@ -13376,5 +13376,75 @@
       "command": "nice env LC_ALL=C sort notes.txt"
     },
     "cwd": "@PLAIN@"
+  },
+  "env-declare-p-login": {
+    "tool_name": "Bash",
+    "tool_input": {
+      "command": "declare -p GEECTL_OBS_PASSWORD"
+    },
+    "cwd": "@PLAIN@"
+  },
+  "env-typeset-p-login": {
+    "tool_name": "Bash",
+    "tool_input": {
+      "command": "typeset -p GEECTL_GITEA_TOKEN"
+    },
+    "cwd": "@PLAIN@"
+  },
+  "env-readonly-p-login": {
+    "tool_name": "Bash",
+    "tool_input": {
+      "command": "readonly -p GEECTL_OBS_PASSWORD"
+    },
+    "cwd": "@PLAIN@"
+  },
+  "env-readonly-p": {
+    "tool_name": "Bash",
+    "tool_input": {
+      "command": "readonly -p"
+    },
+    "cwd": "@PLAIN@"
+  },
+  "env-ok-declare-p-path": {
+    "tool_name": "Bash",
+    "tool_input": {
+      "command": "cd @PLAIN@ && declare -p PATH"
+    },
+    "cwd": "@PLAIN@"
+  },
+  "env-ok-readonly-assign": {
+    "tool_name": "Bash",
+    "tool_input": {
+      "command": "cd @PLAIN@ && readonly FOO=1"
+    },
+    "cwd": "@PLAIN@"
+  },
+  "env-ok-declare-array": {
+    "tool_name": "Bash",
+    "tool_input": {
+      "command": "cd @PLAIN@ && declare -a arr"
+    },
+    "cwd": "@PLAIN@"
+  },
+  "env-echo-set-nocolon": {
+    "tool_name": "Bash",
+    "tool_input": {
+      "command": "echo \"${GEECTL_OBS_PASSWORD+yes}\""
+    },
+    "cwd": "@PLAIN@"
+  },
+  "env-echo-file-set-nocolon": {
+    "tool_name": "Bash",
+    "tool_input": {
+      "command": "echo \"${GEECTL_GITEA_TOKEN_FILE+file}\""
+    },
+    "cwd": "@PLAIN@"
+  },
+  "env-wc-file-set-nocolon": {
+    "tool_name": "Bash",
+    "tool_input": {
+      "command": "wc -l notes.txt ${GEECTL_OBS_APIKEY_FILE+notes.txt}"
+    },
+    "cwd": "@PLAIN@"
   }
 }

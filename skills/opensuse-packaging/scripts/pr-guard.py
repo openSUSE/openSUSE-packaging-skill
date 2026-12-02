@@ -195,7 +195,7 @@ PREFILTER = re.compile(
     r"|(?:^|[\s;&|(])\.\s|\bsend-pack\b|\btarget-gate\b|\bincoming-review\b"
     r"|\bgh\b|credential|secret-tool|netrc|oscrc|[Aa][Ss][Kk][Pp][Aa][Ss][Ss]"
     r"|[Aa]uthorization|\b(?:curl|wget|xhs?|https?)\b"
-    r"|\bprintenv\b|GEECTL_|(?:^|[\s;&|(])(?:set|export|declare|typeset)(?:[ \t]+-[px]+)*[ \t]*(?:$|[;&|)\n])"
+    r"|\bprintenv\b|GEECTL_|(?:^|[\s;&|(])(?:set|export|declare|typeset|readonly)(?:[ \t]+-[px]+)*[ \t]*(?:$|[;&|)\n])"
 )
 # A call run inside a directory of credential files, or in one above them, is
 # judged whatever it says: a bare `.` or a relative name reaches them from there.
