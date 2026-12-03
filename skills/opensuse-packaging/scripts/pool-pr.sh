@@ -16,10 +16,9 @@
 # else's open PR on the base (no double-filing), two of yours, and a head
 # branch that already heads a PR to another base (one head branch, one base).
 #
-# Requires: geectl for the open-PR listing, the user lookup, the fork and the
-# PR edit, a tea login for src.opensuse.org (the PR create: geectl opens a PR
-# only from a checkout of its own) and an SSH key there (geectl, tea and ssh
-# read their own credentials: this script reads none), git-lfs.
+# Requires: geectl for the open-PR listing, the user lookup, the fork, the
+# PR create and the PR edit, and an SSH key there (geectl and ssh read their
+# own credentials: this script reads none), git-lfs.
 #
 # Usage: pool-pr.sh DIR [--title T] [--body-file F] [--replace]
 #   --title      PR title (default: HEAD's commit subject)
@@ -87,12 +86,11 @@ oids=$(printf '%s\n' "$lfs" | awk 'NF {print $1}')
 tmpd=$(mktemp -d -p "${TMPDIR:-/var/tmp}" pool-pr.XXXXXX) || { echo "mktemp failed" >&2; exit 2; }
 trap 'rm -rf "$tmpd"' EXIT
 # The forge user, through geectl: the token owner of the configured Gitea
-# instance. The PR create goes through tea (geectl opens a PR only from a
-# checkout of its own), run in the clone so that it takes the login of its
-# origin, not tea's default one. Whether tea reports an HTTP error by its exit
-# status or only in its answer, the caller stops on either; gerr names the
-# error from tea's error stream, else from the answer $1.
-gapi() { (cd "$dir" && timeout 60 tea api --remote origin "$@") 2>"$tmpd/gerr"; }
+# instance. The PR create goes through geectl pull-request submit, run in the
+# clone so that it files from the checkout's fork remote. Whether geectl
+# reports an HTTP error by its exit status or only in its answer, the caller
+# stops on either; gerr names the error from geectl's error stream, else from
+# the answer $1.
 gerr() { local e; e=$(tail -1 "$tmpd/gerr"); [ -n "$e" ] || e=$(printf '%s' "${1-}" | head -c 300); echo "${e:-no usable answer}"; }
 user=$(timeout 60 geectl --format json gitea whoami 2>"$tmpd/gerr" | python3 -I -c 'import json,sys; u=json.load(sys.stdin).get("login"); assert isinstance(u, str) and u; print(u)' 2>/dev/null) \
   || { echo "could not read your src.opensuse.org user through geectl: $(gerr) — nothing pushed" >&2; exit 6; }
@@ -100,7 +98,6 @@ user=$(timeout 60 geectl --format json gitea whoami 2>"$tmpd/gerr" | python3 -I 
 # The open PRs, as one list from the unified pull-request surface: geectl
 # pages the forge's list itself (bounded at 500), so one call reads them all.
 # A head-branch clash or a PR late in the list must not read as "none".
-api="/repos/pool/$pkg"
 prs=$(geectl --format json pull-request search --backend gitea --repo "pool/$pkg" --state open 2>"$tmpd/perr") \
   || { err=$(tail -1 "$tmpd/perr" 2>/dev/null); echo "could not list open PRs on pool/$pkg: ${err:-no usable answer} — nothing pushed" >&2; exit 6; }
 # The list lives in a file: a heredoc script cannot also read piped stdin.
@@ -258,13 +255,10 @@ if [ "$mode" = update ]; then
   timeout 60 geectl --live pull-request edit "gitea:pool/$pkg#$num" "${edit[@]}" >/dev/null 2>"$tmpd/gerr" \
     || { echo "PR edit failed: $(gerr) — $hrepo:$head is pushed; re-run to finish" >&2; exit 6; }
 else
-  payload=$(python3 -I -c 'import json,sys; print(json.dumps(dict(zip(("head", "base", "title", "body"), sys.argv[1:]))))' \
-    "$user:$head" "$base" "$title" "$body")
-  method=POST; url="$api/pulls"
-  resp=$(gapi -X "$method" --data "$payload" "$url") \
-    || { echo "PR $method failed: $(gerr "$resp") — $hrepo:$head is pushed; re-run to finish" >&2; exit 6; }
-  pr=$(printf '%s' "$resp" | python3 -I -c 'import json,sys; d=json.load(sys.stdin); print(int(d["number"])); print(d["html_url"])' 2>/dev/null) \
-    || { echo "PR $method rejected: $(printf '%s' "$resp" | head -c 300)" >&2; exit 6; }
+  resp=$(cd "$dir" && timeout 60 geectl --format json --live pull-request submit --repo "pool/$pkg" --head "$head" --base "$base" --title "$title" --body "$body" 2>"$tmpd/gerr") \
+    || { echo "PR create failed: $(gerr "$resp") — $hrepo:$head is pushed; re-run to finish" >&2; exit 6; }
+  pr=$(printf '%s' "$resp" | python3 -I -c 'import json,sys; d=json.load(sys.stdin); ref=d["reference"]; repo=ref.split(":",1)[1].rsplit("#",1)[0]; num=ref.rsplit("#",1)[1]; print(int(num)); print("https://src.opensuse.org/" + repo + "/pulls/" + num)' 2>/dev/null) \
+    || { echo "PR create rejected: $(printf '%s' "$resp" | head -c 300)" >&2; exit 6; }
   { read -r num; read -r purl; } <<<"$pr"
 fi
 verb=opened; [ "$mode" = update ] && verb=updated; [ "$replace" = 1 ] && verb="updated (head replaced)"
