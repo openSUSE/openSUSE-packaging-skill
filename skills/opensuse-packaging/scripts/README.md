@@ -197,23 +197,7 @@ stacking a twentieth entry.
 separators, line wrapping may move) passes when that is the entry's only change and at least one
 new entry is prepended to carry it; the same reference without a new entry is red.
 
-**Empty lines removed at the very end of the committed file** pass and are reported: `geectl
-changelog validate` and `geectl commit` refuse a `.changes` that ends in them ("trailing blank
-line(s) at end of file"), so trimming them is the only repair. A whitespace-only line, a blank
-line anywhere else and the last line's own newline are content: removing one is red.
-
-**A malformed header of an older entry repaired** passes and is reported (`header repaired: <old>
--> <new>`): `geectl commit` validates the whole file and refuses it on one (geckonia/geectl#813).
-The rule is geectl's `parse_header`, implemented in the script, as no geectl leaf judges one header:
-`Day Mon DD HH:MM:SS UTC YYYY - author` with a real calendar date. It passes only when the committed
-header fails that rule, the new one meets it and the entry stays the same one: the new author text
-is the end of the old header byte for byte, with only date words before it; the old header holds
-the new month, day and year; the time is the one it wrote, `00:00:00` when it wrote none (a zone
-name becomes `UTC`, the instant is not converted). The separator, the body and every other entry
-stay byte-identical: a well-formed header that changed, a repair with any other change, or one
-that changes the author, the date or the time is red. `gate.sh` excuses validate's "an older entry
-differs from the target" on this proof, run over the target's copy (`references/changelog-rules.md`
-"Sanctioned exception 2"). Every red guard is a real defect.
+**Old entries are never rewritten.** A malformed header or a trailing blank line in one is left as it is: `geectl commit` (0.3.2) no longer refuses on an untouched old entry, so there is nothing to repair. Every red guard is a real defect.
 
 ## `changes-range.py`
 
@@ -340,14 +324,11 @@ Usage: gate.sh [DIR] [--entries N] [--amend-top AUTHOR] [--squash-mine AUTHOR] [
        gate.sh [DIR] --obs-build [--repos REGEX] [--arches REGEX] [--target PRJ[/PKG]]
   DIR          package checkout (default .)
   --entries N  entries the submission adds vs the target (`geectl changelog
-               validate` and changes-patches, default 1); a header or order
-               finding (V5) validate makes in an older entry, or a file-level or
-               end-of-file one a run over the target's files (read from OBS)
-               has too, is printed as pre-existing, not judged
-               (so is an older entry that differs from the target's
-               only by blank lines trimmed at the end of the file and
-               malformed headers of old entries repaired, as
-               changes-guard.sh checks them)
+               validate` and changes-patches, default 1); a finding
+               validate makes in an older entry, or a file-level one a run
+               over the target's files (read from OBS) has too, is printed
+               as pre-existing, not judged (old entries are never
+               rewritten; the guard judges new entries only)
   --amend-top  the .changes top entry is yours and still unaccepted (changes-guard)
   --squash-mine  the new top entry folds the run of your own unaccepted entries
                under it into one, when the user asks for it (changes-guard)

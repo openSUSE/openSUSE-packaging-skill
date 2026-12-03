@@ -153,16 +153,13 @@ mk squashother; { run3; old1; old2; } > "$work/squashother/base/foo.changes"
 case_ squash-new-entry-not-yours 1 "not an exact suffix" --squash-mine 'Jane Packager' \
   --released "$work/squash/factory" --base "$work/squashother/base/foo.changes" "$work/squashother/foo.changes"
 
-# Blank lines at the very end of the committed file may go (geectl refuses a
-# .changes that ends in them); nothing else is loosened by it.
-TRIM="blank line(s) at the end of the committed .changes trimmed"
+# Blank lines at the very end of the committed file may NOT go: old entries
+# are never rewritten, so trimming them is a modification of a prior entry.
 tail3() { { old1; old2; echo; echo; } > "$work/$1/base/foo.changes"; }
 mk trim; tail3 trim; { new1; old1; old2 | sed '$d'; } > "$work/trim/foo.changes"
-case_ trim-eof-blanks 0 "3 $TRIM" --base "$work/trim/base/foo.changes" "$work/trim/foo.changes"
-grep -qF "insertion-only" <<<"$(bash "$GUARD" --base "$work/trim/base/foo.changes" "$work/trim/foo.changes" 2>&1)" \
-  && pass "trim-eof-blanks: the rest is insertion-only" || fail "trim-eof-blanks: no insertion-only verdict"
+case_ trim-eof-blanks 1 "not an exact suffix" --base "$work/trim/base/foo.changes" "$work/trim/foo.changes"
 mk trimpart; tail3 trimpart; { new1; old1; old2; } > "$work/trimpart/foo.changes"
-case_ trim-some-eof-blanks 0 "2 $TRIM" --base "$work/trimpart/base/foo.changes" "$work/trimpart/foo.changes"
+case_ trim-some-eof-blanks 1 "not an exact suffix" --base "$work/trimpart/base/foo.changes" "$work/trimpart/foo.changes"
 mk trimedit; tail3 trimedit; { new1; old1 | sed 's/(upstreamed)/(upstream)/'; old2 | sed '$d'; } > "$work/trimedit/foo.changes"
 case_ trim-plus-old-entry-edit 1 "not an exact suffix" --base "$work/trimedit/base/foo.changes" "$work/trimedit/foo.changes"
 mk trimmid; tail3 trimmid; { new1; old1 | sed '$d'; old2 | sed '$d'; } > "$work/trimmid/foo.changes"
@@ -175,18 +172,16 @@ mk nonl; tail3 nonl; { new1; old1; old2 | sed '$d'; } | head -c -1 > "$work/nonl
 case_ trim-plus-final-newline-removed 1 "not an exact suffix" --base "$work/nonl/base/foo.changes" "$work/nonl/foo.changes"
 mk wsline; { old1; old2 | sed '$d'; echo '  '; } > "$work/wsline/base/foo.changes"; { new1; old1; old2 | sed '$d'; } > "$work/wsline/foo.changes"
 case_ whitespace-only-last-line-removed 1 "not an exact suffix" --base "$work/wsline/base/foo.changes" "$work/wsline/foo.changes"
-# A malformed header in an older entry is repaired, and reported: geectl commit
-# refuses the whole file on it. Only the header line may change, only a
-# malformed one, and the entry keeps its author and its date.
-REP="header repaired: "
+# A malformed header in an older entry is NOT repaired: old entries are never
+# rewritten, so changing one is a modification of a prior entry and fails.
 cet() { entry "Mon Jan  2 10:00:00 CET 2006" "$OTHER" "- Initial package, version 1.0"; }
 utc() { entry "Mon Jan  2 10:00:00 UTC 2006" "$OTHER" "- Initial package, version 1.0"; }
 nosep() { printf '%s\nSat Apr 14 2007 %s\n\n- Add a patch\n\n' "$SEP" "$OTHER"; }
 rep() { mk "$1"; { old1; nosep; cet; } > "$work/$1/base/foo.changes"; cat > "$work/$1/foo.changes"; }
 rep_() { local n=$1 rc=$2 msg=$3; rep "$n"; case_ "$n" "$rc" "$msg" --base "$work/$n/base/foo.changes" "$work/$n/foo.changes"; }
-rep_ header-repair-zone 0 "${REP}Mon Jan  2 10:00:00 CET 2006 - $OTHER -> Mon Jan  2 10:00:00 UTC 2006 - $OTHER" < <({ new1; old1; nosep; utc; })
-rep_ header-repair-no-new-entry 0 "older entries changed only by repaired malformed headers" < <({ old1; nosep; utc; })
-rep_ header-repair-separator-and-time 0 "${REP}Sat Apr 14 2007 $OTHER -> Sat Apr 14 00:00:00 UTC 2007 - $OTHER" < <({ new1; old1; nosep | sed "s/^Sat Apr 14 2007 /Sat Apr 14 00:00:00 UTC 2007 - /"; utc; })
+rep_ header-repair-zone 1 "not an exact suffix" < <({ new1; old1; nosep; utc; })
+rep_ header-repair-no-new-entry 1 "not an exact suffix" < <({ old1; nosep; utc; })
+rep_ header-repair-separator-and-time 1 "not an exact suffix" < <({ new1; old1; nosep | sed "s/^Sat Apr 14 2007 /Sat Apr 14 00:00:00 UTC 2007 - /"; utc; })
 rep_ header-repair-plus-body-edit 1 "not an exact suffix" < <({ new1; old1; nosep; utc | sed 's/version 1.0/version 1.1/'; })
 rep_ header-repair-plus-good-header-changed 1 "not an exact suffix" < <({ new1; old1 | sed 's/^Thu Apr 23 06:43:40/Thu Apr 23 06:43:41/'; nosep; utc; })
 rep_ well-formed-header-changed 1 "not an exact suffix" < <({ new1; old1 | sed 's/^Thu Apr 23 06:43:40/Thu Apr 23 06:43:41/'; nosep; cet; })
@@ -197,19 +192,17 @@ rep_ header-repair-changes-time 1 "not an exact suffix" < <({ new1; old1; nosep;
 rep_ header-still-malformed 1 "not an exact suffix" < <({ new1; old1; nosep; cet | sed 's/CET 2006/CEST 2006/'; })
 rep_ header-repair-invents-a-time 1 "not an exact suffix" < <({ new1; old1; nosep | sed "s/^Sat Apr 14 2007 /Sat Apr 14 12:00:00 UTC 2007 - /"; utc; })
 mk reptrim; { old1; nosep; cet; echo; echo; } > "$work/reptrim/base/foo.changes"; { new1; old1; nosep; utc | sed '$d'; } > "$work/reptrim/foo.changes"
-case_ header-repair-plus-eof-trim 0 "3 $TRIM" --base "$work/reptrim/base/foo.changes" "$work/reptrim/foo.changes"
-grep -qF "${REP}Mon Jan  2 10:00:00 CET 2006" <<<"$(bash "$GUARD" --base "$work/reptrim/base/foo.changes" "$work/reptrim/foo.changes" 2>&1)" \
-  && pass "header-repair-plus-eof-trim: the repair is reported" || fail "header-repair-plus-eof-trim: no repair line"
+case_ header-repair-plus-eof-trim 1 "not an exact suffix" --base "$work/reptrim/base/foo.changes" "$work/reptrim/foo.changes"
 mk trimamend; mkdir -p "$work/trimamend/factory"; old2 > "$work/trimamend/factory/foo.changes"
 { mine "Sat Oct 17 08:00:00 UTC 2026" "- Update to 2.3"; old1; old2; echo; } > "$work/trimamend/base/foo.changes"
 { mine "Sun Oct 18 10:00:00 UTC 2026" "- Update to 2.3; fix the build"; old1; old2 | sed '$d'; } > "$work/trimamend/foo.changes"
-case_ trim-with-amend-top 0 "the top entry is yours" --amend-top 'Jane Packager' \
+case_ trim-with-amend-top 1 "not an exact suffix" --amend-top 'Jane Packager' \
   --released "$work/trimamend/factory" --base "$work/trimamend/base/foo.changes" "$work/trimamend/foo.changes"
 sed -i 's/(upstreamed)/(upstream)/' "$work/trimamend/foo.changes"
 case_ trim-with-amend-top-older-edit 1 "not an exact suffix" --amend-top 'Jane Packager' \
   --released "$work/trimamend/factory" --base "$work/trimamend/base/foo.changes" "$work/trimamend/foo.changes"
 mk trimsquash; { run3; old1; old2; echo; } > "$work/trimsquash/base/foo.changes"; { one; old1; old2 | sed '$d'; } > "$work/trimsquash/foo.changes"
-case_ trim-with-squash-mine 0 "3 of your unreleased entries folded into one" --squash-mine 'Jane Packager' \
+case_ trim-with-squash-mine 1 "not an exact suffix" --squash-mine 'Jane Packager' \
   --released "$work/squash/factory" --base "$work/trimsquash/base/foo.changes" "$work/trimsquash/foo.changes"
 { one; old1 | sed '$d'; old2 | sed '$d'; } > "$work/trimsquash/foo.changes"
 case_ trim-with-squash-mine-blank-between-entries 1 "not an exact suffix" --squash-mine 'Jane Packager' \

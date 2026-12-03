@@ -22,13 +22,10 @@
 #   DIR          package checkout (default .)
 #   --entries N  entries the submission adds vs the target (`geectl changelog
 #                validate` and changes-patches, default 1); a header or order
-#                finding (V5) validate makes in an older entry, or a file-level or
-#                end-of-file one a run over the target's files (read from OBS)
-#                has too, is printed as pre-existing, not judged
-#                (so is an older entry that differs from the target's
-#                only by blank lines trimmed at the end of the file and
-#                malformed headers of old entries repaired, as
-#                changes-guard.sh checks them)
+#                finding validate makes in an older entry, or a file-level one
+#                a run over the target's files (read from OBS) has too, is
+#                printed as pre-existing, not judged (old entries are never
+#                rewritten; the guard judges new entries only)
 #   --amend-top  the .changes top entry is yours and still unaccepted (changes-guard)
 #   --squash-mine  the new top entry folds the run of your own unaccepted entries
 #                under it into one, when the user asks for it (changes-guard)
@@ -1858,7 +1855,7 @@ def hasfile(path, name):
     return 0 if name in files else 1
 
 
-FINDING = re.compile(r"^(\S+):(\d+): (V\d+): (.*)$")
+FINDING = re.compile(r"^(\S+):\s*(\d+): (V\d+): (.*)$")
 
 
 def findings(out):
@@ -1884,22 +1881,17 @@ def findings(out):
     return found
 
 
-def oldentries(out, entries, baseout="", basedir="", guard=""):
+def oldentries(out, entries, baseout="", basedir=""):
     # 0 when no finding `geectl changelog validate` wrote to OUT is the
-    # change's own: a V5 one about an older entry's own header or order, in
-    # an entry older than the newest ENTRIES of its .changes, is not judged
-    # (old entries are never rewritten), but one there that compares with
-    # the target is. One about the end of a .changes is not judged when the
-    # base tree's run (BASEOUT, its files in BASEDIR) reports it too, at any
-    # line, and that copy ends in no fewer blank lines. A V11 that an older
-    # entry differs from the target is not judged when the base tree's copy
-    # differs from this one, below the new entries, only by blank lines
-    # removed at its very end, or only by malformed headers repaired there
-    # (and those blank lines), as changes-guard.sh (GUARD) proves it. One with no entry line
-    # (line 0, or a file other than a .changes) is not judged when the base
-    # tree's run reports it too, but V2 (no entry differs from the target)
-    # always is. Prints those. 1 otherwise, or when the findings cannot all
-    # be read.
+    # change's own: any finding in an entry older than the newest ENTRIES
+    # of its .changes is not judged (old entries are never rewritten, and
+    # the skill cannot repair them), whatever its rule. One about the end
+    # of a .changes is not judged when the base tree's run (BASEOUT, its
+    # files in BASEDIR) reports it too, at any line, and that copy ends in
+    # no fewer blank lines. One with no entry line (line 0, or a file other
+    # than a .changes) is not judged when the base tree's run reports it
+    # too, but V2 (no entry differs from the target) always is. Prints
+    # those. 1 otherwise, or when the findings cannot all be read.
     found = findings(out)
     if found is None:
         return 1
@@ -1912,28 +1904,6 @@ def oldentries(out, entries, baseout="", basedir="", guard=""):
         except OSError:
             return None
         return len(text) - len(text.rstrip("\n"))
-
-    def eoftrim(path, basepath):
-        # the base's copy, less blank lines at its very end, is the tail of PATH
-        try:
-            new, was = open(path, "rb").read(), open(basepath, "rb").read()
-        except OSError:
-            return False
-        body, ends = was.rstrip(b"\n"), len(new) - len(new.rstrip(b"\n"))
-        kept = body + b"\n" * ends
-        head = new[:-len(kept)]
-        return bool(body) and 1 <= ends < len(was) - len(body) and new.endswith(kept) \
-            and (not head or head.endswith(b"\n"))
-
-    def repaired(path, basepath):
-        # changes-guard.sh passes PATH over the base's copy by its header-repair rule
-        if not guard:
-            return False
-        try:
-            r = subprocess.run(["bash", guard, "--base", basepath, path], capture_output=True, text=True, timeout=60)
-        except (OSError, subprocess.TimeoutExpired):
-            return False
-        return r.returncode == 0 and ": header repaired: " in r.stdout
 
     bounds, old, judged = {}, [], []
     for f in found:
@@ -1949,18 +1919,11 @@ def oldentries(out, entries, baseout="", basedir="", guard=""):
                 bounds[name] = seps[int(entries)] if len(seps) > int(entries) else None
             bound = bounds[name]
             prev = re.search(r"the one at line (\d+)", msg)
-            own = rule == "V5" and "target" not in msg
-            if own and bound is not None and line >= bound and not (prev and int(prev.group(1)) < bound):
+            if bound is not None and line >= bound and not (prev and int(prev.group(1)) < bound):
                 old.append(("in an older entry", f))
             elif (name, rule, msg) in baseends and basedir and None not in (blanks(name), blanks(os.path.join(basedir, name))) \
                     and blanks(name) <= blanks(os.path.join(basedir, name)):
                 old.append(("also on the base", f))
-            elif rule == "V11" and msg.startswith("an older entry differs from the target") and basedir \
-                    and eoftrim(name, os.path.join(basedir, name)):
-                old.append(("end-of-file blank lines trimmed", f))
-            elif rule == "V11" and msg.startswith("an older entry differs from the target") and basedir \
-                    and repaired(name, os.path.join(basedir, name)):
-                old.append(("malformed header repaired", f))
             else:
                 judged.append(f)
         elif f in base and rule != "V2":
@@ -2506,7 +2469,7 @@ if [ -e "${changes[0]}" ]; then
     else
       rm -rf "$log/validate-base"   # a base cut short by a failed read is no base
     fi
-    ! py oldentries "$log/changelog-validate.txt" "$entries" "$log/changelog-validate-base.txt" "$log/validate-base/$(basename "$PWD")" "$HERE/changes-guard.sh" \
+    ! py oldentries "$log/changelog-validate.txt" "$entries" "$log/changelog-validate-base.txt" "$log/validate-base/$(basename "$PWD")" \
       >> "$log/changelog-validate.txt" || rc=0
   fi
   show changelog-validate $rc "$log/changelog-validate.txt"

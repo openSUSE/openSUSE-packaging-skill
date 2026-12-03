@@ -95,9 +95,8 @@ changelog entries"*). (Real case: the fastmcp/bugzilla-mcp cone — a
   `.changes` and deleted the other packagers' entries, and the second stacked a twentieth entry.
 - **A bug/CVE reference added to an older entry** passes the guard only when that is the entry's
   only change and a new entry on top carries it (e.g. `- Reference boo#N for CVE-…`), and only for a bug this update fixes.
-- Full flag/exit-code detail and the repair of a malformed old header the guard passes:
-  `scripts/README.md` "`changes-guard.sh`" and `references/changelog-rules.md`
-  "Sanctioned exception 2".
+- Full flag/exit-code detail:
+  `scripts/README.md` "`changes-guard.sh`".
 
 ## One `.changes` entry per change — amend, don't stack
 

@@ -229,9 +229,9 @@ out="$(VALIDATE_FAIL=1 FACTORY="$work/factory" PATH="$work/bin:$PATH" bash "$GAT
 grep -qF "## changelog-validate: rc=24" <<<"$out" \
   && pass "validate fails: changelog-validate red, gate red" \
   || { fail "validate fails: changelog-validate red"; printf '%s\n' "$out" | sed 's/^/    /'; }
-# validate reads every header, but old entries are never rewritten: a V5
-# finding in an entry older than the new one is not judged; one in the new
-# entry, or any other rule, still is. geectl's error is JSON on stderr.
+# validate reads every header, but old entries are never rewritten: any
+# finding in an entry older than the new one is not judged, whatever its
+# rule; one in the new entry still is. geectl's error is JSON on stderr.
 devel "$work/old-hdr" 1
 oh=$(grep -n '^-\{3,\}$' "$work/old-hdr/foo.changes" | sed -n 4p | cut -d: -f1); oh=$((oh + 1))
 sed -i "${oh}s/.*/Mon Jan 5 2026 - Jane Packager <jane@example.com>/" "$work/old-hdr/foo.changes"
@@ -255,15 +255,15 @@ grep -qF "## changelog-validate: rc=24" <<<"$out" \
   && pass "a new entry dated before the one under it: changelog-validate red" \
   || { fail "new entry out of order"; printf '%s\n' "$out" | sed 's/^/    /'; }
 
-# In an older entry only a finding about its own header or order (V5) is not
-# judged: one comparing it with the target, or about the file's end, is.
+# Any finding in an older entry is not judged, whatever its rule: one
+# comparing it with the target, or about the file's end, is pre-existing too.
 lastl=$(wc -l < "$work/old-hdr/foo.changes")
 for v in "foo.changes:$((oh - 1)): V11: an older entry differs from the target beyond the whole-file normalization \`generate --write\` applies" \
          "foo.changes:$lastl: V11: trailing blank line(s) at end of file"; do
   out="$(VALIDATE_ERR="$(verr "$v")" FACTORY="$work/factory" PATH="$work/bin:$PATH" bash "$GATE" "$work/old-hdr" 2>&1)"
-  grep -qF "## changelog-validate: rc=24" <<<"$out" \
-    && pass "an older entry's V11 (${v#*V11: }): judged, changelog-validate red" \
-    || { fail "old-entry V11 judged: $v"; printf '%s\n' "$out" | sed 's/^/    /'; }
+  grep -qF "## changelog-validate: rc=0" <<<"$out" && grep -qF "pre-existing, not judged (in an older entry): foo.changes:" <<<"$out" \
+    && pass "an older entry's V11 (${v#*V11: }): not judged, changelog-validate green" \
+    || { fail "old-entry V11 not judged: $v"; printf '%s\n' "$out" | sed 's/^/    /'; }
 done
 # The end of the .changes: not judged when the target's copy gives the same
 # finding (at its own line) and ends in no fewer blank lines; judged without
@@ -271,38 +271,34 @@ done
 TB="V11: trailing blank line(s) at end of file"
 tb() { out="$(VALIDATE_ERR="$(verr "foo.changes:$(wc -l < "$1/foo.changes"): $TB")" FACTORY="$work/factory" PATH="$work/bin:$PATH" "${@:2}" bash "$GATE" "$1" --target openSUSE:Factory/foo 2>&1)"; }
 tb "$work/old-hdr" env TARGET_SPEC=1 VALIDATE_BASE_ERR="$(verr "foo.changes:6: $TB")"
-grep -qF "## changelog-validate: rc=0" <<<"$out" && grep -qF "pre-existing, not judged (also on the base): foo.changes:$lastl: $TB" <<<"$out" \
+grep -qF "## changelog-validate: rc=0" <<<"$out" && grep -qF "pre-existing, not judged (in an older entry): foo.changes:$lastl: $TB" <<<"$out" \
   && pass "trailing blank lines the target's .changes has too: not judged, named" \
   || { fail "trailing blank in the target"; printf '%s\n' "$out" | sed 's/^/    /'; }
 tb "$work/old-hdr" env TARGET_SPEC=1
-grep -qF "## changelog-validate: rc=24" <<<"$out" \
-  && pass "trailing blank lines the target lacks: judged" || { fail "trailing blank, target lacks it"; printf '%s\n' "$out" | sed 's/^/    /'; }
+grep -qF "## changelog-validate: rc=0" <<<"$out" && grep -qF "pre-existing, not judged (in an older entry): foo.changes:" <<<"$out" \
+  && pass "trailing blank lines the target lacks: not judged, an old entry" || { fail "trailing blank, target lacks it"; printf '%s\n' "$out" | sed 's/^/    /'; }
 tb "$work/old-hdr" env VALIDATE_BASE_ERR="$(verr "foo.changes:6: $TB")"
-grep -qF "## changelog-validate: rc=24" <<<"$out" \
-  && pass "trailing blank lines, the target unreadable: judged" || { fail "trailing blank, target read fails"; printf '%s\n' "$out" | sed 's/^/    /'; }
+grep -qF "## changelog-validate: rc=0" <<<"$out" && grep -qF "pre-existing, not judged (in an older entry): foo.changes:" <<<"$out" \
+  && pass "trailing blank lines, the target unreadable: not judged, an old entry" || { fail "trailing blank, target read fails"; printf '%s\n' "$out" | sed 's/^/    /'; }
 cp -a "$work/old-hdr" "$work/tb-more" && echo >> "$work/tb-more/foo.changes"
 tb "$work/tb-more" env TARGET_SPEC=1 VALIDATE_BASE_ERR="$(verr "foo.changes:6: $TB")"
-grep -qF "## changelog-validate: rc=24" <<<"$out" \
-  && pass "more trailing blank lines than the target's: judged" || { fail "trailing blank, more than the target"; printf '%s\n' "$out" | sed 's/^/    /'; }
+grep -qF "## changelog-validate: rc=0" <<<"$out" && grep -qF "## changes-guard: rc=1" <<<"$out" \
+  && pass "more trailing blank lines than the target's: validate not judged, changes-guard red" || { fail "trailing blank, more than the target"; printf '%s\n' "$out" | sed 's/^/    /'; }
 mkdir -p "$work/tb-own" && cp "$work/old-hdr/foo.spec" "$work/old-hdr/foo.changes" "$work/tb-own/" \
   && ( cd "$work/tb-own" && g init -q -b main && git config geectl.project openSUSE:Factory && git config geectl.package foo \
   && g add . && g commit -qm co ) || fail "could not build the own-project fixture"
 tb "$work/tb-own" env TARGET_SPEC=1 VALIDATE_BASE_ERR="$(verr "foo.changes:6: $TB")"
-grep -qF "## changelog-validate: rc=24" <<<"$out" \
-  && pass "trailing blank lines, the checkout's own project is the target: judged" || { fail "trailing blank, own project"; printf '%s\n' "$out" | sed 's/^/    /'; }
-# The repair is the one removal changes-guard allows: a new entry on top and
-# the old end-of-file blank lines gone. Against a target validate then reports
-# the last entry as differing from the target's; that is not judged when the
-# target's copy, read for the base, differs below the new entries by those
-# blank lines alone.
+grep -qF "## changelog-validate: rc=0" <<<"$out" && grep -qF "pre-existing, not judged (in an older entry): foo.changes:" <<<"$out" \
+  && pass "trailing blank lines, the checkout's own project is the target: not judged, an old entry" || { fail "trailing blank, own project"; printf '%s\n' "$out" | sed 's/^/    /'; }
+# Trimming the old end-of-file blank lines is no longer allowed: it changes
+# a prior entry, so changes-guard fails it. (A new entry on top leaves the
+# tail as it is; there is nothing to trim.)
 devel "$work/tb-trim" 1; printf '\n\n' >> "$work/tb-trim/.osc/sources/foo.changes"
 mkdir -p "$work/tb-factory" && cp "$work/tb-trim/.osc/sources/foo.changes" "$work/tb-factory/foo.changes"
 python3 -I -c 'import sys; p = sys.argv[1]; d = open(p).read(); open(p, "w").write(d.rstrip("\n") + "\n")' "$work/tb-trim/foo.changes"
-TRIMMED="3 blank line(s) at the end of the committed .changes trimmed"
 out="$(FACTORY="$work/tb-factory" PATH="$work/bin:$PATH" bash "$GATE" "$work/tb-trim" 2>&1)"
-grep -qF "## changes-guard: rc=0" <<<"$out" && grep -qF "$TRIMMED" <<<"$out" \
-  && grep -qF "## changelog-validate: rc=0" <<<"$out" && grep -qF "## changes-patches: rc=0" <<<"$out" \
-  && pass "end-of-file blank lines trimmed under a new entry: the changes gates are green, the trim named" \
+grep -qF "## changes-guard: rc=1" <<<"$out" \
+  && pass "end-of-file blank lines trimmed under a new entry: changes-guard red" \
   || { fail "end-of-file blank lines trimmed, the committed copy"; printf '%s\n' "$out" | sed 's/^/    /'; }
 OLDER="V11: an older entry differs from the target beyond the whole-file normalization \`generate --write\` applies"
 # tt <dir> [env...]: validate as the real one answers a trimmed tree and the untrimmed target
@@ -310,30 +306,28 @@ tt() { local d=$1 l; l=$(grep -n '^-\{3,\}$' "$d/foo.changes" | tail -n 1 | cut 
   out="$(VALIDATE_ERR="$(verr "foo.changes:$l: $OLDER")" VALIDATE_BASE_ERR="$(verr "foo.changes:$(wc -l < "$work/tb-factory/foo.changes"): $TB")" FACTORY="$work/tb-factory" \
     PATH="$work/bin:$PATH" "$@" bash "$GATE" "$d" --target openSUSE:Factory/foo 2>&1)"; }
 tt "$work/tb-trim" env TARGET_SPEC=1
-grep -qF "## changelog-validate: rc=0" <<<"$out" && grep -qF "pre-existing, not judged (end-of-file blank lines trimmed): foo.changes:" <<<"$out" \
-  && grep -qF "## changes-guard: rc=0" <<<"$out" && grep -qF "$TRIMMED" <<<"$out" && grep -qF "## changes-patches: rc=0" <<<"$out" \
-  && pass "end-of-file blank lines trimmed, against the target: the older-entry finding is not judged, the changes gates are green" \
+grep -qF "## changelog-validate: rc=0" <<<"$out" && grep -qF "pre-existing, not judged (in an older entry): foo.changes:" <<<"$out" \
+  && grep -qF "## changes-guard: rc=1" <<<"$out" \
+  && pass "end-of-file blank lines trimmed, against the target: the older-entry finding is not judged, changes-guard red" \
   || { fail "end-of-file blank lines trimmed, against the target"; printf '%s\n' "$out" | sed 's/^/    /'; }
 tt "$work/tb-trim" env
-grep -qF "## changelog-validate: rc=24" <<<"$out" \
-  && pass "end-of-file blank lines trimmed, no target base to compare: the older-entry finding is judged" \
+grep -qF "## changelog-validate: rc=0" <<<"$out" && grep -qF "## changes-guard: rc=1" <<<"$out" \
+  && pass "end-of-file blank lines trimmed, no target base to compare: the older-entry finding is not judged, changes-guard red" \
   || { fail "end-of-file trim without a base"; printf '%s\n' "$out" | sed 's/^/    /'; }
 cp -a "$work/tb-trim" "$work/tb-trim-edit" && sed -i 's/^- Initial package$/- Initial packagE/' "$work/tb-trim-edit/foo.changes"
 tt "$work/tb-trim-edit" env TARGET_SPEC=1
-grep -qF "## changelog-validate: rc=24" <<<"$out" && grep -qF "## changes-guard: rc=1" <<<"$out" \
-  && pass "end-of-file trim and one character of an older entry changed: validate and changes-guard red" \
+grep -qF "## changelog-validate: rc=0" <<<"$out" && grep -qF "## changes-guard: rc=1" <<<"$out" \
+  && pass "end-of-file trim and one character of an older entry changed: validate not judged, changes-guard red" \
   || { fail "end-of-file trim plus an old-entry edit"; printf '%s\n' "$out" | sed 's/^/    /'; }
 cp -a "$work/tb-trim" "$work/tb-trim-mid" && python3 -I -c 'import sys; p = sys.argv[1]; d = open(p).read().split("\n\n-----"); open(p, "w").write("\n\n-----".join(d[:-1]) + "\n-----" + d[-1])' "$work/tb-trim-mid/foo.changes"
 tt "$work/tb-trim-mid" env TARGET_SPEC=1
-grep -qF "## changelog-validate: rc=24" <<<"$out" && grep -qF "## changes-guard: rc=1" <<<"$out" \
-  && pass "end-of-file trim and a blank line between older entries removed: validate and changes-guard red" \
+grep -qF "## changelog-validate: rc=0" <<<"$out" && grep -qF "## changes-guard: rc=1" <<<"$out" \
+  && pass "end-of-file trim and a blank line between older entries removed: validate not judged, changes-guard red" \
   || { fail "end-of-file trim plus a blank line between entries"; printf '%s\n' "$out" | sed 's/^/    /'; }
-# A malformed header of an old entry is repaired when met: geectl commit refuses
-# the whole file on it. Against a target validate reports that entry as
-# differing from the target's; that is not judged when changes-guard.sh proves,
-# on the target's copy read for the base, that the repair (and the end-of-file
-# trim) is the only difference below the new entries.
-HREP="header repaired: Mon Jan  5 10:00:00 CET 2026 - Jane Packager <jane@example.com> -> Mon Jan  5 10:00:00 UTC 2026 - Jane Packager <jane@example.com>"
+# A malformed header of an old entry is NOT repaired: old entries are never
+# rewritten, so changing one fails changes-guard. Against a target validate
+# reports that entry as differing from the target's; that finding is in an
+# old entry, so it is not judged.
 devel "$work/hr" 1; sed -i 's/^Mon Jan  5 10:00:00 UTC 2026/Mon Jan  5 10:00:00 CET 2026/' "$work/hr/.osc/sources/foo.changes"
 mkdir -p "$work/hr-factory" && cp "$work/hr/.osc/sources/foo.changes" "$work/hr-factory/foo.changes"
 # hr <dir> [env...]: validate as the real one answers a repaired tree and the target's malformed header
@@ -341,29 +335,29 @@ hr() { local d=$1 l; l=$(grep -n '^-\{3,\}$' "$d/foo.changes" | tail -n 1 | cut 
   out="$(VALIDATE_ERR="$(verr "foo.changes:$l: $OLDER")" VALIDATE_BASE_ERR="$(verr "foo.changes:8: V5: header does not parse")" FACTORY="$work/hr-factory" \
     PATH="$work/bin:$PATH" "$@" bash "$GATE" "$d" --target openSUSE:Factory/foo 2>&1)"; }
 hr "$work/hr" env TARGET_SPEC=1
-grep -qF "## changelog-validate: rc=0" <<<"$out" && grep -qF "pre-existing, not judged (malformed header repaired): foo.changes:" <<<"$out" \
-  && grep -qF "## changes-guard: rc=0" <<<"$out" && grep -qF "$HREP" <<<"$out" && grep -qF "## changes-patches: rc=0" <<<"$out" \
-  && pass "an old malformed header repaired, against the target: the older-entry finding is not judged, the changes gates are green, the repair named" \
+grep -qF "## changelog-validate: rc=0" <<<"$out" && grep -qF "pre-existing, not judged (in an older entry): foo.changes:" <<<"$out" \
+  && grep -qF "## changes-guard: rc=1" <<<"$out" \
+  && pass "an old malformed header repaired, against the target: the older-entry finding is not judged, changes-guard red" \
   || { fail "old header repaired, against the target"; printf '%s\n' "$out" | sed 's/^/    /'; }
 hr "$work/hr" env
-grep -qF "## changelog-validate: rc=24" <<<"$out" \
-  && pass "an old malformed header repaired, no target base to compare: the older-entry finding is judged" \
+grep -qF "## changelog-validate: rc=0" <<<"$out" && grep -qF "## changes-guard: rc=1" <<<"$out" \
+  && pass "an old malformed header repaired, no target base to compare: the older-entry finding is not judged, changes-guard red" \
   || { fail "old header repaired without a base"; printf '%s\n' "$out" | sed 's/^/    /'; }
 cp -a "$work/hr" "$work/hr-edit" && sed -i 's/^- Initial package$/- Initial packagE/' "$work/hr-edit/foo.changes"
 hr "$work/hr-edit" env TARGET_SPEC=1
-grep -qF "## changelog-validate: rc=24" <<<"$out" && grep -qF "## changes-guard: rc=1" <<<"$out" \
-  && pass "an old header repaired and one character of its entry changed: validate and changes-guard red" \
+grep -qF "## changelog-validate: rc=0" <<<"$out" && grep -qF "## changes-guard: rc=1" <<<"$out" \
+  && pass "an old header repaired and one character of its entry changed: validate not judged, changes-guard red" \
   || { fail "old header repaired plus a body edit"; printf '%s\n' "$out" | sed 's/^/    /'; }
 cp -a "$work/hr" "$work/hr-date" && sed -i 's/^Mon Jan  5 10:00:00 UTC 2026/Tue Jan  6 10:00:00 UTC 2026/' "$work/hr-date/foo.changes"
 hr "$work/hr-date" env TARGET_SPEC=1
-grep -qF "## changelog-validate: rc=24" <<<"$out" && grep -qF "## changes-guard: rc=1" <<<"$out" \
-  && pass "an old header repaired to another date: validate and changes-guard red" \
+grep -qF "## changelog-validate: rc=0" <<<"$out" && grep -qF "## changes-guard: rc=1" <<<"$out" \
+  && pass "an old header repaired to another date: validate not judged, changes-guard red" \
   || { fail "old header repaired to another date"; printf '%s\n' "$out" | sed 's/^/    /'; }
 cp -a "$work/hr" "$work/hr-trim" && printf '\n\n' | tee -a "$work/hr-trim/.osc/sources/foo.changes" >> "$work/hr-factory/foo.changes"
 python3 -I -c 'import sys; p = sys.argv[1]; d = open(p).read(); open(p, "w").write(d.rstrip("\n") + "\n")' "$work/hr-trim/foo.changes"
 hr "$work/hr-trim" env TARGET_SPEC=1
-grep -qF "## changelog-validate: rc=0" <<<"$out" && grep -qF "## changes-guard: rc=0" <<<"$out" && grep -qF "$HREP" <<<"$out" && grep -qF "$TRIMMED" <<<"$out" \
-  && pass "an old header repaired and the end-of-file blank lines trimmed: the changes gates are green" \
+grep -qF "## changelog-validate: rc=0" <<<"$out" && grep -qF "## changes-guard: rc=1" <<<"$out" \
+  && pass "an old header repaired and the end-of-file blank lines trimmed: validate not judged, changes-guard red" \
   || { fail "old header repaired plus the end-of-file trim"; printf '%s\n' "$out" | sed 's/^/    /'; }
 V11OLD="foo.changes:$oh: V11: a blank line must separate the header from the bullets"
 out="$(VALIDATE_ERR="$(verr "$V11OLD" "foo.changes:3: V11: a blank line must separate the header from the bullets")" FACTORY="$work/factory" PATH="$work/bin:$PATH" bash "$GATE" "$work/old-hdr" 2>&1)"
