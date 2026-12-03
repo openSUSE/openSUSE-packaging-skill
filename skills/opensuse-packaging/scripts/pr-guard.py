@@ -45,7 +45,10 @@ pr review approve unless incoming-review.sh recorded PASS or FIXABLE for that
 request's source and target srcmd5, or for the PR head its commit option
 names, into Factory's devel project of a package the user maintains and may
 move unattended: then it asks, showing the review and the facts it checked
-again; a submit to openSUSE:Factory that an accepted FIXABLE review may hold
+again (the one accept that asks with no review: a request Admin filed, OBS's
+cleanup, with delete actions only, each on a project below the user's own
+branches namespace that no open submit request comes from); a submit to
+openSUSE:Factory that an accepted FIXABLE review may hold
 when a review record or a lookup it needs cannot be read; incoming-review.sh's
 record option outside the
 incoming-review agent (an argument it cannot read there counts on the agent's

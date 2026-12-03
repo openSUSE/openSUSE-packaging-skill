@@ -1,0 +1,1 @@
+<collection><request id="1390110" creator="tester"><action type="submit"><source project="home:tester:branches:devel:u" package="foo5"/><target project="devel:u" package="foo5"/></action><state name="review"/></request></collection>
