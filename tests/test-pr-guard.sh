@@ -2456,6 +2456,64 @@ out="$(whois_ geectl-accept-own)"
   && [ -z "$(find "$work/whois/home" -newer "$work/whois/mark" 2>/dev/null)" ] \
   && pass "geectl config show runs once per call and nothing is written for the next one" \
   || fail "config show: $(grep -c "config show" "$work/whois/calls") calls, written: $(find "$work/whois/home" -newer "$work/whois/mark")"
+# A home branch's expanded files, read through geectl (no PR_GUARD_META_DIR): the
+# branch holds a full copy and a _link with a <branch/> patch and its baserev, and
+# OBS merges it three ways. The fake geectl answers each read from a file named
+# after its words, a 404 for any other; "@ERR" in one fails that read.
+BL="$work/brlink"; BLP="$h:tester:branches:devel:tools"; BLB=aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+mkdir -p "$BL/bin" "$BL/api"
+# shellcheck disable=SC2016  # the fake geectl's own words, expanded when it runs
+printf '%s\n' '#!/bin/bash' '[ "$1" = --format ] && [ "$2" = json ] || exit 99; shift 2' \
+  'f="$BL_API/$(printf %s "$*" | tr -c "A-Za-z0-9.-" _)"' \
+  '[ -f "$f" ] || { echo "{\"error\": {\"code\": \"not_found\"}}"; exit 3; }' \
+  'grep -qx @ERR "$f" && { echo "{\"error\": {\"code\": \"server\", \"message\": \"500\"}}"; exit 1; }' \
+  'cat "$f"' > "$BL/bin/geectl"; chmod +x "$BL/bin/geectl"
+# blf <words of the read> -- name=md5...: the listing that read answers
+blf() {
+  python3 -c 'import json, sys
+cut = sys.argv.index("--", 2)
+key = "".join(c if c.isalnum() or c in ".-" else "_" for c in " ".join(sys.argv[2:cut]))
+files = [{"name": n, "size": 1, "mtime": 1, "md5": m} for n, m in (a.split("=", 1) for a in sys.argv[cut + 1:])]
+json.dump({"files": files}, open(sys.argv[1] + "/" + key, "w"))' "$BL/api" "$@"
+}
+blk() { printf '%s' "$*" | tr -c 'A-Za-z0-9.-' _; }
+printf '{"target": {"project": "devel:tools", "package": "brlink"}}' > "$BL/api/$(blk remote link-target "$BLP" brlink)"
+printf '{"target": null}' > "$BL/api/$(blk remote link-target devel:tools brlink)"
+python3 -c 'import json, sys
+link = "<link project=\"devel:tools\" package=\"brlink\" baserev=\"%s\">\n<patches>\n  <branch/>\n</patches>\n</link>\n" % sys.argv[2]
+json.dump({"content": link}, open(sys.argv[1], "w"))' "$BL/api/$(blk remote cat "$BLP" brlink _link)" "$BLB"
+python3 -c 'import json, os, sys
+d = os.path.join(sys.argv[1], sys.argv[2], "gate", "obs", "brlink"); os.makedirs(d)
+files = {"brlink-1.1.tar.gz": "1" * 32, "brlink.changes": "2" * 32, "brlink.spec": "3" * 32}
+json.dump({"project": sys.argv[3], "package": "brlink", "verdict": "GREEN", "files": files, "tree": "0" * 64,
+           "review": {"verdict": "PASS"}, "build": {"verdict": "GREEN", "kind": "log"}},
+          open(os.path.join(d, sys.argv[3] + ".json"), "w"))' "$HOME" \
+  "$(python3 -c 'import json, sys; print(json.load(open(sys.argv[1]))["state_dir"])' "$FX/stamped.json")" "$BLP"
+m1=11111111111111111111111111111111; m2=22222222222222222222222222222222; m3=33333333333333333333333333333333
+blold="brlink-1.0.tar.gz=44444444444444444444444444444444 brlink.changes=55555555555555555555555555555555 brlink.spec=66666666666666666666666666666666"
+# shellcheck disable=SC2086  # $blold is a list of name=md5 words
+{ blf remote list-files devel:tools brlink -- $blold; blf remote list-files devel:tools brlink --rev "$BLB" -- $blold; }
+blf remote list-files "$BLP" brlink -- _link=0 "brlink-1.1.tar.gz=$m1" "brlink.changes=$m2" "brlink.spec=$m3"
+case_ rfile-branch-link 0 - - -u PR_GUARD_META_DIR BL_API="$BL/api" PATH="$BL/bin:$PATH"
+# shellcheck disable=SC2086
+blf remote list-files devel:tools brlink -- $blold new.patch=77777777777777777777777777777777
+ask_ rfile-branch-link gate-stamp "no GREEN gate.sh run with a recorded review PASS has these files" \
+  -u PR_GUARD_META_DIR BL_API="$BL/api" PATH="$BL/bin:$PATH"
+# shellcheck disable=SC2086
+blf remote list-files devel:tools brlink -- $blold
+blf remote list-files "$BLP" brlink -- _link=0 "brlink-1.1.tar.gz=$m1" "brlink.changes=$m2" brlink.spec=88888888888888888888888888888888
+ask_ rfile-branch-link gate-stamp "no GREEN gate.sh run with a recorded review PASS has these files" \
+  -u PR_GUARD_META_DIR BL_API="$BL/api" PATH="$BL/bin:$PATH"
+blf remote list-files "$BLP" brlink -- _link=0 "brlink-1.1.tar.gz=$m1" "brlink.changes=$m2" "brlink.spec=$m3"
+for bad in "$(blk remote list-files devel:tools brlink --rev "$BLB")" "$(blk remote cat "$BLP" brlink _link)"; do
+  cp "$BL/api/$bad" "$BL/keep"; echo @ERR > "$BL/api/$bad"
+  ask_ rfile-branch-link gate-stamp "cannot read the files of $BLP/brlink" \
+    -u PR_GUARD_META_DIR BL_API="$BL/api" PATH="$BL/bin:$PATH"
+  cp "$BL/keep" "$BL/api/$bad"
+done
+rm -f "$BL/api/$(blk remote list-files devel:tools brlink --rev "$BLB")"
+ask_ rfile-branch-link gate-stamp "cannot read the files of $BLP/brlink" \
+  -u PR_GUARD_META_DIR BL_API="$BL/api" PATH="$BL/bin:$PATH"
 echo "--- deletes never take requests with them: one package at a time, no force"
 case_ rdelete-force-recursive     2 retired-osc "an osc command"
 case_ rdelete-force-combined      2 retired-osc "an osc command"
