@@ -131,6 +131,16 @@ cat > "$oscfix/bin/geectl" <<'GEOF'
   "remote cat devel:base foo foo.changes --format text") cat "$GEO_FACTORY/foo.changes"; exit 0 ;;
   "remote cat devel:base foo foo.spec --format text") printf 'Name: foo\n'; exit 0 ;;
 esac
+# GEO_BRANCH: devel:br's foo is a branch of devel:base's (a <branch/> patch and its
+# baserev b1) that removed old.patch; "nobase": the listing at b1 cannot be read.
+[ -n "${GEO_BRANCH:-}" ] && case "$*" in
+  "remote list-files devel:br foo") echo '{"files": [{"name": "_link", "size": 1, "mtime": 1, "md5": "l1"}, {"name": "foo.changes", "size": 1, "mtime": 1, "md5": "c2"}, {"name": "foo.spec", "size": 1, "mtime": 1, "md5": "s1"}]}'; exit 0 ;;
+  "remote cat devel:br foo _link --format text") echo '<link project="devel:base" package="foo" baserev="b1"><patches><branch/></patches></link>'; exit 0 ;;
+  "remote list-files devel:base foo --rev b1") [ "$GEO_BRANCH" = nobase ] && { echo 'api.opensuse.org returned 500' >&2; exit 1; } ;&
+  "remote list-files devel:base foo") echo '{"files": [{"name": "foo.changes", "size": 1, "mtime": 1, "md5": "c1"}, {"name": "foo.spec", "size": 1, "mtime": 1, "md5": "s1"}, {"name": "old.patch", "size": 1, "mtime": 1, "md5": "p1"}]}'; exit 0 ;;
+  "remote cat devel:base foo foo.changes --format text") cat "$GEO_FACTORY/foo.changes"; exit 0 ;;
+  "remote cat devel:base foo foo.spec --format text") printf 'Name: foo\n'; exit 0 ;;
+esac
 case "$*" in
   "remote link-target devel:example foo") echo '{"project": "devel:example", "package": "foo", "target": null}' ;;
   "remote list-files openSUSE:Factory foo") echo '{"project": "openSUSE:Factory", "package": "foo", "files": [{"name": "foo.changes", "size": 1, "mtime": 1, "md5": "c1"}, {"name": "foo.spec", "size": 1, "mtime": 1, "md5": "s1"}]}' ;;
@@ -183,6 +193,17 @@ GEO_LINK=1 GEO_FACTORY="$oscfix/factory" PATH="$oscfix/bin:$PATH" "$SCRIPT" "$os
 [ "$rc" = 1 ] && grep -qF 'foo.changes: 3 new entries vs' "$oscfix/d1l.out" \
   && pass "a .osc/ checkout: a package-less _link target resolves to its project's same package" \
   || { fail "d1, package-less _link: rc=$rc"; sed 's/^/    /' "$oscfix/d1l.out"; }
+
+# A target that is a branch link is merged three ways, as OBS expands it: the
+# patch it removed is not one the change removes.
+GEO_BRANCH=1 GEO_FACTORY="$oscfix/factory" PATH="$oscfix/bin:$PATH" "$SCRIPT" "$oscfix/d1" --entries 3 --target devel:br >"$oscfix/d1b.out" 2>&1; rc=$?
+[ "$rc" = 0 ] && grep -qF 'OK: no patch added or removed vs devel:br/foo' "$oscfix/d1b.out" \
+  && pass "a branch link target: a patch the branch removed is not in its files" \
+  || { fail "d1, branch link target: rc=$rc"; sed 's/^/    /' "$oscfix/d1b.out"; }
+GEO_BRANCH=nobase GEO_FACTORY="$oscfix/factory" PATH="$oscfix/bin:$PATH" "$SCRIPT" "$oscfix/d1" --entries 3 --target devel:br >"$oscfix/d1n.out" 2>&1; rc=$?
+[ "$rc" = 2 ] && grep -qF 'geectl remote list-files devel:br/foo failed' "$oscfix/d1n.out" \
+  && pass "a branch link target whose baserev listing cannot be read: no verdict" \
+  || { fail "d1, branch link target, base unreadable: rc=$rc"; sed 's/^/    /' "$oscfix/d1n.out"; }
 
 # An OBS-native geectl working copy (geectl.project/geectl.package in git
 # config, no upstream branch) resolves the target like an osc checkout: its

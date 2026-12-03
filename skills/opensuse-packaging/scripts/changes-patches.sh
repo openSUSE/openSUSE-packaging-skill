@@ -114,7 +114,10 @@ elif oscwc or gwc:
         new_files = {l.strip() for l in out.splitlines()
                      if l.strip() and "/" not in l and os.path.isfile(os.path.join(d, l.strip()))}
     # A link's listing holds only _link: resolve it by hand, like the other
-    # scripts, so the comparison sees the target's real files.
+    # scripts, so the comparison sees the target's real files. A branch link
+    # (a <branch/> patch and a baserev) merges three ways as OBS does: a file
+    # the branch changed, added or removed against the target at baserev is
+    # the branch's, any other the target's.
     def list_files(p, k, rev=None):
         cmd = ["geectl", "remote", "list-files", p, k]
         if rev is not None:
@@ -127,19 +130,20 @@ elif oscwc or gwc:
         except ValueError:
             return "FAILED"
         files = [(f.get("name"), f.get("md5")) for f in payload.get("files", [])]
-        tag = None
+        tag, branch = None, False
         if any(n == "_link" for n, _ in files):
             rc, out, err = run(["geectl", "remote", "cat", p, k, "_link", "--format", "text"], timeout=60)
             if rc != 0:
                 return "FAILED"
             m = re.search(r"<link\b[^>]*>", out or "")
             tag = m.group(0) if m else ""
-        return (files, tag)
+            branch = bool(re.search(r"<branch\s*/>", out or ""))
+        return (files, tag, branch)
     def expanded(p, k):
         got = list_files(p, k)
         if got is None or got == "FAILED":
             return got
-        files, tag = got
+        files, tag, branch = got
         depth = 0
         while tag is not None and depth < 5:
             depth += 1
@@ -148,12 +152,24 @@ elif oscwc or gwc:
                 return mm.group(1) if mm else ""
             # a _link that names no project or package keeps the linking one's
             tprj, tpkg, trev = attr("project") or p, attr("package") or k, attr("rev")
+            baserev = attr("baserev") if branch else ""
             got = list_files(tprj, tpkg, trev or None)
             if got is None or got == "FAILED":
                 return got
-            tfiles, tag = got
+            tfiles, tag, branch = got
             merged = {n: m for n, m in tfiles if n != "_link"}
-            merged.update({n: m for n, m in files if n != "_link"})
+            own = {n: m for n, m in files if n != "_link"}
+            if baserev:
+                got = list_files(tprj, tpkg, baserev)
+                if got is None or got == "FAILED":
+                    return "FAILED"
+                was = dict(got[0])
+                for n in (set(was) | set(own)) - {"_link"}:
+                    if own.get(n) != was.get(n):
+                        merged.pop(n, None)
+                merged.update({n: m for n, m in own.items() if m != was.get(n)})
+            else:
+                merged.update(own)
             files = sorted(merged.items())
             p, k = tprj, tpkg
         if tag is not None:
