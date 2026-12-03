@@ -1066,6 +1066,8 @@ case "$1" in
       link-target) [ -f "$OB/link-target.json" ] && { cat "$OB/link-target.json"; exit 0; }
         printf '{"project": "%s", "package": "foo", "target": null}\n' "$P"; exit 0 ;;
       list-files) [ -e "$OB/fail-list" ] && { echo "geectl: api.opensuse.org returned 500" >&2; exit 1; }
+        [ "${5:-}" = --rev ] && [ -e "$OB/branch" ] && { [ -f "$OB/list-files-rev-$6.json" ] && { cat "$OB/list-files-rev-$6.json"; exit 0; }
+          echo "geectl: api.opensuse.org returned 500" >&2; exit 1; }
         [ "$3" = devel:example ] && [ -f "$OB/list-files-target.json" ] && { cat "$OB/list-files-target.json"; exit 0; }
         [ -f "$OB/list-files.json" ] && { cat "$OB/list-files.json"; exit 0; } ;;
       cat) [ "$5" = _link ] && [ -f "$OB/_link" ] && { cat "$OB/_link"; exit 0; } ;;
@@ -1356,6 +1358,76 @@ printf '<link project="devel:example"/>\n' > "$work/ob/_link"; ob
 [ "$rc" = 0 ] && grep -qF "VERDICT: GREEN" <<<"$out" \
   && pass "--obs-build: a _link naming no package resolves to this package's name in its project" \
   || { fail "--obs-build package-less _link: rc=$rc"; printf '%s\n' "$out" | sed 's/^/    /'; }
+# A home branch holds a full copy of the files and a _link with a <branch/>
+# patch and the baserev it was made at: OBS merges it three ways, so a file the
+# branch replaced or removed is not the target's any more, and one the target
+# gained since is. lf <own|target|base> name=md5...: the listing served for the
+# branch, for the target now, and for the target at the baserev.
+BR=aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+lf() {
+  python3 -I - "$work/ob" "$BR" "$@" <<'PY'
+import json, os, sys
+ob, base, which = sys.argv[1:4]
+files = [{"name": n, "size": 1, "mtime": 1, "md5": m} for n, m in (a.split("=", 1) for a in sys.argv[4:])]
+if which == "own":
+    files.insert(0, {"name": "_link", "size": 1, "mtime": 1, "md5": "1"})
+name = {"own": "list-files.json", "target": "list-files-target.json", "base": "list-files-rev-%s.json" % base}[which]
+json.dump({"project": "p", "package": "foo", "files": files}, open(os.path.join(ob, name), "w"))
+PY
+}
+bwc="$work/t-ob-br"; rm -rf "$bwc"; mkdir -p "$bwc"
+cp "$work/t-ob/foo.changes" "$work/t-ob/foo.spec" "$bwc/"; echo new > "$bwc/foo-1.1.tar.gz"
+( cd "$bwc" && git init -q . && git config geectl.project "$P" && git config geectl.package foo \
+  && git add . && g commit -qm base ) || fail "branch working copy fixture"
+cp "$SO" "$work/so.keep"
+TB=$(python3 -I - "$bwc" "$SO" "$P" <<'PY'
+import hashlib, json, os, sys
+d, path, prj = sys.argv[1:]
+fm = {n: hashlib.md5(open(os.path.join(d, n), "rb").read()).hexdigest() for n in ("foo-1.1.tar.gz", "foo.changes", "foo.spec")}
+tree = hashlib.sha256("".join("%s  %s\n" % (m, n) for n, m in sorted(fm.items())).encode()).hexdigest()
+json.dump({"project": prj, "package": "foo", "tree": tree, "files": fm, "verdict": "GREEN"}, open(path, "w"))
+print(tree)
+PY
+)
+obb() { out="$(OB="$work/ob" HOME="$work/home" PATH="$work/obbin:$PATH" bash "$GATE" "$bwc" --obs-build 2>&1)"; rc=$?; }
+: > "$work/ob/branch"
+printf '<link project="devel:example" package="foo" baserev="%s">\n<patches>\n  <branch/>\n</patches>\n</link>\n' "$BR" > "$work/ob/_link"
+c=$(md5_ "$bwc/foo.changes"); sp=$(md5_ "$bwc/foo.spec"); tb=$(md5_ "$bwc/foo-1.1.tar.gz")
+old="foo-1.0.tar.gz=22222222222222222222222222222222 foo.changes=33333333333333333333333333333333 foo.spec=44444444444444444444444444444444"
+# shellcheck disable=SC2086  # $old is a list of name=md5 words
+{ lf base $old; lf target $old; }
+lf own "foo-1.1.tar.gz=$tb" "foo.changes=$c" "foo.spec=$sp"; obb
+[ "$rc" = 0 ] && grep -qF "OBS build of tree ${TB:0:12} recorded" <<<"$out" \
+  && pass "--obs-build: a branch link that replaced the tarball expands without the target's old one" \
+  || { fail "--obs-build branch link, tarball replaced: rc=$rc"; printf '%s\n' "$out" | sed 's/^/    /'; }
+# shellcheck disable=SC2086
+{ lf base $old extra.patch=55555555555555555555555555555555; lf target $old extra.patch=55555555555555555555555555555555; }; obb
+[ "$rc" = 0 ] && grep -qF "OBS build of tree ${TB:0:12} recorded" <<<"$out" \
+  && pass "--obs-build: a file the branch link removed is not in the expansion" \
+  || { fail "--obs-build branch link, file removed: rc=$rc"; printf '%s\n' "$out" | sed 's/^/    /'; }
+# shellcheck disable=SC2086
+{ lf base $old; lf target $old new.patch=66666666666666666666666666666666; }; obb
+[ "$rc" = 1 ] && grep -qF "OBS holds other files than tree ${TB:0:12} (new.patch)" <<<"$out" \
+  && pass "--obs-build: a file the target gained since the baserev, untouched by the branch, is in the expansion" \
+  || { fail "--obs-build branch link, target gained a file: rc=$rc"; printf '%s\n' "$out" | sed 's/^/    /'; }
+# shellcheck disable=SC2086
+lf target $old
+lf own "foo-1.1.tar.gz=$tb" "foo.changes=$c" foo.spec=77777777777777777777777777777777; obb
+[ "$rc" = 1 ] && grep -qF "OBS holds other files than tree ${TB:0:12} (foo.spec)" <<<"$out" \
+  && pass "--obs-build: a branch link holding another spec than the tree is still red" \
+  || { fail "--obs-build branch link, other spec: rc=$rc"; printf '%s\n' "$out" | sed 's/^/    /'; }
+lf own "foo-1.1.tar.gz=$tb" "foo.changes=$c" "foo.spec=$sp"; rm -f "$work/ob/list-files-rev-$BR.json"; obb
+[ "$rc" = 1 ] && grep -qF "VERDICT: UNKNOWN — cannot read the files OBS lists" <<<"$out" \
+  && pass "--obs-build: a branch link whose baserev listing cannot be read is UNKNOWN, not green" \
+  || { fail "--obs-build branch link, base unreadable: rc=$rc"; printf '%s\n' "$out" | sed 's/^/    /'; }
+# A plain link holds only what it adds: the target's files with its own laid over.
+printf '<link project="devel:example" package="foo"/>\n' > "$work/ob/_link"
+# shellcheck disable=SC2086
+lf target $old; obb
+[ "$rc" = 1 ] && grep -qF "OBS holds other files than tree ${TB:0:12} (foo-1.0.tar.gz)" <<<"$out" \
+  && pass "--obs-build: a plain link keeps the target's files its own do not replace" \
+  || { fail "--obs-build plain link overlay: rc=$rc"; printf '%s\n' "$out" | sed 's/^/    /'; }
+rm -f "$work/ob/branch"; cp "$work/so.keep" "$SO"; listing "$(md5_ "$work/t-ob/foo.spec")" "$LI"
 printf '<link project="devel:example" package="foo"/>\n' > "$work/ob/_link"
 orx "$(st_ x86_64 '' foo succeeded)$(lp 16.1 succeeded)"; ob
 [ "$rc" = 1 ] && grep -qF "VERDICT: RED" <<<"$out" && grep -qF "16.1/aarch64 unresolvable" <<<"$out" \

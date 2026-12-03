@@ -206,9 +206,9 @@ def geectl_json(args):
 
 
 def _raw_files(prj, pkg, rev=None, payload=None):
-    """(files, link_tag) of prj/pkg at rev: files as a {name: md5} dict, and
-    the _link element's text when the listing carries one, else None. None
-    on any failure."""
+    """(files, link_tag, branch) of prj/pkg at rev: files as a {name: md5}
+    dict, the _link element's text when the listing carries one, else None,
+    and whether that link carries a <branch/> patch. None on any failure."""
     if payload is None:
         cmd = ["remote", "list-files", prj, pkg]
         if rev is not None:
@@ -217,7 +217,7 @@ def _raw_files(prj, pkg, rev=None, payload=None):
     if payload is None:
         return None
     files = {f.get("name"): f.get("md5") for f in payload.get("files", [])}
-    tag = None
+    tag, branch = None, False
     if "_link" in files:
         try:
             p = subprocess.run(["geectl", "remote", "cat", prj, pkg, "_link", "--format", "text"],
@@ -229,7 +229,8 @@ def _raw_files(prj, pkg, rev=None, payload=None):
             return None
         m = re.search(r"<link\b[^>]*>", text)
         tag = m.group(0) if m else ""
-    return files, tag
+        branch = bool(re.search(r"<branch\s*/>", text))
+    return files, tag, branch
 
 
 def remote_files(prj, pkg, rev=None, first=None):
@@ -237,12 +238,15 @@ def remote_files(prj, pkg, rev=None, first=None):
     None on any failure. list-files never expands a link, so a listing that
     carries _link is resolved by hand: the _link names its target (and pin),
     the target's listing at that revision is the expanded one, and local
-    files overlay it. A link with its own _service is the exception: its
-    service results are in neither listing."""
+    files overlay it. A branch link (a <branch/> patch and a baserev) merges
+    three ways as OBS does: a file the branch changed, added or removed
+    against the target at baserev is the branch's, any other the target's.
+    A link with its own _service is the exception: its service results are
+    in neither listing."""
     raw = _raw_files(prj, pkg, rev, payload=first)
     if raw is None:
         return None
-    files, tag = raw
+    files, tag, branch = raw
     depth = 0
     while tag is not None and depth < 5:
         depth += 1
@@ -253,13 +257,25 @@ def remote_files(prj, pkg, rev=None, first=None):
 
         # a _link that names no project or package keeps the linking one's
         tprj, tpkg, trev = attr("project") or prj, attr("package") or pkg, attr("rev")
+        baserev = attr("baserev") if branch else ""
         traw = _raw_files(tprj, tpkg, trev or None)
         if traw is None:
             return None
-        tfiles, tag = traw
+        tfiles, tag, branch = traw
         prj, pkg = tprj, tpkg
         merged = {n: m for n, m in tfiles.items() if n != "_link"}
-        merged.update({n: m for n, m in files.items() if n != "_link"})
+        own = {n: m for n, m in files.items() if n != "_link"}
+        if baserev:
+            braw = _raw_files(tprj, tpkg, baserev)
+            if braw is None:
+                return None
+            base = braw[0]
+            for n in (set(base) | set(own)) - {"_link"}:
+                if own.get(n) != base.get(n):
+                    merged.pop(n, None)
+            merged.update({n: m for n, m in own.items() if m != base.get(n)})
+        else:
+            merged.update(own)
         files = merged
     if tag is not None:
         return None
