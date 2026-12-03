@@ -1173,6 +1173,9 @@ ASKS = {
     "leave this command to the user.",
     "incoming-accept": "{0}. A contributor's request: accept it only on the user's "
     "go, given with this review and these facts in front of them.",
+    "cleanup-accept": "{0}. It accepts itself on its accept_at date; accepting it "
+    "now is the user's call, and where the harness cannot ask it waits for the "
+    "user in an interactive session.",
     "incoming-approve": "{0}. A contributor's PR: approve it only on the user's go, "
     "given with this review and these facts in front of them; the bot then merges it.",
     "incoming-hold": "{0}: its review was FIXABLE, its follow-up fix is not in devel "
@@ -2734,6 +2737,23 @@ def obs_batch(paths, ctx):
                 else (False, data)
             )
             continue
+        m = re.fullmatch(r"/search/request\?source=([^/?&=]+)", p)
+        if m:  # the open submit requests from a project
+            args = ["request", "search", "--source-project", m.group(1)]
+            args += ["--type", "submit", "--state", "new", "--state", "review"]
+            ok, data = geectl_read(args, ctx)
+            reqs = data.get("requests") if ok and isinstance(data, dict) else None
+            ctx.devel["get", p] = (
+                (
+                    True,
+                    "<collection>"
+                    + "".join(geectl_request_xml(r) for r in reqs)
+                    + "</collection>",
+                )
+                if isinstance(reqs, list)
+                else (False, data if not ok else f"{p} (no request list)")
+            )
+            continue
         m = re.fullmatch(r"/request/(\d+)", p)
         if m:
             ok, data = geectl_read(["request", "show", m.group(1)], ctx)
@@ -3314,9 +3334,38 @@ def accept_one(rid, ctx, forced="", review=False):
             f"request {rid}: the account is unknown (geectl config show)",
         )
     if req.get("creator") != user:
-        foreign_accept(rid, req, forced, ctx)
+        if forced or not cleanup_accept(rid, req, user, ctx):
+            foreign_accept(rid, req, forced, ctx)
         return
     accept_eligible(rid, ctx)
+
+
+def cleanup_accept(rid, req, user, ctx):
+    """Whether req is OBS's own cleanup of the user's branches, whose accept
+    asks the user with no incoming review: filed by Admin, delete actions
+    only, each on a project below home:<user>:branches:, none of which an
+    open submit request comes from (unread: no)."""
+    actions = req.findall("action")
+    if req.get("creator") != "Admin" or not actions:
+        return False
+    if any(a.get("type") != "delete" for a in actions):
+        return False
+    targets = [a.find("target") for a in actions]
+    prjs = {(t.get("project") or "") if t is not None else "" for t in targets}
+    if not all(p.startswith(f"home:{user}:branches:") for p in prjs):
+        return False
+    for prj in sorted(prjs):
+        ok, text = obs_get(f"/search/request?source={prj}", ctx)
+        found = xml_root(text) if ok and text else None
+        if found is None or found.tag != "collection" or len(found):
+            return False
+    ask(
+        ctx,
+        "cleanup-accept",
+        f"accepting request {rid} by Admin: OBS's cleanup of "
+        f"{', '.join(sorted(prjs))}, delete actions only, no open submit from there",
+    )
+    return True
 
 
 def accept_eligible(rid, ctx):

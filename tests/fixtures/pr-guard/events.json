@@ -13697,5 +13697,75 @@
       "command": "tea pulls open 2 --login src.opensuse.org --repo perl/perl-Foo"
     },
     "cwd": "@PLAIN@"
+  },
+  "geectl-accept-cleanup-1": {
+    "tool_name": "Bash",
+    "tool_input": {
+      "command": "geectl request accept --no-forward 1390101 --live"
+    },
+    "cwd": "@PLAIN@"
+  },
+  "geectl-accept-cleanup-2": {
+    "tool_name": "Bash",
+    "tool_input": {
+      "command": "geectl request accept --no-forward 1390102 --live"
+    },
+    "cwd": "@PLAIN@"
+  },
+  "geectl-accept-cleanup-3": {
+    "tool_name": "Bash",
+    "tool_input": {
+      "command": "geectl request accept --no-forward 1390103 --live"
+    },
+    "cwd": "@PLAIN@"
+  },
+  "geectl-accept-cleanup-4": {
+    "tool_name": "Bash",
+    "tool_input": {
+      "command": "geectl request accept --no-forward 1390104 --live"
+    },
+    "cwd": "@PLAIN@"
+  },
+  "geectl-accept-cleanup-5": {
+    "tool_name": "Bash",
+    "tool_input": {
+      "command": "geectl request accept --no-forward 1390105 --live"
+    },
+    "cwd": "@PLAIN@"
+  },
+  "geectl-accept-cleanup-6": {
+    "tool_name": "Bash",
+    "tool_input": {
+      "command": "geectl request accept --no-forward 1390106 --live"
+    },
+    "cwd": "@PLAIN@"
+  },
+  "geectl-accept-cleanup-7": {
+    "tool_name": "Bash",
+    "tool_input": {
+      "command": "geectl request accept --no-forward 1390107 --live"
+    },
+    "cwd": "@PLAIN@"
+  },
+  "geectl-accept-cleanup-8": {
+    "tool_name": "Bash",
+    "tool_input": {
+      "command": "geectl request accept --no-forward 1390108 --live"
+    },
+    "cwd": "@PLAIN@"
+  },
+  "geectl-accept-cleanup-9": {
+    "tool_name": "Bash",
+    "tool_input": {
+      "command": "geectl request accept --no-forward 1390109 --live"
+    },
+    "cwd": "@PLAIN@"
+  },
+  "geectl-accept-cleanup-force": {
+    "tool_name": "Bash",
+    "tool_input": {
+      "command": "geectl request accept --no-forward --force 1390101 --live"
+    },
+    "cwd": "@PLAIN@"
   }
 }

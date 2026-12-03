@@ -1,0 +1,1 @@
+<request id="1390101" creator="Admin"><action type="delete"><target project="home:tester:branches:devel:r" package="foo4"/></action><action type="delete"><target project="home:tester:branches:devel:r" package="foo5"/></action><state name="new"/></request>

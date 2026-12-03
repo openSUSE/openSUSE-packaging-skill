@@ -1657,6 +1657,21 @@ case_ geectl-review-accept-dry    0 - ""
 # of an OBS request (which always forwards), ask; --no-forward keeps the accept's ask.
 ask_ geectl-accept-live-forwards   accept-forwards "geectl request accept 1390004 --live forwards to the link parent"
 ask_ geectl-accept-live-no-forward accept-forward "accepting request 1390004"
+# OBS's cleanup of the user's own branches (filed by Admin, delete actions only,
+# each below the user's branches, no open submit from there) is the one accept
+# of someone else's request that asks with no incoming review; under opencode
+# that ask is a refusal. Anything else keeps the refusal.
+ask_ geectl-accept-cleanup-1 cleanup-accept "accepting request 1390101 by Admin: OBS's cleanup of $h:tester:branches:devel:r, delete actions only, no open submit from there. It accepts itself on its accept_at date"
+case_ geectl-accept-cleanup-2 2 incoming-accept "accepting request 1390102 by other: it holds 1 actions, not one submit"
+case_ geectl-accept-cleanup-3 2 incoming-accept "accepting request 1390103 by Admin: it holds 2 actions, not one submit"
+case_ geectl-accept-cleanup-4 2 incoming-accept "accepting request 1390104 by Admin"
+case_ geectl-accept-cleanup-5 2 incoming-accept "accepting request 1390105 by Admin"
+case_ geectl-accept-cleanup-6 2 incoming-accept "accepting request 1390106 by Admin"
+case_ geectl-accept-cleanup-7 2 incoming-accept "accepting request 1390107 by Admin"
+case_ geectl-accept-cleanup-8 2 incoming-accept "cannot read request 1390108, nor who filed it"
+case_ geectl-accept-cleanup-9 2 incoming-accept "accepting request 1390109 by Admin: it holds 2 actions, not one submit"
+case_ geectl-accept-cleanup-force 2 incoming-accept "accepting request 1390101 by Admin: --force would skip its open reviews"
+case_ geectl-accept-cleanup-1 2 incoming-accept "accepting request 1390101 by Admin" PR_GUARD_OBS_USER=someone
 out="$(ev geectl-accept-live-no-forward | python3 "$GUARD" 2>&1)"
 ! grep -qF 'accept-forwards' <<<"$out" && pass "an accept with --no-forward does not ask as a forward" \
   || fail "an accept with --no-forward asks as a forward: $out"
