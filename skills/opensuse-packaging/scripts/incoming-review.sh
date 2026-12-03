@@ -300,8 +300,11 @@ def listing(prj, pkg, rev=None, what=None, missing_ok=False, depth=0):
     """{name: (md5, size, "")} and the srcmd5 of a package, plus whether the
     listing resolved a _link by hand: `remote list-files` never expands one,
     so a _link is read and its target's listing at the pin is fetched,
-    with the package's own non-_link files overlaid. A link with its own
-    _service is the exception: its service results are in neither listing."""
+    with the package's own non-_link files overlaid. A branch link (a
+    <branch/> patch and a baserev) merges three ways as OBS does: a file the
+    branch changed, added or removed against the target at baserev is the
+    branch's, any other the target's. A link with its own _service is the
+    exception: its service results are in neither listing."""
     what = what or "%s/%s" % (prj, pkg)
     args = ["remote", "list-files", prj, pkg]
     if rev:
@@ -344,13 +347,25 @@ def listing(prj, pkg, rev=None, what=None, missing_ok=False, depth=0):
     if "_link" in files:
         if depth >= HOPS:
             raise Lookup("%s: a _link chain past %d" % (what, HOPS))
-        tag = link_tag(geectl(["remote", "cat", "--format", "text", prj, pkg, "_link"], text=True))
+        ltext = geectl(["remote", "cat", "--format", "text", prj, pkg, "_link"], text=True)
+        tag = link_tag(ltext)
         if tag is None:
             raise Lookup("%s: an unreadable _link" % what)
         tprj, tpkg, trev = tag
         tf, _, _ = listing(tprj, tpkg, trev or None, "%s/%s" % (tprj, tpkg), depth=depth + 1)
         merged = dict(tf)
-        merged.update({n: v for n, v in files.items() if n != "_link"})
+        own = {n: v for n, v in files.items() if n != "_link"}
+        base = re.search(rb'\bbaserev="([^"]+)"', ltext) if re.search(rb"<branch\s*/>", ltext) else None
+        if base:
+            brev = base.group(1).decode()
+            was, _, _ = listing(tprj, tpkg, brev, "%s/%s rev %s" % (tprj, tpkg, brev), depth=depth + 1)
+            for n in set(was) | set(own):
+                if own.get(n, ("",))[0] != was.get(n, ("",))[0]:
+                    merged.pop(n, None)
+                    if n in own:
+                        merged[n] = own[n]
+        else:
+            merged.update(own)
         return merged, srcmd5, True
     return files, srcmd5, False
 

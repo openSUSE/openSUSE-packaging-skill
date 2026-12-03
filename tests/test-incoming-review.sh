@@ -226,7 +226,13 @@ if k("kind", "obs") == "obs":
     base = "1" * 32 if linkbase == "stale" or tgt is None else srcmd5(tgt)
     linkbytes = ('<link project="%s" package="%s" baserev="%s"%s/>\n' % (
         linkto[0], linkto[1], base, ' rev="%s"' % linkrev if linkrev else "")).encode()
-    pin = {"_link": linkbytes} if link else src
+    # branch: a home branch as OBS makes it, a full copy of the files beside a
+    # _link with a <branch/> patch; "nobase": its baserev listing cannot be read
+    branch = k("branch", "")
+    if branch:
+        linkbytes = ('<link project="%s" package="%s" baserev="%s">\n<patches>\n  <branch/>\n</patches>\n</link>\n' % (
+            linkto[0], linkto[1], base)).encode()
+    pin = dict(src, _link=linkbytes) if branch else {"_link": linkbytes} if link else src
     now = dict(pin, **({"later.patch": b"later\n"} if k("moved", "0") == "1" else {}))
     if link:
         put("geectl", cat_key(sprj, spkg, "_link"), linkbytes)
@@ -239,7 +245,7 @@ if k("kind", "obs") == "obs":
     put("geectl", "remote package-log %s %s --limit 1" % (sprj, spkg), log_json(sprj, spkg, logsrc))
     # the fetcher reads the merged listing: for a link that is the target's
     # files, so the bytes served are the target's, not the source tree's
-    catfiles = tgt if (link and tgt is not None) else src
+    catfiles = tgt if (link and not branch and tgt is not None) else src
     for n, b in catfiles.items():
         put("geectl", cat_key(sprj, spkg, n, fetchsrc), b)
     results(sprj, spkg, logsrc)
@@ -256,6 +262,8 @@ if k("kind", "obs") == "obs":
         if link and tuple(linkto) != (tprj, tpkg):
             put("geectl", "remote list-files %s %s" % (linkto[0], linkto[1]), list_json(linkto[0], linkto[1], tgt))
             put("geectl", "remote package-log %s %s --limit 1" % (linkto[0], linkto[1]), log_json(linkto[0], linkto[1], tsrc))
+        if branch == "1":
+            put("geectl", "remote list-files %s %s --rev %s" % (linkto[0], linkto[1], base), list_json(linkto[0], linkto[1], tgt))
         if link and linkrev:
             put("geectl", "remote list-files %s %s --rev %s" % (linkto[0], linkto[1], linkrev), list_json(linkto[0], linkto[1], tgt))
             put("geectl", "remote package-log %s %s --range %s:%s" % (linkto[0], linkto[1], linkrev, linkrev), log_json(linkto[0], linkto[1], tsrc))
@@ -550,6 +558,15 @@ recorded record-link-srcmd5 PASS
 fresh record-link-lsrcmd5; knob link 1; knob rev "$(printf '2%.0s' $(seq 1 32))"; fix
 recorded record-link-lsrcmd5 PASS
 recorded record-link-srcmd5 PASS
+# A home branch (a full copy beside a _link with a <branch/> patch and its baserev) is
+# merged three ways, as OBS expands it: the tarball it replaced is removed, not kept.
+fresh show-branch-link; knob link 1; knob branch 1
+printf 'old\n' > "$D/tgt/foo-1.0.tar.gz"; printf 'new\n' > "$D/src/foo-1.1.tar.gz"; fix
+irv --show sr#1001; expect show-branch-link 0 "1 added, 1 removed"
+grep -qF -- "--- a/foo-1.0.tar.gz" <<<"$out" && pass "show-branch-link: the replaced tarball is removed" \
+  || { fail "show-branch-link: foo-1.0.tar.gz is not removed"; printf '%s\n' "$out" | sed 's/^/    /'; }
+fresh show-branch-link-nobase; knob link 1; knob branch nobase; fix
+irv --show sr#1001; expect show-branch-link-nobase 5 "LOOKUP FAILED: geectl remote list-files devel:example foo --rev"
 # A link pinned to a rev of the target expands against that rev, not the target as it is.
 fresh record-link-target-pinned; knob link 1; knob linkrev 2; fix
 refused record-link-target-pinned PASS "its rev 3 is not its expanded srcmd5"
