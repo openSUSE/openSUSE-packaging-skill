@@ -1431,6 +1431,10 @@ case_ geectl-backports            2 backports "a geectl request to openSUSE:Back
 case_ geectl-backports-refile     2 backports "a geectl request to openSUSE:Backports:SLE-16.x"
 case_ geectl-home-to-factory      2 devel-first "geectl request file from $h:tester:branches:devel:tools to openSUSE:Factory"
 case_ geectl-home-refile-nonfree  2 devel-first "geectl request refile from $h:tester to openSUSE:Factory:NonFree"
+# The refusal names the route for a package Factory records no devel project
+# for, and registering the devel project is not refused.
+case_ geectl-home-to-factory      2 devel-first "devel-of.sh --find PKG names where it is developed: submit there, then register it with geectl request file-change-devel"
+case_ geectl-change-devel-factory 0 - ""
 used="$used geectl-home-to-factory-dry geectl-home-to-devel "
 out="$(ev geectl-home-to-factory-dry | python3 "$GUARD" 2>&1)"
 ! grep -qF 'devel-first' <<<"$out" && pass "a dry-run filing from home: to Factory is not refused as devel-first" \
@@ -2354,6 +2358,10 @@ case_ sr-obs-default-sles16 2 retired-osc "an osc command"
 case_ sr-obs-nofac-factory 2 retired-osc "an osc command"
 case_ sr-obs-nofac-factory-geectl 2 devel-first "geectl request file from $h:tester:spark to openSUSE:Factory"
 case_ sr-obs-nofac-devel-geectl 0 - ""
+# In Factory with no devel project set: the home branch still files to the project it is developed in.
+printf '<package name="obsnofac" project="openSUSE:Factory"><title/></package>\n' > "$work/meta/obsnofac.xml"
+case_ sr-obs-nofac-devel-geectl 0 - ""
+rm "$work/meta/obsnofac.xml"
 # A green only --repos added for another product is no Factory evidence: the filing asks.
 case_ sr-obs-added-factory-geectl 2 devel-first "geectl request file from $h:tester:spark to openSUSE:Factory"
 ask_ sr-obs-added-factory-devel-geectl build-evidence "its OBS build judged no repo of openSUSE:Factory"

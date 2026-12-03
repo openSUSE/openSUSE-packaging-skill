@@ -13655,5 +13655,12 @@
       "command": "geectl request file --target-project devel:languages:python --description 'Update python-streamdeck to 0.9.6' --changes-entry '- Update to 0.9.6' --live"
     },
     "cwd": "@OSC@/spark/python-streamdeck"
+  },
+  "geectl-change-devel-factory": {
+    "tool_name": "Bash",
+    "tool_input": {
+      "command": "geectl request file-change-devel --source-project devel:tools --source-package obsnofac --target-project openSUSE:Factory --target-package obsnofac --description 'Set the devel project of obsnofac' --live"
+    },
+    "cwd": "@PLAIN@"
   }
 }

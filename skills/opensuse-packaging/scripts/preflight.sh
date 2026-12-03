@@ -152,6 +152,8 @@ if [ -z "$devel" ]; then
     fail "geectl remote devel-project failed, but $target/$pkg meta names a devel project"
   else
     echo "package:        $pkg — in $target but no devel project set"
+    echo "  -> fix it as you meet it: scripts/devel-of.sh --find $pkg $target names where it is developed; submit through that project,"
+    echo "     then register it with geectl request file-change-devel (references/submit-watch.md \"No devel project set in Factory\")"
   fi
 else
   echo "devel project:  $devel"
