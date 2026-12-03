@@ -127,18 +127,21 @@ def me():
 
 
 def link_tag(data, prj, pkg):
-    """(project, package, rev) a _link file names, rev "" when unpinned;
-    None when it is unreadable or patches its target, which only the
-    server can expand."""
+    """(project, package, rev, base) a _link file names, rev "" when
+    unpinned, base the baserev of a branch link (one with a <branch/>
+    patch), else ""; None when it is unreadable or patches its target,
+    which only the server can expand."""
     data = re.sub(r"<!--.*?-->", "", data, flags=re.S)
     m = re.search(r"<link\b([^>]*)>", data)
     if not m or re.search(r"<(apply|add|delete|topadd)\b", data):
         return None
     attrs = dict(re.findall(r"(\w+)=\"([^\"]*)\"", m.group(1)))
+    branch = re.search(r"<branch\s*/>", data)
     return (
         attrs.get("project") or prj,
         attrs.get("package") or pkg,
         attrs.get("rev", ""),
+        attrs.get("baserev", "") if branch else "",
     )
 
 
@@ -150,11 +153,14 @@ def listing(prj, pkg, rev, depth=0):
     """{name: (project, package, rev)} of the package expanded at rev: where
     each file is read from. `remote list-files` never expands a link, so one
     is resolved by hand: the package's own files, over those of the link
-    target at its pin (its latest when unpinned)."""
+    target at its pin (its latest when unpinned). A branch link merges three
+    ways as OBS does: a file the branch changed, added or removed against
+    the target at its baserev is the branch's, any other the target's."""
     payload = geectl("remote", "list-files", prj, pkg, *rev_args(rev))
     if not isinstance(payload, dict) or not isinstance(payload.get("files"), list):
         raise Doubt(f"the source listing of {prj}/{pkg} did not parse")
-    names = [e.get("name") for e in payload["files"] if isinstance(e, dict)]
+    md5 = {e.get("name"): e.get("md5") for e in payload["files"] if isinstance(e, dict)}
+    names = list(md5)
     own = {n: (prj, pkg, rev) for n in names if isinstance(n, str) and n != "_link"}
     if "_link" not in names:
         return own
@@ -174,9 +180,20 @@ def listing(prj, pkg, rev, depth=0):
     tag = link_tag(data, prj, pkg)
     if tag is None:
         raise Doubt(f"the _link in {prj}/{pkg} is unreadable or patches its target")
-    tprj, tpkg, trev = tag
+    tprj, tpkg, trev, base = tag
     files = listing(tprj, tpkg, trev, depth + 1)
-    files.update(own)
+    if not base:
+        files.update(own)
+        return files
+    payload = geectl("remote", "list-files", tprj, tpkg, "--rev", base)
+    if not isinstance(payload, dict) or not isinstance(payload.get("files"), list):
+        raise Doubt(f"the source listing of {tprj}/{tpkg} did not parse")
+    was = {e.get("name"): e.get("md5") for e in payload["files"] if isinstance(e, dict)}
+    for n in (set(was) | set(own)) - {"_link"}:
+        if md5.get(n) != was.get(n):
+            files.pop(n, None)
+            if n in own:
+                files[n] = own[n]
     return files
 
 

@@ -112,6 +112,21 @@ put "remote cat --format text openSUSE:Factory pkge pkge.changes" "$OLD"
 # 2000024: the link applies a patch: only the server could expand it.
 linkreq 2000024 "" $'\n<apply name="fix.diff"/>' "$F_LINK, $F_CHG"
 put "remote cat --rev rev2000024 --format text devel:tools:branch pkgb pkgb.changes" "$NEW"
+# A branch of devel:tools/pkge made at base1 (a <branch/> patch and that
+# baserev), which OBS merges three ways. 2000031 removed pkge.changes, so the
+# target's, which has the fix, is not in it; 2000032 changed it; 2000033 is
+# 2000032 with a baserev whose listing cannot be read.
+brreq() { # id baserev branch-files-json
+  put "request show $1" "{\"id\": $1, \"creator\": \"maintainer1\", \"actions\": [{\"type\": \"submit\", \"source_project\": \"devel:tools:branch\", \"source_package\": \"pkge\", \"source_rev\": \"rev$1\", \"target_project\": \"openSUSE:Factory\", \"target_package\": \"pkge\", \"acceptinfo\": {}}], \"state\": {\"name\": \"review\"}, \"reviews\": [{\"by_user\": \"factory-auto\", \"state\": \"accepted\"}]}"
+  put "remote cat --rev rev$1 --format text devel:tools:branch pkge _link" "<link project=\"devel:tools\" package=\"pkge\" baserev=\"$2\"><patches><branch/></patches></link>"
+  put "remote list-files devel:tools:branch pkge --rev rev$1" "{\"files\": [$3]}"
+  put "remote cat --rev rev$1 --format text devel:tools:branch pkge pkge.changes" "$NEW"
+}
+E_CHG='{"name": "pkge.changes", "size": 1, "mtime": 1, "md5": "dddddddddddddddddddddddddddddddd"}'
+put "remote list-files devel:tools pkge --rev base1" '{"files": [{"name": "pkge.changes", "size": 1, "mtime": 1, "md5": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"}]}'
+brreq 2000031 base1 "$F_LINK"
+brreq 2000032 base1 "$F_LINK, $E_CHG"
+brreq 2000033 base2 "$F_LINK, $E_CHG"
 
 # 2000025: openSUSE:Factory has no pkgc.changes (404); 2000026: reading
 # pkgd.changes there fails with a server error, which is not "absent".
@@ -150,6 +165,7 @@ expect "accepted, read against the old target revision" allow "$SCRIPT" $A 12000
 expect "branch link: its own .changes" allow "$SCRIPT" $A 1200001 $S "Fixed. Submitted as SR 2000021."
 expect "branch link: the target at the link's pin" allow "$SCRIPT" $A 1200001 $S "Fixed. Submitted as SR 2000022."
 expect "branch link: the unpinned target at its latest" allow "$SCRIPT" $A 1200001 $S "Fixed. Submitted as SR 2000027."
+expect "branch link with a baserev: the .changes it changed" allow "$SCRIPT" $A 1200001 $S "Fixed. Submitted as SR 2000032."
 expect "target has no .changes yet (404)" allow "$SCRIPT" $A 1200001 $S "Fixed. Submitted as SR 2000025."
 expect "accepted as a new package" allow "$SCRIPT" $A 1200001 $S "Fixed. Submitted as request 1000010."
 expect "cited as SR#N" allow "$SCRIPT" $A 1200001 $S "Fixed. Submitted as SR#1000001."
@@ -176,6 +192,8 @@ expect "bug only in a line the request removes" ask "$SCRIPT" $A 1200003 $S "$CO
 expect "bug only in the spec, not a .changes" ask "$SCRIPT" $A 1200004 $S "$COMMENT"
 expect "branch link: the unpinned target lacks the fix" ask "$SCRIPT" $A 1200001 $S "Fixed. Submitted as SR 2000023."
 expect "branch link that patches its target" ask "$SCRIPT" $A 1200001 $S "Fixed. Submitted as SR 2000024."
+expect "branch link with a baserev: the .changes it removed is not the target's" ask "$SCRIPT" $A 1200001 $S "Fixed. Submitted as SR 2000031."
+expect "branch link whose baserev listing cannot be read" ask "$SCRIPT" $A 1200001 $S "Fixed. Submitted as SR 2000033."
 expect "target .changes read fails (not a 404)" ask "$SCRIPT" $A 1200001 $S "Fixed. Submitted as SR 2000026."
 expect "boolean bug id" ask "$SCRIPT" $A true $S "$COMMENT"
 unset GEECTL_OBS_USERNAME
