@@ -4566,7 +4566,8 @@ def close_rules(name, args, ctx, cwd):
             ask(ctx, "others-request", f"{what} {o}/{r}#{n}: {why}")
 
     if name == "tea":
-        opts, pos = split_args(args, None, TEA_BODY_SHORT, TEA_BODY_LONG)
+        # a listing's --state VALUE is no verb
+        opts, pos = split_args(args, None, TEA_BODY_SHORT, TEA_BODY_LONG + ("--state",))
         words = unlit(pos)
         if words[:1] and words[0] in TEA_ITEM and words[1:2] and words[1] in TEA_STATE:
             repos = [one(v) for k, v in opts if k in ("-r", "--repo")]
