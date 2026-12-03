@@ -2281,6 +2281,30 @@ def spellings(w, ctx, cwd, project=True):
     ]
 
 
+def new_package(dst, pkg, ctx):
+    """Whether pkg is a new package for the project dst: in neither dst nor
+    openSUSE:Factory by their authenticated listings (a package-meta read keeps
+    answering 404 for minutes after a create) and in no open submit request
+    that targets either. A listing or search that cannot be read says no."""
+    if OWN_RULES.match(dst):
+        return False
+    prjs = (dst, "openSUSE:Factory")
+    obs_batch([f"/source/{p}" for p in prjs] + [f"/search/request?target={pkg}"], ctx)
+    for prj in prjs:
+        ok, text = obs_get(f"/source/{prj}", ctx)
+        root = xml_root(text) if ok and text else None
+        if root is None or pkg in {e.get("name") for e in root.findall("entry")}:
+            return False
+    ok, text = obs_get(f"/search/request?target={pkg}", ctx)
+    root = xml_root(text) if ok and text else None
+    if root is None:
+        return False
+    return not any(
+        t.get("package") == pkg and t.get("project") in prjs
+        for t in root.findall("request/action[@type='submit']/target")
+    )
+
+
 def target_rules(sub, dsts, pkgs, ctx, cwd):
     """request_target's rules on one submit's targets."""
     for dst in (d for w in dsts for d in spellings(w, ctx, cwd)):
@@ -2292,7 +2316,12 @@ def target_rules(sub, dsts, pkgs, ctx, cwd):
                     "request-target-unknown",
                     f"which package geectl {sub} to {dst} submits",
                 )
-            devel = factory_devel(pkg, ctx)
+            try:
+                devel = factory_devel(pkg, ctx)
+            except Blocked as e:
+                if e.rule != "request-target-unknown" or not new_package(dst, pkg, ctx):
+                    raise
+                devel = ""
             if devel and devel != dst:
                 block(
                     "request-target",
@@ -2737,9 +2766,31 @@ def obs_batch(paths, ctx):
                 else (False, data)
             )
             continue
-        m = re.fullmatch(r"/search/request\?source=([^/?&=]+)", p)
-        if m:  # the open submit requests from a project
-            args = ["request", "search", "--source-project", m.group(1)]
+        m = re.fullmatch(r"/source/([^/?]+)", p)
+        if m:  # the packages of a project, as an OBS directory listing
+            from xml.sax.saxutils import quoteattr
+
+            ok, data = geectl_read(["remote", "list-packages", m.group(1)], ctx)
+            names = data.get("packages") if ok and isinstance(data, dict) else None
+            ctx.devel["get", p] = (
+                (
+                    True,
+                    "<directory>"
+                    + "".join(f"<entry name={quoteattr(str(n))}/>" for n in names)
+                    + "</directory>",
+                )
+                if isinstance(names, list)
+                else (True, None)
+                if ok and data is None
+                else (False, data if not ok else f"{p} (no package list)")
+            )
+            continue
+        m = re.fullmatch(r"/search/request\?(source|target)=([^/?&=]+)", p)
+        if m:  # the open submit requests from or to a package or project
+            if m.group(1) == "source":
+                args = ["request", "search", "--source-project", m.group(2)]
+            else:
+                args = ["request", "search", "--target-package", m.group(2)]
             args += ["--type", "submit", "--state", "new", "--state", "review"]
             ok, data = geectl_read(args, ctx)
             reqs = data.get("requests") if ok and isinstance(data, dict) else None

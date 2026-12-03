@@ -13635,6 +13635,13 @@
     },
     "cwd": "@PLAIN@"
   },
+  "rfile-new-package": {
+    "tool_name": "Bash",
+    "tool_input": {
+      "command": "geectl request file --source-project home:tester:scratch --source-package npkg --target-project science:machinelearning --target-package npkg --description 'Add npkg 1.0' --changes-entry '- Initial package' --live"
+    },
+    "cwd": "@PLAIN@"
+  },
   "prsubmit-home-devel": {
     "tool_name": "Bash",
     "tool_input": {
