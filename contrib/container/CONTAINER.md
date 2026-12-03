@@ -25,6 +25,9 @@ You run in the openSUSE packaging container. What differs from a workstation:
   image update. Use both as the skill says (`references/token-budget.md`
   "Memory and sequential thinking"): read memory at the start of each block,
   write each landing as it lands.
+  Pass `observations` to `add_observations` as a real array of objects, never a
+  quoted string; on `Expected array`, retry once with a real array, and if it
+  still fails put the exact arguments echo in the report.
 - **No accept, approval or decline of a contributor's submission here.** The
   guard refuses every call it would ask the user about: post the recorded
   comment, then report the item as waiting for the user's go, which they give
