@@ -1014,7 +1014,9 @@ MESSAGES = {
     "pass --without-cleanup when the source is not a home: project.",
     "devel-first": "{0}: a package goes to its devel project first, never straight "
     "to openSUSE:Factory from a home: branch; a new package, or one Factory records "
-    "no devel project for, is submitted to a devel project, which forwards it.",
+    "no devel project for, is submitted to a devel project, which forwards it. For "
+    "the latter, {s}/devel-of.sh --find PKG names where it is developed: submit "
+    "there, then register it with geectl request file-change-devel.",
     "emulated-build": "{0}: that build is emulated, and builds are native only. "
     "Other architectures build on OBS: geectl build rebuild-package, wait-for-results, "
     "build-log.",

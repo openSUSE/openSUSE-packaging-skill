@@ -11,12 +11,22 @@
 #   exit 6  NOT in <target> by this name, but it has the package under another
 #           spelling (case, -/_/., a python3-/python3XX- flavour prefix as
 #           python3dist() names it: python-authlib vs python-Authlib) — STOP
-#   exit 4  IN <target> but no devel project set
+#   exit 4  IN <target> but no devel project set (with --find: and at least
+#           one DEVEL-CANDIDATE line follows)
+#   exit 7  only with --find: no devel project set and no candidate found —
+#           report it, never invent a devel project
 #   exit 5  lookup failed (auth, network, or the package list for the
 #           spelling check) — never read as "new package"
 #   exit 2  usage error
 #
-# Usage: devel-of.sh <package> [target-project]   (target default: openSUSE:Factory)
+# --find, when no devel project is set, prints where the package is really
+# developed, best evidence first (reads only):
+#   DEVEL-CANDIDATE <project> accepted-into-target=<n> last=<request id|->
+# <n> counts the accepted submit requests from <project> into the target; a
+# project that only holds a package of the name has n=0. The target, home:
+# projects, branches and the openSUSE:/SUSE: products are no candidates.
+#
+# Usage: devel-of.sh [--find] <package> [target-project]   (target default: openSUSE:Factory)
 # A batch caller sets DEVEL_OF_CACHE to a directory: the target's package list
 # is then read once per run.
 set -uo pipefail
@@ -24,7 +34,10 @@ case "${1:-}" in
   -h|--help) awk 'NR>1 { if (!/^#/) exit; print }' "$0"; exit 0;;
   '') awk 'NR>1 { if (!/^#/) exit; print }' "$0"; exit 2;;
 esac
-pkg="$1" ; target="${2:-openSUSE:Factory}"
+find=0; args=()
+for a in "$@"; do if [ "$a" = --find ]; then find=1; else args+=("$a"); fi; done
+[ "${#args[@]}" -ge 1 ] || { awk 'NR>1 { if (!/^#/) exit; print }' "$0"; exit 2; }
+pkg="${args[0]}" ; target="${args[1]:-openSUSE:Factory}"
 if ! meta="$(geectl remote package-meta "$target" "$pkg" 2>&1)"; then
   if grep -q 'not_found' <<<"$meta"; then
     # A miss by this spelling only: Factory shipped python-Authlib while an SR
@@ -85,4 +98,40 @@ if [ -n "$devel" ]; then
   exit 0
 fi
 echo "IN $target, no devel project set"
+[ "$find" = 1 ] || exit 4
+accepted="$(geectl request search --target-project "$target" --target-package "$pkg" --type submit --state accepted 2>&1)" \
+  || { echo "ERROR: cannot search the accepted requests into $target/$pkg: $(head -n 1 <<<"$accepted")" >&2; exit 5; }
+holders="$(geectl remote search-packages --exact "$pkg" 2>&1)" \
+  || { echo "ERROR: cannot search the projects holding $pkg: $(head -n 1 <<<"$holders")" >&2; exit 5; }
+cands="$(python3 -I -c '
+import json, re, sys
+pkg, target = sys.argv[1:3]
+try:
+    accepted, holders = (json.loads(t) for t in sys.argv[3:5])
+except json.JSONDecodeError as e:
+    sys.stderr.write(f"ERROR: unparseable search answer: {e}\n"); sys.exit(2)
+skip = re.compile(r"(?:home|openSUSE|SUSE)(?::|$)|.*:branches:")
+seen = {}
+for r in accepted.get("requests", []):
+    for a in r.get("actions") or []:
+        src = a.get("source_project") or ""
+        if (a.get("type"), a.get("target_project")) != ("submit", target):
+            continue
+        if (a.get("target_package") or a.get("source_package")) != pkg:
+            continue
+        if src and src != target and not skip.match(src):
+            n, last = seen.get(src, (0, 0))
+            seen[src] = (n + 1, max(last, int(r.get("id") or 0)))
+for p in holders.get("packages", []):
+    prj = p.get("project") or ""
+    if p.get("name") == pkg and prj and prj != target and not skip.match(prj):
+        seen.setdefault(prj, (0, 0))
+for prj, (n, last) in sorted(seen.items(), key=lambda kv: (-kv[1][0], -kv[1][1], kv[0])):
+    print(f"DEVEL-CANDIDATE {prj} accepted-into-target={n} last={last or chr(45)}")
+' "$pkg" "$target" "$accepted" "$holders")" || { echo "ERROR: cannot read the search answers for $pkg" >&2; exit 5; }
+if [ -z "$cands" ]; then
+  echo "NO DEVEL-CANDIDATE: no project but $target and home: ones has held $pkg — report it, do not invent a devel project"
+  exit 7
+fi
+printf '%s\n' "$cands"
 exit 4

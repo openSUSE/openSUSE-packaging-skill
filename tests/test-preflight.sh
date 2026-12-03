@@ -30,6 +30,7 @@ case "$*" in
   "remote link-target "*) f="link-$(printf %s "$3" | tr '/' '_')_$(printf %s "$4" | tr '/' '_')" ;;
   "remote cat --format text "*) f="cat-$(printf %s "$5" | tr '/' '_')_$(printf %s "$6" | tr '/' '_')_$(printf %s "$7" | tr '/' '_')" ;;
   "remote list-packages "*) f="ls-$(printf %s "$3" | tr '/' '_')" ;;
+  "remote search-packages --exact "*) f="pkgs-$4" ;;
   "request search "*) f="search-$(printf %s "$*" | tr -c 'A-Za-z0-9._:-' '_')" ;;
   "pull-request search "*) f="prs-$(printf %s "$*" | tr -c 'A-Za-z0-9._:-' '_')" ;;
   "gitea raw-file "*) f="raw-$3%$4%$(printf %s "$5" | tr / %)" ; [ "$6" = --ref ] && f="$f%ref=$7" ;;
@@ -493,6 +494,8 @@ case_ develproject-failed 2 "geectl remote devel-project failed, but openSUSE:Fa
 ! grep -q "^VERDICT: PROCEED" <<<"$LAST" && pass "develproject-failed: no PROCEED" || fail "develproject-failed: $LAST"
 case_ no-devel-set 0 "in openSUSE:Factory but no devel project set" \
   ": > \$B/no-develproject && put \$B/meta-openSUSE:Factory_foo '{\"name\": \"foo\", \"project\": \"openSUSE:Factory\", \"persons\": [], \"groups\": [], \"devel\": null}'" --from hardware
+grep -qF "devel-of.sh --find foo openSUSE:Factory" <<<"$LAST" && grep -qF "geectl request file-change-devel" <<<"$LAST" \
+  && pass "no-devel-set: the route is printed" || fail "no-devel-set: no route: $LAST"
 
 # A name Factory lacks may be one it has under another spelling: case
 # (python-authlib was filed while Factory ships python-Authlib), -, _ and .,
@@ -518,13 +521,37 @@ devel_of_() { # <name> <rc> <expected> <pkg> [mutation]
   cp -a "$B" "$dir"; : > "$dir/no-develproject"
   # shellcheck disable=SC2030  # rebound in a subshell on purpose, as case_ does
   [ -z "${5:-}" ] || (B=$dir; cd "$dir" && eval "$5")
-  out="$(FIX=$dir PATH="$work/bin:$PATH" bash "$DEVEL_OF" "$4" 2>&1)"; got=$?
+  # shellcheck disable=SC2086  # $4 may carry --find before the package
+  out="$(FIX=$dir PATH="$work/bin:$PATH" bash "$DEVEL_OF" $4 2>&1)"; got=$?
+  LAST=$out
   [ "$got" = "$2" ] && grep -qF -- "$3" <<<"$out" && pass "devel-of $1 (rc=$2)" \
     || { fail "devel-of $1: expected rc=$2 and '$3', got rc=$got"; printf '%s\n' "$out" | sed 's/^/    /'; }
 }
 devel_of_ near 6 "NOT IN openSUSE:Factory as python-authlib, but it has python-Authlib" python-authlib
 devel_of_ new 3 "NOT IN openSUSE:Factory (new package?)" python-brand-new
 devel_of_ list-failed 5 "cannot list openSUSE:Factory" python-brand-new "rm \$B/ls-openSUSE:Factory"
+# No devel project set: plain it stays exit 4; --find lists where the package
+# is developed, the accepted history first, and exits 7 when nothing is found.
+h=home
+# shellcheck disable=SC2034  # expanded by the mutations, through eval
+Q_ACC="--target-project openSUSE:Factory --target-package foo --type submit --state accepted"
+acc_() { printf '{"id": %s, "creator": "x", "state": {"name": "accepted"}, "actions": [{"type": "%s", "source_project": "%s", "source_package": "foo", "target_project": "openSUSE:Factory", "target_package": "foo"}]}' "$@"; }
+ACC="$(acc_ 100 submit devel:old), $(acc_ 300 submit devel:real), $(acc_ 200 submit devel:real), $(acc_ 400 submit "$h:x:branches:devel:real"), $(acc_ 500 delete devel:gone)"
+HOLD='{"packages": [{"project": "openSUSE:Factory", "name": "foo"}, {"project": "devel:real", "name": "foo"}, {"project": "devel:copy", "name": "foo"}, {"project": "openSUSE:Leap:16.0", "name": "foo"}, {"project": "'$h':x", "name": "foo"}, {"project": "devel:real", "name": "foobar"}]}'
+FOUND="srch \"\$Q_ACC\" '{\"requests\": [$ACC]}' && put \$B/pkgs-foo '$HOLD'"
+devel_of_ no-devel 4 "IN openSUSE:Factory, no devel project set" foo "$FOUND"
+! grep -q DEVEL-CANDIDATE <<<"$LAST" && ! grep -q "request search" "$work/do-no-devel/calls" \
+  && pass "devel-of no-devel: no search without --find" || fail "devel-of no-devel: $LAST"
+devel_of_ find 4 "DEVEL-CANDIDATE devel:real accepted-into-target=2 last=300" "--find foo" "$FOUND"
+[ "$(grep DEVEL-CANDIDATE <<<"$LAST" | tr '\n' '|')" = "DEVEL-CANDIDATE devel:real accepted-into-target=2 last=300|DEVEL-CANDIDATE devel:old accepted-into-target=1 last=100|DEVEL-CANDIDATE devel:copy accepted-into-target=0 last=-|" ] \
+  && pass "devel-of find: ordered by evidence; no home:, branch, product or target" || fail "devel-of find: $LAST"
+devel_of_ find-after-package 4 "DEVEL-CANDIDATE devel:real" "foo openSUSE:Factory --find" "$FOUND"
+devel_of_ find-none 7 "NO DEVEL-CANDIDATE" "--find foo" \
+  "srch \"\$Q_ACC\" '{\"requests\": [$(acc_ 400 submit "$h:x")]}' && put \$B/pkgs-foo '{\"packages\": [{\"project\": \"openSUSE:Factory\", \"name\": \"foo\"}]}'"
+devel_of_ find-unreadable 5 "cannot search the projects holding foo" "--find foo" "srch \"\$Q_ACC\" '{\"requests\": []}'"
+devel_of_ find-history-unreadable 5 "cannot search the accepted requests" "--find foo" "put \$B/pkgs-foo '{\"packages\": []}'"
+devel_of_ find-devel-set 0 "devel:example/foo" "--find foo" \
+  "put \$B/meta-openSUSE:Factory_foo '{\"name\": \"foo\", \"devel\": {\"project\": \"devel:example\", \"package\": \"foo\"}}'"
 
 echo "---"; [ "$fails" = 0 ] && echo "all preflight checks passed" || echo "$fails FAILED"
 exit $((fails > 0))
