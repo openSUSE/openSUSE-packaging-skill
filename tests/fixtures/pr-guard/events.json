@@ -13628,6 +13628,13 @@
     },
     "cwd": "@PLAIN@"
   },
+  "rfile-branch-link": {
+    "tool_name": "Bash",
+    "tool_input": {
+      "command": "geectl request file --source-project home:tester:branches:devel:tools --source-package brlink --target-project devel:tools --target-package brlink --description 'Update brlink to 1.1' --changes-entry '- Update to 1.1' --live"
+    },
+    "cwd": "@PLAIN@"
+  },
   "prsubmit-home-devel": {
     "tool_name": "Bash",
     "tool_input": {

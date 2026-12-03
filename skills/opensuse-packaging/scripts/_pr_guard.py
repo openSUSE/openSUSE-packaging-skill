@@ -2437,14 +2437,55 @@ def geectl_meta_xml(kind, data):
     return ET.tostring(root, encoding="unicode")
 
 
+def geectl_branch_merge(prj, pkg, target, entries, tfiles, ctx):
+    """(True, entries) for the expanded files of a branch link prj/pkg (its
+    _link carries a <branch/> patch and a baserev), merged three ways as OBS
+    does: a file the branch changed, added or removed against the target at
+    baserev is the branch's, any other the target's (at the link's rev when
+    it pins one, else tfiles). (True, None) for any other link, (False, why)
+    when the _link, the base or the target cannot be read."""
+    ok, cat = geectl_read(["remote", "cat", prj, pkg, "_link"], ctx)
+    if not ok or cat is None:
+        return False, cat or f"cannot read the _link of {prj}/{pkg}"
+    text = cat.get("content") or ""
+    tag = re.search(r"<link\b[^>]*>", text)
+    base = re.search(r'\bbaserev="([^"]+)"', tag.group(0)) if tag else None
+    if not base or not re.search(r"<branch\s*/>", text):
+        return True, None
+    tprj, tpkg = target.get("project") or "", target.get("package") or ""
+    what = f"cannot read {tprj}/{tpkg}, the target of the branch {prj}/{pkg}"
+    pin = re.search(r'\brev="([^"]+)"', tag.group(0))
+    if pin:
+        args = ["remote", "list-files", tprj, tpkg, "--rev", pin.group(1)]
+        ok, tfiles = geectl_read(args, ctx)
+        if not ok:
+            return False, tfiles
+    args = ["remote", "list-files", tprj, tpkg, "--rev", base.group(1)]
+    ok, bfiles = geectl_read(args, ctx)
+    if not ok:
+        return False, bfiles
+    if tfiles is None or bfiles is None:
+        return False, what
+    was = {f.get("name"): f.get("md5") for f in bfiles.get("files") or []}
+    own = {f.get("name"): f for f in entries}
+    merged = {f.get("name"): f for f in tfiles.get("files") or []}
+    for n in set(was) | set(own):
+        if (own.get(n) or {}).get("md5") != was.get(n):
+            merged.pop(n, None)
+            if n in own:
+                merged[n] = own[n]
+    merged.pop("_link", None)
+    return True, [merged[n] for n in sorted(merged, key=str)]
+
+
 def geectl_listing_xml(prj, pkg, ctx, expand=False):
     """(True, text) for the source listing document of prj/pkg, (True, None)
     for a 404, (False, why) for a failed lookup: remote list-files, with the
     link target merged as <linkinfo> and, when expand, the link target's
-    files as the entries. The directory's srcmd5 is the first entry of the
-    package log of the project whose files are listed, best-effort: when the
-    log cannot be read the listing carries no srcmd5, and a rule that needs
-    one refuses."""
+    files as the entries (a branch link's: geectl_branch_merge()). The
+    directory's srcmd5 is the first entry of the package log of the project
+    whose files are listed, best-effort: when the log cannot be read the
+    listing carries no srcmd5, and a rule that needs one refuses."""
     import xml.etree.ElementTree as ET
 
     ok, files = geectl_read(["remote", "list-files", prj, pkg], ctx)
@@ -2470,8 +2511,14 @@ def geectl_listing_xml(prj, pkg, ctx, expand=False):
         )
         if not ok:
             return False, tfiles
-        if tfiles is not None:
+        ok, merged = geectl_branch_merge(prj, pkg, target, entries, tfiles, ctx)
+        if not ok:
+            return False, merged
+        if merged is not None:
+            entries = merged
+        elif tfiles is not None:
             entries = tfiles.get("files") or []
+        if tfiles is not None:
             log_prj, log_pkg = (
                 target.get("project") or prj,
                 target.get("package") or pkg,
