@@ -90,9 +90,16 @@
 #                other repo/arch is a note with its state, never red or pending.
 #                A red (failed, unresolvable, broken) the link origin (else the
 #                stamp's target, when another package) has at the same repo/arch
-#                with the same code (unresolvable: the same detail) is
+#                with the same code (unresolvable: the same missing capability
+#                names, version tokens and wording aside) is
 #                PRE-EXISTING: listed, not red, and GREEN needs
-#                at least one judged build that succeeded; a repo/arch the origin disables
+#                at least one judged build that succeeded; so is a red on a
+#                repo/arch the reference has never built on (no succeeded job in
+#                its history; an unreadable history stays red), and one on a repo
+#                it lacks (Factory has no Leap 16) when the stamp names a devel
+#                project that has it too. Never excused: a repo/arch the reference
+#                builds green, one --repos or --arches names, a name the change adds.
+#                A repo/arch the origin disables
 #                is not judged (one it excludes is). The stamp records the repos
 #                judged, the green ones --repos added, whether a Tumbleweed build
 #                succeeded, and the PRE-EXISTING ones
@@ -730,6 +737,14 @@ def geectl_run(args, out=None):
 
 
 REDS = {"failed", "unresolvable", "broken"}
+MISSING = re.compile(r"nothing provides\s+(\S+?)(?:,|\s|$)")
+
+
+def same_missing(a, b):
+    """Whether two unresolvable details miss the same capability names, whatever
+    their version tokens and wording; a detail naming none matches only itself."""
+    na, nb = set(MISSING.findall(a or "")), set(MISSING.findall(b or ""))
+    return na == nb if na and nb else (a or "") == (b or "")
 
 
 def link_bound(prj, pkg, origin):
@@ -900,30 +915,92 @@ def obsbuild(path, d, prj, pkg, tmp, outdir, summary, repos="", arches="", given
             print("note: cannot read the build results of %s/%s, the target: %s; no red is excused"
                   % (ref[0], ref[1], err or "unparseable"))
             ores = {}
-    if ref:
-        theirs = scope.codes(ores, ref[1])
-        for r in ores.get("results", []):
+    def details(res, rpkg):
+        out = {}
+        for r in (res or {}).get("results", []):
             for s in r.get("statuses", []):
                 name = s.get("package") or ""
-                if name == ref[1] or name.startswith(ref[1] + ":"):
-                    tdet[(r.get("repository"), r.get("arch"), name[len(ref[1]):])] = s.get("details") or ""
+                if name == rpkg or name.startswith(rpkg + ":"):
+                    out[(r.get("repository"), r.get("arch"), name[len(rpkg):])] = s.get("details") or ""
+        return out
+
+    if ref:
+        theirs = scope.codes(ores, ref[1])
+        tdet = details(ores, ref[1])
+    # A red on a repo the reference lacks (Factory has no Leap 16 repos) is
+    # compared with the devel project the stamp names, read when one is needed.
+    dtp, _, dtk = (st.get("target") or "").partition("/")
+    devel = (dtp, dtk or pkg) if ref and dtp and not re.match(r"(openSUSE|SUSE):", dtp) \
+        and (dtp, dtk or pkg) not in (ref, (prj, pkg)) else None
+    dev = {}
+    jobs = {}
+
+    def reference_for(k):
+        """(project, package, codes, details) the red at k is judged against."""
+        if k in theirs or not devel:
+            return ref[0], ref[1], theirs, tdet
+        if not dev:
+            text, err = geectl_run(["build", "results", devel[0], "--package", devel[1], "--multibuild"])
+            try:
+                res = json.loads(text) if text else None
+            except ValueError:
+                res = None
+            if not isinstance(res, dict):
+                print("note: cannot read the build results of %s/%s, the devel project: %s; no red is excused by it"
+                      % (devel[0], devel[1], err or "unparseable"))
+                res = {}
+            dev.update(c=scope.codes(res, devel[1]), d=details(res, devel[1]))
+        return devel[0], devel[1], dev["c"], dev["d"]
+
+    def never_built(rprj, rpkg, repo, arch, flavor):
+        """True when rprj's job history of rpkg on repo/arch holds no succeeded
+        build, False when it holds one, None when it cannot be read."""
+        key = (rprj, rpkg + flavor, repo, arch)
+        if key not in jobs:
+            text, err = geectl_run(["build", "job-history", rprj, repo, arch, "--package", rpkg + flavor,
+                                    "--code", "succeeded", "--limit", "1"])
+            try:
+                got = json.loads(text).get("entries", []) if text else None
+            except (ValueError, AttributeError):
+                got = None
+            if got is None:
+                print("note: cannot read the job history of %s/%s on %s/%s: %s; no red is excused by it"
+                      % (rprj, rpkg + flavor, repo, arch, err or "unparseable"))
+            jobs[key] = None if got is None else not got
+        return jobs[key]
+
     rows, bad, odd, waiting, pre, judged = [], [], [], [], [], set()
+    src_of = {}   # a PRE-EXISTING entry: the project that has it too, and whether never built
+    nevers = {}
     for repo, arch, name, label, code, state, fac in entries:
         k = (repo, arch, name[len(pkg):])
-        there = theirs.get(k)
+        rprj, rpkg, rcodes, rdet = reference_for(k) if code in REDS and ref else (ref[0] if ref else "", "", theirs, tdet)
+        there = rcodes.get(k)
+        named = bool(extra and extra.search(repo) or wide and wide.search(arch))
         if there in scope.OFF:
-            notes.append("%s %s (%s in %s)" % (label, state, there, ref[0]))
+            notes.append("%s %s (%s in %s)" % (label, state, there, rprj))
             continue
         judged.add(repo)
         if state == "dirty" or code in WAITING:
             waiting.append("%s %s" % (label, state))
-        elif code in REDS and there == code and (code != "unresolvable" or mine.get(k) == tdet.get(k)):
+        elif code in REDS and there == code and (
+                code != "unresolvable" or mine.get(k) == rdet.get(k)
+                or not named and same_missing(mine.get(k), rdet.get(k))):
             if code == "failed":
-                rows.append((repo, arch, name, label, fac, True))
+                rows.append((repo, arch, name, label, fac, rprj))
             else:
                 pre.append("%s %s" % (label, code))
+                src_of[pre[-1]] = (rprj, "")
+        elif code in REDS and not named and there not in (None, "succeeded") \
+                and never_built(rprj, rpkg, repo, arch, k[2]):
+            if code == "failed":
+                rows.append((repo, arch, name, label, fac, rprj))
+                nevers[label] = rprj
+            else:
+                pre.append("%s %s" % (label, code))
+                src_of[pre[-1]] = (rprj, label)
         elif code in ("succeeded", "failed"):
-            rows.append((repo, arch, name, label, fac, False))
+            rows.append((repo, arch, name, label, fac, ""))
         elif code in REDS:
             bad.append("%s %s" % (label, code))
         else:
@@ -987,6 +1064,7 @@ def obsbuild(path, d, prj, pkg, tmp, outdir, summary, repos="", arches="", given
             built_srcmd5 = m.group(1)
         if red_there:
             pre.append("%s failed" % label)
+            src_of[pre[-1]] = (red_there, label if label in nevers else "")
             continue
         p = subprocess.run([summary, logf], capture_output=True, text=True, cwd=d)
         with open(os.path.join(outdir, label.replace("/", "-").replace(":", "_") + ".txt"), "w", encoding="utf-8") as fh:
@@ -1002,8 +1080,12 @@ def obsbuild(path, d, prj, pkg, tmp, outdir, summary, repos="", arches="", given
                 others.add(repo)
                 if not (leap and scope.LEAP16_REPO.fullmatch(repo)):
                     added.add(repo)
-    if pre:
-        print("note: PRE-EXISTING, red in %s too (reported, not red): %s" % (ref[0], ", ".join(pre)))
+    for rprj in dict.fromkeys(p for p, w in src_of.values() if not w):
+        print("note: PRE-EXISTING, red in %s too (reported, not red): %s"
+              % (rprj, ", ".join(e for e in pre if src_of[e] == (rprj, ""))))
+    for e in pre:
+        if src_of[e][1]:
+            print("note: PRE-EXISTING, never built in %s on %s" % src_of[e])
     if reds:
         return red("build-summary.sh: %s (summaries: %s)" % ("; ".join(reds), outdir))
     # Every judged repo/arch/flavor must be green from the current sources:

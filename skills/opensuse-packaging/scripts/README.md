@@ -409,9 +409,16 @@ Usage: gate.sh [DIR] [--entries N] [--amend-top AUTHOR] [--squash-mine AUTHOR] [
                other repo/arch is a note with its state, never red or pending.
                A red (failed, unresolvable, broken) the link origin (else the
                stamp's target, when another package) has at the same repo/arch
-               with the same code (unresolvable: the same detail) is
+               with the same code (unresolvable: the same missing capability
+               names, version tokens and wording aside) is
                PRE-EXISTING: listed, not red, and GREEN needs
-               at least one judged build that succeeded; a repo/arch the origin disables
+               at least one judged build that succeeded; so is a red on a
+               repo/arch the reference has never built on (no succeeded job in
+               its history; an unreadable history stays red), and one on a repo
+               it lacks (Factory has no Leap 16) when the stamp names a devel
+               project that has it too. Never excused: a repo/arch the reference
+               builds green, one --repos or --arches names, a name the change adds.
+               A repo/arch the origin disables
                is not judged (one it excludes is). The stamp records the repos
                judged, the green ones --repos added, whether a Tumbleweed build
                succeeded, and the PRE-EXISTING ones

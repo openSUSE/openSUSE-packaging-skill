@@ -1113,12 +1113,17 @@ case "$1" in
     case "$2" in
       results)
         [ "$3" = "$P" ] && [ -f "$OB/results.json" ] && { cat "$OB/results.json"; exit 0; }
-        [ "$3" = devel:example ] && [ -f "$OB/origin.json" ] && { cat "$OB/origin.json"; exit 0; } ;;
+        [ "$3" = devel:example ] && [ -f "$OB/origin.json" ] && { cat "$OB/origin.json"; exit 0; }
+        [ "$3" = other:devel ] && [ -f "$OB/devel.json" ] && { cat "$OB/devel.json"; exit 0; } ;;
       build-log)
         [ -z "${MUTATE:-}" ] || python3 -I -c 'import json, sys
 st = json.load(open(sys.argv[1])); st["review"] = {"verdict": "PASS"}; json.dump(st, open(sys.argv[1], "w"))' "$MUTATE"
         [ -f "$OB/log-$5-$6-$4" ] && { cat "$OB/log-$5-$6-$4"; exit 0; } ;;
       job-history)
+        case "$*" in *"--code succeeded"*)
+          [ -e "$OB/jobs-err" ] && { echo "geectl: api.opensuse.org returned 500" >&2; exit 1; }
+          [ -e "$OB/never-$3-$4-$5" ] && { printf '{"entries": []}'; exit 0; } ;;
+        esac
         printf '{"project": "%s", "repository": "%s", "arch": "%s", "entries": [{"srcmd5": "%s", "starttime": 1790000000}]}' "$3" "$4" "$5" "$SRC"; exit 0 ;;
     esac ;;
 esac
@@ -1369,6 +1374,43 @@ stt devel:example/foo; tgr "$(st_ x86_64 '' foo succeeded)$(lpd unresolvable "$N
   && pass "--obs-build --target beside a stamp target: the stamp's is the reference, the option named as unused" \
   || { fail "--obs-build --target with a stamp target: rc=$rc"; printf '%s\n' "$out" | sed 's/^/    /'; }
 rm -f "$work/ob/origin.json"
+# A red the reference has for the same missing names, or on a repo/arch it never
+# built on, is PRE-EXISTING; a name the change brings, a green there, a failed
+# history read or a repo the user named is red.
+NV="$work/ob/never-devel:example-16.1-x86_64"
+V1="nothing provides python3dist(foo) >= 1.0 needed by foo"; V2="nothing provides python3dist(foo) >= 2.0 needed by foo"
+rx "$(st_ x86_64 '' foo succeeded)$(st_ aarch64 '' foo succeeded)$(lpd unresolvable "$V2")"
+tgr "$(st_ x86_64 '' foo succeeded)$(lpd unresolvable "$V1")"; ob
+[ "$rc" = 0 ] && grep -qF "VERDICT: GREEN" <<<"$out" && grep -qF "PRE-EXISTING, red in devel:example too (reported, not red): 16.1/x86_64 unresolvable" <<<"$out" \
+  && pass "--obs-build: unresolvable with the same missing names, another version token, is PRE-EXISTING" \
+  || { fail "--obs-build same names: rc=$rc"; printf '%s\n' "$out" | sed 's/^/    /'; }
+ob --repos '16\.1'
+[ "$rc" = 1 ] && grep -qF "VERDICT: RED" <<<"$out" && grep -qF "16.1/x86_64 unresolvable" <<<"$out" \
+  && pass "--obs-build: a repo the user named is not excused by equal names" \
+  || { fail "--obs-build named repo: rc=$rc"; printf '%s\n' "$out" | sed 's/^/    /'; }
+rx "$(st_ x86_64 '' foo succeeded)$(st_ aarch64 '' foo succeeded)$(lpd unresolvable "$V2, nothing provides python3dist(new) >= 1")"; ob
+[ "$rc" = 1 ] && grep -qF "VERDICT: RED" <<<"$out" && grep -qF "16.1/x86_64 unresolvable" <<<"$out" \
+  && pass "--obs-build: a missing name the change brings keeps the unresolvable red" \
+  || { fail "--obs-build extra name: rc=$rc"; printf '%s\n' "$out" | sed 's/^/    /'; }
+rx "$(st_ x86_64 '' foo succeeded)$(st_ aarch64 '' foo succeeded)$(lpd unresolvable "$V2")"
+tgr "$(st_ x86_64 '' foo succeeded)$(lpd unresolvable "nothing provides python3-bar")"; : > "$NV"; ob
+[ "$rc" = 0 ] && grep -qF "VERDICT: GREEN" <<<"$out" && grep -qF "PRE-EXISTING, never built in devel:example on 16.1/x86_64" <<<"$out" \
+  && pass "--obs-build: a repo/arch the reference never built on is PRE-EXISTING, whatever its detail" \
+  || { fail "--obs-build never built: rc=$rc"; printf '%s\n' "$out" | sed 's/^/    /'; }
+rm -f "$NV"; ob
+[ "$rc" = 1 ] && grep -qF "VERDICT: RED" <<<"$out" && grep -qF "16.1/x86_64 unresolvable" <<<"$out" \
+  && pass "--obs-build: a reference that built there once excuses nothing by never-built" \
+  || { fail "--obs-build built once: rc=$rc"; printf '%s\n' "$out" | sed 's/^/    /'; }
+: > "$NV"; : > "$work/ob/jobs-err"; ob
+[ "$rc" = 1 ] && grep -qF "VERDICT: RED" <<<"$out" && grep -qF "cannot read the job history of devel:example/foo on 16.1/x86_64" <<<"$out" \
+  && pass "--obs-build: an unreadable job history is red" \
+  || { fail "--obs-build history unreadable: rc=$rc"; printf '%s\n' "$out" | sed 's/^/    /'; }
+rm -f "$work/ob/jobs-err"
+tgr "$(st_ x86_64 '' foo succeeded)$(lpd succeeded "")"; ob
+[ "$rc" = 1 ] && grep -qF "VERDICT: RED" <<<"$out" && grep -qF "16.1/x86_64 unresolvable" <<<"$out" \
+  && pass "--obs-build: a repo/arch the reference builds green is red, never-built or not" \
+  || { fail "--obs-build target green, never built: rc=$rc"; printf '%s\n' "$out" | sed 's/^/    /'; }
+rm -f "$NV" "$work/ob/origin.json"
 rx "$(st_ x86_64 '' foo succeeded)$(st_ aarch64 '' foo succeeded)$(lp 15.7 failed)"; ob --repos '15\.7'
 [ "$rc" = 1 ] && grep -qF "VERDICT: RED" <<<"$out" && grep -qF "15.7/x86_64" <<<"$out" \
   && pass "--obs-build --repos '15\.7': a red 15.7 is red" || { fail "--obs-build --repos 15.7: rc=$rc"; printf '%s\n' "$out" | sed 's/^/    /'; }
@@ -1395,6 +1437,27 @@ printf '<link project="devel:example"/>\n' > "$work/ob/_link"; ob
 [ "$rc" = 0 ] && grep -qF "VERDICT: GREEN" <<<"$out" \
   && pass "--obs-build: a _link naming no package resolves to this package's name in its project" \
   || { fail "--obs-build package-less _link: rc=$rc"; printf '%s\n' "$out" | sed 's/^/    /'; }
+# A Leap 16 red the reference lacks a repo for is compared with the devel
+# project the stamp names, else it stays red.
+stt other:devel/foo
+orx "$(st_ x86_64 '' foo succeeded)"
+rx "$(st_ x86_64 '' foo succeeded)$(st_ aarch64 '' foo succeeded)$(lpd unresolvable "$V2")"
+dvr() { local d; d="$(lpd "$@")"; printf '{"results": [%s]}\n' "${d%,}" > "$work/ob/devel.json"; }
+dvr unresolvable "$V1"; ob
+[ "$rc" = 0 ] && grep -qF "VERDICT: GREEN" <<<"$out" && grep -qF "PRE-EXISTING, red in other:devel too (reported, not red): 16.1/x86_64 unresolvable" <<<"$out" \
+  && pass "--obs-build: a red on a repo the reference lacks is judged against the stamp's devel project" \
+  || { fail "--obs-build devel project: rc=$rc"; printf '%s\n' "$out" | sed 's/^/    /'; }
+dvr unresolvable "$V1, nothing provides python3dist(old) >= 1"; ob
+[ "$rc" = 1 ] && grep -qF "VERDICT: RED" <<<"$out" && grep -qF "16.1/x86_64 unresolvable" <<<"$out" \
+  && pass "--obs-build: the devel project's other missing names keep the red" \
+  || { fail "--obs-build devel other names: rc=$rc"; printf '%s\n' "$out" | sed 's/^/    /'; }
+stt devel:example/foo; ob
+[ "$rc" = 1 ] && grep -qF "VERDICT: RED" <<<"$out" && grep -qF "16.1/x86_64 unresolvable" <<<"$out" \
+  && pass "--obs-build: a stamp naming no devel project leaves the red a red" \
+  || { fail "--obs-build no devel project: rc=$rc"; printf '%s\n' "$out" | sed 's/^/    /'; }
+rm -f "$work/ob/devel.json"
+orx "$(st_ x86_64 '' foo succeeded)$(lp 16.1 failed)$(printf '{"repository": "16.1", "arch": "aarch64", "code": "unresolvable", "dirty": false, "statuses": [{"package": "foo", "code": "unresolvable"}]},')"
+rx "$(st_ x86_64 '' foo succeeded)$(st_ aarch64 '' foo succeeded)$(lp 16.1 failed)$(printf '{"repository": "16.1", "arch": "aarch64", "code": "unresolvable", "dirty": false, "statuses": [{"package": "foo", "code": "unresolvable"}]},')"
 # A home branch holds a full copy of the files and a _link with a <branch/>
 # patch and the baserev it was made at: OBS merges it three ways, so a file the
 # branch replaced or removed is not the target's any more, and one the target
