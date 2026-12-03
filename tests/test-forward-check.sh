@@ -156,6 +156,17 @@ put lnk maint
 putf "src/openSUSE:Factory_lnk" '{"project": "openSUSE:Factory", "package": "lnk", "files": [{"name": "_link", "size": 1, "mtime": 1, "md5": "l1"}]}'
 putf "cat/openSUSE:Factory_lnk__link" '<link project="devel:b"/>'
 listing devel:b lnk bbb
+# devel:a's brl is a branch of Factory's (a <branch/> patch and the baserev it
+# was made at) that replaced old.tar by new.tar: OBS merges it three ways.
+put brl maint;        fact brl "$(req 3020 maint review 2026-10-16T08:00:00 devel:a r1)"
+brl() { # <key> <name=md5>...: a listing of brl
+  local k=$1 f; shift
+  f="$(for e in "$@"; do printf '{"name": "%s", "size": 1, "mtime": 1, "md5": "%s"}, ' "${e%%=*}" "${e#*=}"; done)"
+  putf "src/$k" "{\"files\": [${f%, }]}"
+}
+brl devel:a_brl _link=l1 x.spec=bbb new.tar=ccc; brl devel:a_brl_revr1 x.spec=bbb new.tar=ccc
+brl openSUSE:Factory_brl x.spec=aaa old.tar=ooo; brl openSUSE:Factory_brl_revbase1 x.spec=aaa old.tar=ooo
+putf "cat/devel:a_brl__link" '<link project="openSUSE:Factory" package="brl" baserev="base1"><patches><branch/></patches></link>'
 listing openSUSE:Factory samefiles bbb
 put mineopen tester;  fact mineopen "$(req 3002 tester new 2026-10-16T08:00:00)"
 put minestale tester; fact minestale "$(req 3002 tester new 2026-10-14T08:00:00 devel:a old)"
@@ -223,6 +234,12 @@ case_ in-factory     0 "devel:a/infac  IN-FACTORY" : devel:a infac
 case_ same-files     0 "devel:a/samefiles  IN-FACTORY" : devel:a samefiles
 case_ relinked       0 "FORWARDED 3010 by maint review current" : devel:a relink
 case_ link-no-package 0 "devel:a/lnk  IN-FACTORY" : devel:a lnk
+case_ branch-link-replaced 0 "FORWARDED 3020 by maint review current" : devel:a brl
+case_ branch-link-target-gained 4 "FORWARDED 3020 by maint review stale" \
+  'brl openSUSE:Factory_brl x.spec=aaa old.tar=ooo added.patch=ppp' devel:a brl
+case_ branch-link-plain 4 "FORWARDED 3020 by maint review stale" \
+  'putf cat/devel:a_brl__link "<link project=\"openSUSE:Factory\" package=\"brl\"/>"' devel:a brl
+case_ branch-link-base-unread 3 "devel:a/brl  UNKNOWN" 'rm src/openSUSE:Factory_brl_revbase1' devel:a brl
 case_ accepted       0 "FORWARDED 3003 by maint accepted current" : devel:a acc
 grep -qF -- "--target-package acc --state accepted --since 2026-10-12" "$LASTDIR/calls" \
   && pass "accepted forwards searched from the devel package's last change" \

@@ -200,12 +200,15 @@ def search(
 
 
 def link_tag(prj, pkg):
-    """The _link element of prj/pkg as text, "" when the _link cannot be
-    read as one. A Lookup propagates: a 404 means the package is gone,
-    which the caller reads as absent."""
+    """(tag, base) of prj/pkg's _link: its element as text, "" when the
+    _link cannot be read as one, and the baserev of a branch link (one with
+    a <branch/> patch), else "". A Lookup propagates: a 404 means the
+    package is gone, which the caller reads as absent."""
     text = geectl("remote", "cat", prj, pkg, "_link", "--format", "text", text=True)
     m = re.search(r"<link\b[^>]*>", text or "")
-    return m.group(0) if m else ""
+    tag = m.group(0) if m else ""
+    branch = re.search(r"<branch\s*/>", text or "")
+    return tag, link_attr(tag, "baserev") if branch else ""
 
 
 def link_attr(tag, name):
@@ -222,9 +225,11 @@ def tree(prj, pkg, rev=None):
     listing's caller compares files, never the srcmd5). list-files never
     expands a link, so a listing that carries _link is resolved by hand:
     the _link names its target (and pin), the target's listing at that
-    revision is the expanded one, and local files overlay it. A link with
-    its own _service is the exception: its service results are in neither
-    listing."""
+    revision is the expanded one, and local files overlay it. A branch link
+    (a <branch/> patch and a baserev) merges three ways as OBS does: a file
+    the branch changed, added or removed against the target at baserev is
+    the branch's, any other the target's. A link with its own _service is
+    the exception: its service results are in neither listing."""
     cmd = ["remote", "list-files", prj, pkg]
     if rev is not None:
         cmd += ["--rev", str(rev)]
@@ -235,10 +240,11 @@ def tree(prj, pkg, rev=None):
             return None
         raise
     files = {(f.get("name"), f.get("md5")) for f in payload.get("files", [])}
-    tag = link_tag(prj, pkg) if any(n == "_link" for n, _ in files) else None
+    link = link_tag(prj, pkg) if any(n == "_link" for n, _ in files) else None
     depth, cprj, cpkg = 0, prj, pkg
-    while tag is not None and depth < 5:
+    while link is not None and depth < 5:
         depth += 1
+        tag, base = link
         # a _link that names no project or package keeps the linking one's
         tprj = link_attr(tag, "project") or cprj
         tpkg = link_attr(tag, "package") or cpkg
@@ -253,12 +259,25 @@ def tree(prj, pkg, rev=None):
                 return None
             raise
         tfiles = {(f.get("name"), f.get("md5")) for f in target.get("files", [])}
-        tag = link_tag(tprj, tpkg) if any(n == "_link" for n, _ in tfiles) else None
+        link = link_tag(tprj, tpkg) if any(n == "_link" for n, _ in tfiles) else None
         merged = {n: m for n, m in tfiles if n != "_link"}
-        merged.update({n: m for n, m in files if n != "_link"})
+        own = {n: m for n, m in files if n != "_link"}
+        if base:
+            try:
+                was = geectl("remote", "list-files", tprj, tpkg, "--rev", base)
+            except Lookup as e:
+                # an unreadable base is unknown, never an absent package
+                raise Lookup(e.args[0], False)
+            was = {f.get("name"): f.get("md5") for f in was.get("files", [])}
+            for n in (set(was) | set(own)) - {"_link"}:
+                if own.get(n) != was.get(n):
+                    merged.pop(n, None)
+            merged.update({n: m for n, m in own.items() if m != was.get(n)})
+        else:
+            merged.update(own)
         files = set(merged.items())
         cprj, cpkg = tprj, tpkg
-    if tag is not None:
+    if link is not None:
         raise Lookup(f"link chain deeper than 5 in {prj}/{pkg}", False)
     srcmd5 = None
     if rev is None:
