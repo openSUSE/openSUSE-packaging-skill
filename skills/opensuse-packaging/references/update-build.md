@@ -157,11 +157,10 @@ something the others structurally cannot:
    committed `.changes` is still an exact byte-suffix of the new file (insertion-only). This is not
    hypothetical — a fan-out agent folded a standalone prior entry into its own new entry, deleting
    that entry's separator+date header.
-   **One narrow case legitimately makes the guard red and is still correct to commit:** repairing a
-   `.changes` header that `check_dates_in_changes` rejects, without which factory-auto declines the
-   submission and the file cannot reach Factory at all — see `references/changelog-rules.md`
-   "Sanctioned exception 2" for the parser behaviour, the prove-it-on-a-copy step and the evidence to
-   record. Every *other* red guard is a real defect, not a case for overriding.
+   **A malformed header in an old entry is repaired when met** (`geectl commit` refuses the whole
+   file on it): the guard passes a change of that header line alone and prints it — see
+   `references/changelog-rules.md` "Sanctioned exception 2" for what may change. An order finding
+   is not repaired this way. Every red guard is a real defect, not a case for overriding.
 5. **`scripts/changes-patches.sh`** — factory-auto's patch-mention rule, ported: every patch added or
    removed **vs the SR target** must be named by literal filename on one line of the `.changes` diff.
    A glob, a `%{version}` form, a rename given by only one of its two names, or a filename split by

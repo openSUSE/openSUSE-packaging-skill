@@ -175,6 +175,31 @@ mk nonl; tail3 nonl; { new1; old1; old2 | sed '$d'; } | head -c -1 > "$work/nonl
 case_ trim-plus-final-newline-removed 1 "not an exact suffix" --base "$work/nonl/base/foo.changes" "$work/nonl/foo.changes"
 mk wsline; { old1; old2 | sed '$d'; echo '  '; } > "$work/wsline/base/foo.changes"; { new1; old1; old2 | sed '$d'; } > "$work/wsline/foo.changes"
 case_ whitespace-only-last-line-removed 1 "not an exact suffix" --base "$work/wsline/base/foo.changes" "$work/wsline/foo.changes"
+# A malformed header in an older entry is repaired, and reported: geectl commit
+# refuses the whole file on it. Only the header line may change, only a
+# malformed one, and the entry keeps its author and its date.
+REP="header repaired: "
+cet() { entry "Mon Jan  2 10:00:00 CET 2006" "$OTHER" "- Initial package, version 1.0"; }
+utc() { entry "Mon Jan  2 10:00:00 UTC 2006" "$OTHER" "- Initial package, version 1.0"; }
+nosep() { printf '%s\nSat Apr 14 2007 %s\n\n- Add a patch\n\n' "$SEP" "$OTHER"; }
+rep() { mk "$1"; { old1; nosep; cet; } > "$work/$1/base/foo.changes"; cat > "$work/$1/foo.changes"; }
+rep_() { local n=$1 rc=$2 msg=$3; rep "$n"; case_ "$n" "$rc" "$msg" --base "$work/$n/base/foo.changes" "$work/$n/foo.changes"; }
+rep_ header-repair-zone 0 "${REP}Mon Jan  2 10:00:00 CET 2006 - $OTHER -> Mon Jan  2 10:00:00 UTC 2006 - $OTHER" < <({ new1; old1; nosep; utc; })
+rep_ header-repair-no-new-entry 0 "older entries changed only by repaired malformed headers" < <({ old1; nosep; utc; })
+rep_ header-repair-separator-and-time 0 "${REP}Sat Apr 14 2007 $OTHER -> Sat Apr 14 00:00:00 UTC 2007 - $OTHER" < <({ new1; old1; nosep | sed "s/^Sat Apr 14 2007 /Sat Apr 14 00:00:00 UTC 2007 - /"; utc; })
+rep_ header-repair-plus-body-edit 1 "not an exact suffix" < <({ new1; old1; nosep; utc | sed 's/version 1.0/version 1.1/'; })
+rep_ header-repair-plus-good-header-changed 1 "not an exact suffix" < <({ new1; old1 | sed 's/^Thu Apr 23 06:43:40/Thu Apr 23 06:43:41/'; nosep; utc; })
+rep_ well-formed-header-changed 1 "not an exact suffix" < <({ new1; old1 | sed 's/^Thu Apr 23 06:43:40/Thu Apr 23 06:43:41/'; nosep; cet; })
+rep_ header-repair-changes-address 1 "not an exact suffix" < <({ new1; old1; nosep; utc | sed 's/other@example.com/else@example.com/'; })
+rep_ header-repair-drops-name 1 "not an exact suffix" < <({ new1; old1; nosep; utc | sed 's/Other Person <other@example.com>/<other@example.com>/'; })
+rep_ header-repair-changes-date 1 "not an exact suffix" < <({ new1; old1; nosep; utc | sed 's/^Mon Jan  2 10:00:00/Tue Jan  3 10:00:00/'; })
+rep_ header-repair-changes-time 1 "not an exact suffix" < <({ new1; old1; nosep; utc | sed 's/^Mon Jan  2 10:00:00/Mon Jan  2 09:00:00/'; })
+rep_ header-still-malformed 1 "not an exact suffix" < <({ new1; old1; nosep; cet | sed 's/CET 2006/CEST 2006/'; })
+rep_ header-repair-invents-a-time 1 "not an exact suffix" < <({ new1; old1; nosep | sed "s/^Sat Apr 14 2007 /Sat Apr 14 12:00:00 UTC 2007 - /"; utc; })
+mk reptrim; { old1; nosep; cet; echo; echo; } > "$work/reptrim/base/foo.changes"; { new1; old1; nosep; utc | sed '$d'; } > "$work/reptrim/foo.changes"
+case_ header-repair-plus-eof-trim 0 "3 $TRIM" --base "$work/reptrim/base/foo.changes" "$work/reptrim/foo.changes"
+grep -qF "${REP}Mon Jan  2 10:00:00 CET 2006" <<<"$(bash "$GUARD" --base "$work/reptrim/base/foo.changes" "$work/reptrim/foo.changes" 2>&1)" \
+  && pass "header-repair-plus-eof-trim: the repair is reported" || fail "header-repair-plus-eof-trim: no repair line"
 mk trimamend; mkdir -p "$work/trimamend/factory"; old2 > "$work/trimamend/factory/foo.changes"
 { mine "Sat Oct 17 08:00:00 UTC 2026" "- Update to 2.3"; old1; old2; echo; } > "$work/trimamend/base/foo.changes"
 { mine "Sun Oct 18 10:00:00 UTC 2026" "- Update to 2.3; fix the build"; old1; old2 | sed '$d'; } > "$work/trimamend/foo.changes"

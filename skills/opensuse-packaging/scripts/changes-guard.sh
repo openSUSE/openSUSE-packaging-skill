@@ -58,13 +58,26 @@
 # the only change to it (line wrapping may move) AND a new entry is prepended
 # on top to carry the edit; the same references without a new entry fail.
 #
+# A malformed header of an OLDER entry may be repaired, and each repair is
+# printed (old -> new): `geectl commit` validates the whole file and refuses
+# one. The rule is geectl's (changelog/changes.rs parse_header), implemented
+# here, as no geectl leaf judges a single header:
+#   Day Mon DD HH:MM:SS UTC YYYY - author   (a real calendar date)
+# It passes only when the committed header fails that rule, the new one meets
+# it, and the entry keeps its identity: the new author text is the end of the
+# old header byte for byte (the same address) with only date words before it,
+# the old header holds the new month, day and year, and the time is the one the old header wrote (00:00:00
+# when it wrote none; a zone name becomes UTC, the instant is not converted).
+# The entry's separator and body, and every other entry, stay byte-identical;
+# a well-formed header that changed, or a repair with any other change, fails.
+#
 # Empty lines removed at the very END of the committed file pass and are
 # reported (`geectl changelog validate` and `geectl commit` refuse a .changes
 # ending in them); a whitespace-only line, a blank line anywhere else, or the
 # last line's own newline is content like any other.
 #
-#   Exit: 0 = insertion-only (or an allowed --amend-top, --squash-mine or reference
-#         edit, or new file), 1 = a prior entry was modified, 2 = usage error,
+#   Exit: 0 = insertion-only (or an allowed --amend-top, --squash-mine, reference
+#         or header-repair edit, or new file), 1 = a prior entry was modified, 2 = usage error,
 #         3 = an input (a .changes file or the --base FILE) is unreadable, or
 #         --amend-top/--squash-mine cannot tell whose an entry is or whether
 #         Factory has it (wins over 1: the run is incomplete).
@@ -251,6 +264,51 @@ sys.exit(0 if refs else 1)
 PY
 }
 
+# Every baseline entry survives below the new ones byte-for-byte, but for
+# malformed headers repaired as the usage text says. Prints each repair as
+# "old -> new"; exit 1 otherwise, or when nothing was repaired.
+header_repairs() {                 # $1 = work, $2 = base
+  python3 -I - "$1" "$2" <<'PY'
+import datetime, re, sys
+SEP = "-" * 67
+MON = "Jan Feb Mar Apr May Jun Jul Aug Sep Oct Nov Dec".split()
+HEAD = re.compile(r"(?:Mon|Tue|Wed|Thu|Fri|Sat|Sun) +(\w{3}) +(\d+) +(\d+):(\d+):(\d+) +UTC +(\d{4}) - (.*\S)\s*")
+DATEISH = re.compile(r"\d+|\d+:\d+(:\d+)?|[A-Z]{2,5}|[+-]\d{4}|(?i:(mon|tue|wed|thu|fri|sat|sun|%s)[a-z]*)" % "|".join(MON))
+def entries(path):
+    out = []
+    for line in open(path, encoding="utf-8", errors="surrogateescape").read().split("\n"):
+        if line == SEP: out.append([line])
+        elif not out: return None
+        else: out[-1].append(line)
+    return out
+def parse(h):                      # (month, day, year, time, author) of a well-formed header
+    m = HEAD.fullmatch(h)
+    if not m or m[1] not in MON: return None
+    try: datetime.datetime(int(m[6]), MON.index(m[1]) + 1, int(m[2]), int(m[3]), int(m[4]), int(m[5]))
+    except ValueError: return None
+    return m[1], int(m[2]), m[6], tuple(int(m[i]) for i in (3, 4, 5)), m[7]
+def same(old, new):                # the repaired header is the old entry's
+    mon, day, year, time, author = new
+    if not old.rstrip().endswith(author): return False
+    date = [t for t in re.split(r"[\s,]+", old.rstrip()[: -len(author)]) if t not in ("", "-")]
+    if not all(DATEISH.fullmatch(t) for t in date): return False   # no part of the author left behind
+    clock = [tuple(map(int, t.split(":"))) for t in date if re.fullmatch(r"\d+:\d+(:\d+)?", t)]
+    return (mon in [t[:3].capitalize() for t in date] and year in date and len(clock) < 2
+            and day in [int(t) for t in date if re.fullmatch(r"\d{1,2}", t)]
+            and time == ((clock[0] + (0,))[:3] if clock else (0, 0, 0)))
+work, base = entries(sys.argv[1]), entries(sys.argv[2])
+if not work or not base or len(work) < len(base): sys.exit(1)
+fixed = []
+for b, w in zip(base, work[len(work) - len(base):]):
+    if b == w: continue
+    if len(b) < 2 or len(w) < 2 or b[:1] + b[2:] != w[:1] + w[2:]: sys.exit(1)
+    if parse(b[1]) or not parse(w[1]) or not same(b[1], parse(w[1])): sys.exit(1)
+    fixed.append(f"{b[1]} -> {w[1]}")
+print("\n".join(fixed))
+sys.exit(0 if fixed else 1)
+PY
+}
+
 eof_newlines() {                   # $1 = file -> the newlines it ends in
   python3 -I -c 'import sys; d = open(sys.argv[1], "rb").read(); print(len(d) - len(d.rstrip(b"\n")))' "$1"
 }
@@ -290,6 +348,9 @@ for work in "$@"; do
            "below them is intact (--squash-mine)"
     elif [ $r = 1 ]; then rc=1
     else unreadable=1; fi
+  elif fixed=$(header_repairs "$work" "$base"); then
+    while IFS= read -r line; do echo "$work: header repaired: $line"; done <<<"$fixed"
+    echo "$work: OK — older entries changed only by repaired malformed headers"
   elif counts=$(refs_only "$work" "$base"); then
     if [ "${counts%% *}" -gt 0 ]; then
       echo "$work: OK — new entry on top; older entries changed only by added bug/CVE references"
