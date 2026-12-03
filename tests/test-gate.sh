@@ -328,6 +328,43 @@ tt "$work/tb-trim-mid" env TARGET_SPEC=1
 grep -qF "## changelog-validate: rc=24" <<<"$out" && grep -qF "## changes-guard: rc=1" <<<"$out" \
   && pass "end-of-file trim and a blank line between older entries removed: validate and changes-guard red" \
   || { fail "end-of-file trim plus a blank line between entries"; printf '%s\n' "$out" | sed 's/^/    /'; }
+# A malformed header of an old entry is repaired when met: geectl commit refuses
+# the whole file on it. Against a target validate reports that entry as
+# differing from the target's; that is not judged when changes-guard.sh proves,
+# on the target's copy read for the base, that the repair (and the end-of-file
+# trim) is the only difference below the new entries.
+HREP="header repaired: Mon Jan  5 10:00:00 CET 2026 - Jane Packager <jane@example.com> -> Mon Jan  5 10:00:00 UTC 2026 - Jane Packager <jane@example.com>"
+devel "$work/hr" 1; sed -i 's/^Mon Jan  5 10:00:00 UTC 2026/Mon Jan  5 10:00:00 CET 2026/' "$work/hr/.osc/sources/foo.changes"
+mkdir -p "$work/hr-factory" && cp "$work/hr/.osc/sources/foo.changes" "$work/hr-factory/foo.changes"
+# hr <dir> [env...]: validate as the real one answers a repaired tree and the target's malformed header
+hr() { local d=$1 l; l=$(grep -n '^-\{3,\}$' "$d/foo.changes" | tail -n 1 | cut -d: -f1); shift
+  out="$(VALIDATE_ERR="$(verr "foo.changes:$l: $OLDER")" VALIDATE_BASE_ERR="$(verr "foo.changes:8: V5: header does not parse")" FACTORY="$work/hr-factory" \
+    PATH="$work/bin:$PATH" "$@" bash "$GATE" "$d" --target openSUSE:Factory/foo 2>&1)"; }
+hr "$work/hr" env TARGET_SPEC=1
+grep -qF "## changelog-validate: rc=0" <<<"$out" && grep -qF "pre-existing, not judged (malformed header repaired): foo.changes:" <<<"$out" \
+  && grep -qF "## changes-guard: rc=0" <<<"$out" && grep -qF "$HREP" <<<"$out" && grep -qF "## changes-patches: rc=0" <<<"$out" \
+  && pass "an old malformed header repaired, against the target: the older-entry finding is not judged, the changes gates are green, the repair named" \
+  || { fail "old header repaired, against the target"; printf '%s\n' "$out" | sed 's/^/    /'; }
+hr "$work/hr" env
+grep -qF "## changelog-validate: rc=24" <<<"$out" \
+  && pass "an old malformed header repaired, no target base to compare: the older-entry finding is judged" \
+  || { fail "old header repaired without a base"; printf '%s\n' "$out" | sed 's/^/    /'; }
+cp -a "$work/hr" "$work/hr-edit" && sed -i 's/^- Initial package$/- Initial packagE/' "$work/hr-edit/foo.changes"
+hr "$work/hr-edit" env TARGET_SPEC=1
+grep -qF "## changelog-validate: rc=24" <<<"$out" && grep -qF "## changes-guard: rc=1" <<<"$out" \
+  && pass "an old header repaired and one character of its entry changed: validate and changes-guard red" \
+  || { fail "old header repaired plus a body edit"; printf '%s\n' "$out" | sed 's/^/    /'; }
+cp -a "$work/hr" "$work/hr-date" && sed -i 's/^Mon Jan  5 10:00:00 UTC 2026/Tue Jan  6 10:00:00 UTC 2026/' "$work/hr-date/foo.changes"
+hr "$work/hr-date" env TARGET_SPEC=1
+grep -qF "## changelog-validate: rc=24" <<<"$out" && grep -qF "## changes-guard: rc=1" <<<"$out" \
+  && pass "an old header repaired to another date: validate and changes-guard red" \
+  || { fail "old header repaired to another date"; printf '%s\n' "$out" | sed 's/^/    /'; }
+cp -a "$work/hr" "$work/hr-trim" && printf '\n\n' | tee -a "$work/hr-trim/.osc/sources/foo.changes" >> "$work/hr-factory/foo.changes"
+python3 -I -c 'import sys; p = sys.argv[1]; d = open(p).read(); open(p, "w").write(d.rstrip("\n") + "\n")' "$work/hr-trim/foo.changes"
+hr "$work/hr-trim" env TARGET_SPEC=1
+grep -qF "## changelog-validate: rc=0" <<<"$out" && grep -qF "## changes-guard: rc=0" <<<"$out" && grep -qF "$HREP" <<<"$out" && grep -qF "$TRIMMED" <<<"$out" \
+  && pass "an old header repaired and the end-of-file blank lines trimmed: the changes gates are green" \
+  || { fail "old header repaired plus the end-of-file trim"; printf '%s\n' "$out" | sed 's/^/    /'; }
 V11OLD="foo.changes:$oh: V11: a blank line must separate the header from the bullets"
 out="$(VALIDATE_ERR="$(verr "$V11OLD" "foo.changes:3: V11: a blank line must separate the header from the bullets")" FACTORY="$work/factory" PATH="$work/bin:$PATH" bash "$GATE" "$work/old-hdr" 2>&1)"
 grep -qF "## changelog-validate: rc=24" <<<"$out" \

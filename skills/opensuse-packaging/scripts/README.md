@@ -202,9 +202,18 @@ changelog validate` and `geectl commit` refuse a `.changes` that ends in them ("
 line(s) at end of file"), so trimming them is the only repair. A whitespace-only line, a blank
 line anywhere else and the last line's own newline are content: removing one is red.
 
-**The one sanctioned override** is a header `check_dates_in_changes` rejects: the guard goes red
-and you proceed anyway, but only with the evidence the rule demands — `references/changelog-rules.md`
-"Sanctioned exception 2". Every *other* red guard is a real defect.
+**A malformed header of an older entry repaired** passes and is reported (`header repaired: <old>
+-> <new>`): `geectl commit` validates the whole file and refuses it on one (geckonia/geectl#813).
+The rule is geectl's `parse_header`, implemented in the script, as no geectl leaf judges one header:
+`Day Mon DD HH:MM:SS UTC YYYY - author` with a real calendar date. It passes only when the committed
+header fails that rule, the new one meets it and the entry stays the same one: the new author text
+is the end of the old header byte for byte, with only date words before it; the old header holds
+the new month, day and year; the time is the one it wrote, `00:00:00` when it wrote none (a zone
+name becomes `UTC`, the instant is not converted). The separator, the body and every other entry
+stay byte-identical: a well-formed header that changed, a repair with any other change, or one
+that changes the author, the date or the time is red. `gate.sh` excuses validate's "an older entry
+differs from the target" on this proof, run over the target's copy (`references/changelog-rules.md`
+"Sanctioned exception 2"). Every red guard is a real defect.
 
 ## `changes-range.py`
 
@@ -336,7 +345,9 @@ Usage: gate.sh [DIR] [--entries N] [--amend-top AUTHOR] [--squash-mine AUTHOR] [
                end-of-file one a run over the target's files (read from OBS)
                has too, is printed as pre-existing, not judged
                (so is an older entry that differs from the target's
-               only by blank lines trimmed at the end of the file)
+               only by blank lines trimmed at the end of the file and
+               malformed headers of old entries repaired, as
+               changes-guard.sh checks them)
   --amend-top  the .changes top entry is yours and still unaccepted (changes-guard)
   --squash-mine  the new top entry folds the run of your own unaccepted entries
                under it into one, when the user asks for it (changes-guard)
