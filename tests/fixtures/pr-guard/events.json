@@ -13662,5 +13662,40 @@
       "command": "geectl request file-change-devel --source-project devel:tools --source-package obsnofac --target-project openSUSE:Factory --target-package obsnofac --description 'Set the devel project of obsnofac' --live"
     },
     "cwd": "@PLAIN@"
+  },
+  "tea-pulls-state-open": {
+    "tool_name": "Bash",
+    "tool_input": {
+      "command": "tea pulls --login NAME --state open 2>&1 | head -40 || geectl --format json pull-request search --backend gitea --state open 2>&1 | head -40"
+    },
+    "cwd": "@PLAIN@"
+  },
+  "tea-pulls-state-eq": {
+    "tool_name": "Bash",
+    "tool_input": {
+      "command": "tea pulls --login src.opensuse.org --state=open"
+    },
+    "cwd": "@PLAIN@"
+  },
+  "tea-pulls-list-state": {
+    "tool_name": "Bash",
+    "tool_input": {
+      "command": "tea pulls list --login src.opensuse.org --repo perl/perl-Foo --state closed"
+    },
+    "cwd": "@PLAIN@"
+  },
+  "tea-pulls-state-then-reopen": {
+    "tool_name": "Bash",
+    "tool_input": {
+      "command": "tea pulls --state open reopen 2 --login src.opensuse.org --repo perl/perl-Foo"
+    },
+    "cwd": "@PLAIN@"
+  },
+  "tea-pr-open-others": {
+    "tool_name": "Bash",
+    "tool_input": {
+      "command": "tea pulls open 2 --login src.opensuse.org --repo perl/perl-Foo"
+    },
+    "cwd": "@PLAIN@"
   }
 }

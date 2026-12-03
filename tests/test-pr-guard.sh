@@ -2042,6 +2042,12 @@ ask_ tea-i-close-others         others-request "tea i close perl/perl-Foo#2: ope
 ask_ tea-issue-edit-others      others-request "tea issue edit perl/perl-Foo#2: opened by other"
 ask_ tea-pr-reopen-others       others-request "tea pulls reopen perl/perl-Foo#2: opened by other"
 ask_ gitobs-pr-reopen-others    others-request "git-obs pr reopen perl/perl-Foo#2: opened by other"
+# A listing's --state takes a value: "open" there is no verb. The verbs still ask.
+case_ tea-pulls-state-open      0 - ""
+case_ tea-pulls-state-eq        0 - ""
+case_ tea-pulls-list-state      0 - ""
+ask_ tea-pulls-state-then-reopen others-request "tea pulls reopen perl/perl-Foo#2: opened by other"
+ask_ tea-pr-open-others         others-request "tea pulls open perl/perl-Foo#2: opened by other"
 case_ tea-issue-close-own       0 - ""
 # Every lookup goes to the instance osc -A names: here, one with none of the stubs.
 case_ forward-apiurl 2 retired-osc "an osc command"
