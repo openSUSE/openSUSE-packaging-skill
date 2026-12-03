@@ -2495,6 +2495,7 @@ mkdir -p "$BL/bin" "$BL/api"
 printf '%s\n' '#!/bin/bash' '[ "$1" = --format ] && [ "$2" = json ] || exit 99; shift 2' \
   'f="$BL_API/$(printf %s "$*" | tr -c "A-Za-z0-9.-" _)"' \
   '[ -f "$f" ] || { echo "{\"error\": {\"code\": \"not_found\"}}"; exit 3; }' \
+  'grep -qx @NOJSON "$f" && exit 1' \
   'grep -qx @ERR "$f" && { echo "{\"error\": {\"code\": \"server\", \"message\": \"500\"}}"; exit 1; }' \
   'cat "$f"' > "$BL/bin/geectl"; chmod +x "$BL/bin/geectl"
 # blf <words of the read> -- name=md5...: the listing that read answers
@@ -2543,6 +2544,47 @@ done
 rm -f "$BL/api/$(blk remote list-files devel:tools brlink --rev "$BLB")"
 ask_ rfile-branch-link gate-stamp "cannot read the files of $BLP/brlink" \
   -u PR_GUARD_META_DIR BL_API="$BL/api" PATH="$BL/bin:$PATH"
+# A new package: in neither the target nor Factory by their listings, and no open
+# request creates it. Factory's package-meta answers no JSON for it (a sticky 404).
+NPP="$h:tester:scratch"; NPD=science:machinelearning
+npl() { printf '{"packages": %s}' "$2" > "$BL/api/$(blk remote list-packages "$1")"; }
+npr() { printf '{"requests": %s}' "$1" > "$BL/api/$(blk request search --target-package npkg --type submit --state new --state review)"; }
+npstamp() { python3 -c 'import json, os, sys
+d = os.path.join(sys.argv[1], sys.argv[2], "gate", "obs", "npkg"); os.makedirs(d)
+files = {"npkg.changes": "2" * 32, "npkg.spec": "3" * 32}
+json.dump({"project": sys.argv[3], "package": "npkg", "verdict": "GREEN", "files": files, "tree": "0" * 64,
+           "review": {"verdict": "PASS"}, "build": {"verdict": "GREEN", "kind": "log"}},
+          open(os.path.join(d, sys.argv[3] + ".json"), "w"))' "$HOME" \
+  "$(python3 -c 'import json, sys; print(json.load(open(sys.argv[1]))["state_dir"])' "$FX/stamped.json")" "$NPP"; }
+blf remote list-files "$NPP" npkg -- npkg.changes=22222222222222222222222222222222 npkg.spec=33333333333333333333333333333333
+printf '@NOJSON\n' > "$BL/api/$(blk remote package-meta openSUSE:Factory npkg)"
+npl "$NPD" '["other"]'; npl openSUSE:Factory '["x"]'; npr '[]'
+npenv=(-u PR_GUARD_META_DIR BL_API="$BL/api" PATH="$BL/bin:$PATH")
+ask_ rfile-new-package gate-stamp "no GREEN gate.sh run with a recorded review PASS has these files" "${npenv[@]}"
+npstamp
+case_ rfile-new-package 0 - - "${npenv[@]}"
+npwhy="geectl remote package-meta openSUSE:Factory npkg"
+npl "$NPD" '["npkg"]'
+case_ rfile-new-package 2 request-target-unknown "$npwhy" "${npenv[@]}"
+npl "$NPD" '["other"]'; npl openSUSE:Factory '["npkg"]'
+case_ rfile-new-package 2 request-target-unknown "$npwhy" "${npenv[@]}"
+npl openSUSE:Factory '["x"]'
+echo @ERR > "$BL/api/$(blk remote list-packages openSUSE:Factory)"
+case_ rfile-new-package 2 request-target-unknown "$npwhy" "${npenv[@]}"
+npl openSUSE:Factory '["x"]'; echo @ERR > "$BL/api/$(blk remote list-packages "$NPD")"
+case_ rfile-new-package 2 request-target-unknown "$npwhy" "${npenv[@]}"
+npl "$NPD" '["other"]'
+npr '[{"id": 1, "actions": [{"type": "submit", "source_project": "someone:else:x", "source_package": "npkg", "target_project": "science:machinelearning", "target_package": "npkg"}]}]'
+case_ rfile-new-package 2 request-target-unknown "$npwhy" "${npenv[@]}"
+echo @ERR > "$BL/api/$(blk request search --target-package npkg --type submit --state new --state review)"
+case_ rfile-new-package 2 request-target-unknown "$npwhy" "${npenv[@]}"
+npr '[]'
+python3 - "$GUARD" <<'PY' && pass "a new package is never taken for Factory itself" || fail "new_package accepted openSUSE:Factory"
+import importlib.util, sys
+spec = importlib.util.spec_from_file_location("_pr_guard", sys.argv[1].replace("pr-guard.py", "_pr_guard.py"))
+m = importlib.util.module_from_spec(spec); spec.loader.exec_module(m)
+sys.exit(1 if m.new_package("openSUSE:Factory", "npkg", m.Ctx("/")) else 0)
+PY
 echo "--- deletes never take requests with them: one package at a time, no force"
 case_ rdelete-force-recursive     2 retired-osc "an osc command"
 case_ rdelete-force-combined      2 retired-osc "an osc command"
