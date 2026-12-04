@@ -2300,6 +2300,15 @@ def spellings(w, ctx, cwd, project=True):
     ]
 
 
+def listed(root, pkg):
+    """The names a package listing holds pkg under, spelled any way."""
+    return sorted(
+        n
+        for n in (e.get("name") or "" for e in root.findall("entry"))
+        if ":" not in n and spelling_key(n) == spelling_key(pkg)
+    )
+
+
 def new_package(dst, pkg, ctx):
     """Whether pkg is a new package for the project dst: in neither dst nor
     openSUSE:Factory by their authenticated listings (a package-meta read keeps
@@ -2312,7 +2321,7 @@ def new_package(dst, pkg, ctx):
     for prj in prjs:
         ok, text = obs_get(f"/source/{prj}", ctx)
         root = xml_root(text) if ok and text else None
-        if root is None or pkg in {e.get("name") for e in root.findall("entry")}:
+        if root is None or listed(root, pkg):
             return False
     ok, text = obs_get(f"/search/request?target={pkg}", ctx)
     root = xml_root(text) if ok and text else None
@@ -2338,9 +2347,33 @@ def target_rules(sub, dsts, pkgs, ctx, cwd):
             try:
                 devel = factory_devel(pkg, ctx)
             except Blocked as e:
-                if e.rule != "request-target-unknown" or not new_package(dst, pkg, ctx):
+                # only an unreadable _meta may be a new package, never a listed one
+                if (
+                    e.rule != "request-target-unknown"
+                    or ctx.devel.get(("listed", pkg))
+                    or not new_package(dst, pkg, ctx)
+                ):
                     raise
                 devel = ""
+            if not devel:  # a package dst does not hold yet must be a new one
+                ok, text = obs_get(f"/source/{dst}", ctx)
+                root = xml_root(text) if ok and text else None
+                if root is None:
+                    block("request-target-unknown", f"{dst}'s package list")
+                held = pkg in {e.get("name") for e in root.findall("entry")}
+                if not held and not new_package(dst, pkg, ctx):
+                    if ctx.devel.get(("infactory", pkg)):
+                        block(
+                            "request-target",
+                            f"openSUSE:Factory has {pkg} with no devel project, "
+                            f"and {dst} does not hold it",
+                        )
+                    block(
+                        "request-target-unknown",
+                        f"whether {pkg} is new to {dst} ({dst} does not hold it, "
+                        "and a listing has it under another spelling, an open "
+                        "request creates it, or a list did not read)",
+                    )
             if devel and devel != dst:
                 block(
                     "request-target",
@@ -2397,8 +2430,8 @@ def geectl_read(args, ctx):
     """(True, data) for a typed geectl read, (True, None) for a not-found, and
     (False, why) for a failed, slow or over-budget one. One geectl process per
     read, stdin closed, run from /, within the call's budget. A read is always
-    --format json: a 404 answers {"error": {"code": "not_found", ...}} with
-    exit code 3, and remote cat answers {"content": "..."}."""
+    --format json: a 404 answers {"error": {"code": "not_found", ...}} on
+    stderr with exit code 3, and remote cat answers {"content": "..."}."""
     import json
     import subprocess
     import time
@@ -2422,6 +2455,14 @@ def geectl_read(args, ctx):
             else type(e).__name__
         )
         return False, f"geectl {' '.join(args)} could not run ({why})"
+    if r.returncode == 3 and not r.stdout.strip():
+        try:
+            err = json.loads(r.stderr)
+        except ValueError:
+            err = None
+        err = err.get("error") if isinstance(err, dict) else None
+        if isinstance(err, dict) and err.get("code") == "not_found":
+            return True, None
     try:
         data = json.loads(r.stdout)
     except ValueError:
@@ -5544,6 +5585,13 @@ def incoming_record(word, args, ctx, cwd, via="", label=""):
     block("incoming-self", f"{what}{how} from {who}")
 
 
+def spelling_key(name):
+    """name as devel-of.sh compares package names: case, -/_/. and a
+    python3-/python3XX- flavour prefix folded."""
+    n = re.sub(r"^python3(?:\.?\d+)?(?=[-_.])", "python", name.lower())
+    return re.sub(r"[-_.]+", "-", n)
+
+
 def factory_devel(pkg, ctx):
     """The devel project openSUSE:Factory's _meta names for pkg; "" when it
     names none or Factory has no such package. A failed, slow or unreadable
@@ -5561,7 +5609,20 @@ def factory_devel(pkg, ctx):
         ok, text = obs_get(f"/source/openSUSE:Factory/{pkg}/_meta", ctx)
         if not ok:
             block("request-target-unknown", text)
+        if text is None:  # package-meta can 404 for a package Factory has
+            ok, listing = obs_get("/source/openSUSE:Factory", ctx)
+            root = xml_root(listing) if ok and listing else None
+            if root is None:
+                block("request-target-unknown", "openSUSE:Factory's package list")
+            same = listed(root, pkg)
+            if same:
+                ctx.devel["listed", pkg] = same
+                block(
+                    "request-target-unknown",
+                    f"{what} (a 404, yet Factory lists {', '.join(same)})",
+                )
     devel = ""
+    ctx.devel["infactory", pkg] = text is not None
     if text is not None:
         try:
             el = ET.fromstring(text).find("devel")

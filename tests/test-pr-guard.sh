@@ -239,6 +239,7 @@ for prj, pkg in pairs("obs_sle"):
 for prj, pkg in pairs("obs_nofac"):
     stamp(prj, pkg, listing(prj, pkg), obs=["16.0"], added=[], factory=False,
           pre=["openSUSE_Tumbleweed/x86_64 failed", "openSUSE_Tumbleweed/aarch64 failed"])
+stub("/source/devel:tools", '<directory><entry name="obsnofac"/></directory>')
 for prj, pkg in pairs("obs_added"):
     stamp(prj, pkg, listing(prj, pkg), obs=["15.7"], added=["15.7"], factory=False)
 for prj, pkg in pairs("obs_pre"):
@@ -2493,15 +2494,17 @@ out="$(whois_ geectl-accept-own)"
 # A home branch's expanded files, read through geectl (no PR_GUARD_META_DIR): the
 # branch holds a full copy and a _link with a <branch/> patch and its baserev, and
 # OBS merges it three ways. The fake geectl answers each read from a file named
-# after its words, a 404 for any other; "@ERR" in one fails that read.
+# after its words, a 404 for any other; "@ERR" in one fails that read. As the
+# real geectl does, an error prints nothing on stdout and its JSON on stderr, and
+# a 404 exits 3.
 BL="$work/brlink"; BLP="$h:tester:branches:devel:tools"; BLB=aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
 mkdir -p "$BL/bin" "$BL/api"
 # shellcheck disable=SC2016  # the fake geectl's own words, expanded when it runs
 printf '%s\n' '#!/bin/bash' '[ "$1" = --format ] && [ "$2" = json ] || exit 99; shift 2' \
   'f="$BL_API/$(printf %s "$*" | tr -c "A-Za-z0-9.-" _)"' \
-  '[ -f "$f" ] || { echo "{\"error\": {\"code\": \"not_found\"}}"; exit 3; }' \
+  '[ -f "$f" ] || { echo "{\"error\":{\"code\":\"not_found\",\"message\":\"the requested resource does not exist\"}}" >&2; exit 3; }' \
   'grep -qx @NOJSON "$f" && exit 1' \
-  'grep -qx @ERR "$f" && { echo "{\"error\": {\"code\": \"server\", \"message\": \"500\"}}"; exit 1; }' \
+  'grep -qx @ERR "$f" && { echo "{\"error\":{\"code\":\"server\",\"message\":\"500\"}}" >&2; exit 1; }' \
   'cat "$f"' > "$BL/bin/geectl"; chmod +x "$BL/bin/geectl"
 # blf <words of the read> -- name=md5...: the listing that read answers
 blf() {
@@ -2512,6 +2515,8 @@ files = [{"name": n, "size": 1, "mtime": 1, "md5": m} for n, m in (a.split("=", 
 json.dump({"files": files}, open(sys.argv[1] + "/" + key, "w"))' "$BL/api" "$@"
 }
 blk() { printf '%s' "$*" | tr -c 'A-Za-z0-9.-' _; }
+printf '{"packages": ["x"]}' > "$BL/api/$(blk remote list-packages openSUSE:Factory)"
+printf '{"packages": ["brlink"]}' > "$BL/api/$(blk remote list-packages devel:tools)"
 printf '{"target": {"project": "devel:tools", "package": "brlink"}}' > "$BL/api/$(blk remote link-target "$BLP" brlink)"
 printf '{"target": null}' > "$BL/api/$(blk remote link-target devel:tools brlink)"
 python3 -c 'import json, sys
@@ -2550,7 +2555,8 @@ rm -f "$BL/api/$(blk remote list-files devel:tools brlink --rev "$BLB")"
 ask_ rfile-branch-link gate-stamp "cannot read the files of $BLP/brlink" \
   -u PR_GUARD_META_DIR BL_API="$BL/api" PATH="$BL/bin:$PATH"
 # A new package: in neither the target nor Factory by their listings, and no open
-# request creates it. Factory's package-meta answers no JSON for it (a sticky 404).
+# request creates it. Factory's package-meta answers not_found for it, and a
+# package-meta read that fails leaves it to the listings.
 NPP="$h:tester:scratch"; NPD=science:machinelearning
 npl() { printf '{"packages": %s}' "$2" > "$BL/api/$(blk remote list-packages "$1")"; }
 npr() { printf '{"requests": %s}' "$1" > "$BL/api/$(blk request search --target-package npkg --type submit --state new --state review)"; }
@@ -2562,13 +2568,60 @@ json.dump({"project": sys.argv[3], "package": "npkg", "verdict": "GREEN", "files
           open(os.path.join(d, sys.argv[3] + ".json"), "w"))' "$HOME" \
   "$(python3 -c 'import json, sys; print(json.load(open(sys.argv[1]))["state_dir"])' "$FX/stamped.json")" "$NPP"; }
 blf remote list-files "$NPP" npkg -- npkg.changes=22222222222222222222222222222222 npkg.spec=33333333333333333333333333333333
-printf '@NOJSON\n' > "$BL/api/$(blk remote package-meta openSUSE:Factory npkg)"
 npl "$NPD" '["other"]'; npl openSUSE:Factory '["x"]'; npr '[]'
 npenv=(-u PR_GUARD_META_DIR BL_API="$BL/api" PATH="$BL/bin:$PATH")
 ask_ rfile-new-package gate-stamp "no GREEN gate.sh run with a recorded review PASS has these files" "${npenv[@]}"
 npstamp
 case_ rfile-new-package 0 - - "${npenv[@]}"
+# package-meta can 404 for a package Factory has: Factory's listing decides,
+# under any spelling, and a package the target lacks must be a new one.
+npl "$NPD" '["npkg"]'
+for fl in '["npkg"]' '["NPkg"]'; do
+  npl openSUSE:Factory "$fl"
+  case_ rfile-new-package 2 request-target-unknown "openSUSE:Factory/npkg/_meta (a 404, yet Factory lists" "${npenv[@]}"
+done
+echo @ERR > "$BL/api/$(blk remote list-packages openSUSE:Factory)"
+case_ rfile-new-package 2 request-target-unknown "openSUSE:Factory's package list" "${npenv[@]}"
+npl openSUSE:Factory '["x"]'
+case_ rfile-new-package 0 - - "${npenv[@]}"
+npl "$NPD" '["other"]'
+npr '[{"id": 1, "actions": [{"type": "submit", "source_project": "someone:else:x", "source_package": "npkg", "target_project": "science:machinelearning", "target_package": "npkg"}]}]'
+case_ rfile-new-package 2 request-target-unknown "whether npkg is new to $NPD" "${npenv[@]}"
+npr '[]'
+# Listed under another spelling is never new, in Factory or in the target.
+npl "$NPD" '["NPkg"]'
+case_ rfile-new-package 2 request-target-unknown "whether npkg is new to $NPD" "${npenv[@]}"
+npl "$NPD" '["other"]'
+printf '{"requests": []}' > "$BL/api/$(blk request search --target-package python-authlib --type submit --state new --state review)"
+for fl in '["python-Authlib"]' '["python3-authlib"]'; do
+  npl openSUSE:Factory "$fl"
+  case_ rfile-new-python 2 request-target-unknown "openSUSE:Factory/python-authlib/_meta (a 404, yet Factory lists" "${npenv[@]}"
+done
+# Factory has it with no devel project: the target must hold it already.
+printf '{"name": "npkg", "project": "openSUSE:Factory", "devel": null}' > "$BL/api/$(blk remote package-meta openSUSE:Factory npkg)"
+npl openSUSE:Factory '["npkg"]'
+case_ rfile-new-package 2 request-target "openSUSE:Factory has npkg with no devel project, and $NPD does not hold it" "${npenv[@]}"
+rm "$BL/api/$(blk remote package-meta openSUSE:Factory npkg)"
+npl openSUSE:Factory '["x"]'; echo @ERR > "$BL/api/$(blk remote list-packages "$NPD")"
+case_ rfile-new-package 2 request-target-unknown "$NPD's package list" "${npenv[@]}"
+npl "$NPD" '["other"]'
+case_ rfile-new-package 0 - - "${npenv[@]}"
+# The same 404 keeps the forward's devel-project check: not eligible, so it asks.
+blf remote list-files devel:x fpkg -- fpkg.changes=22222222222222222222222222222222 fpkg.spec=33333333333333333333333333333333
+printf '{"target": null}' > "$BL/api/$(blk remote link-target devel:x fpkg)"
+printf '{"name": "fpkg", "project": "devel:x", "persons": [{"name": "tester", "role": "maintainer"}]}' > "$BL/api/$(blk remote package-meta devel:x fpkg)"
+printf '{"name": "devel:x", "persons": [{"name": "tester", "role": "maintainer"}]}' > "$BL/api/$(blk remote project-meta devel:x)"
+npl openSUSE:Factory '["fpkg"]'
+ask_ rfile-forward-meta-404 accept-forward "cannot read openSUSE:Factory/fpkg/_meta" "${npenv[@]}"
+npl openSUSE:Factory '["x"]'
 npwhy="geectl remote package-meta openSUSE:Factory npkg"
+echo @ERR > "$BL/api/$(blk remote package-meta openSUSE:Factory npkg)"
+npl "$NPD" '["npkg"]'
+case_ rfile-new-package 2 request-target-unknown "$npwhy" "${npenv[@]}"
+npl "$NPD" '["other"]'
+case_ rfile-new-package 0 - - "${npenv[@]}"
+printf '@NOJSON\n' > "$BL/api/$(blk remote package-meta openSUSE:Factory npkg)"
+case_ rfile-new-package 0 - - "${npenv[@]}"
 npl "$NPD" '["npkg"]'
 case_ rfile-new-package 2 request-target-unknown "$npwhy" "${npenv[@]}"
 npl "$NPD" '["other"]'; npl openSUSE:Factory '["npkg"]'
