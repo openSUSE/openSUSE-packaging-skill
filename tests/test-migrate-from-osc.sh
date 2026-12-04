@@ -22,7 +22,7 @@ USAGE_MD="$(dirname "$MF")/../references/geectl-usage.md"
 # geectl, rustc and uname never answer; `uname -m` reads $FIX/arch.
 SYS="$work/tools:$work/sys"
 mkdir -p "$work/bin" "$work/nobin" "$work/tools" "$work/sys" "$work/rust"
-for t in bash cat awk sed sort head grep tr find cmp diff mkdir mv wc dirname basename touch jq; do
+for t in bash cat awk sed sort head grep tr find cmp diff mkdir mv rm wc dirname basename touch jq; do
   ln -s "$(command -v "$t")" "$work/sys/$t"
 done
 cat >"$work/tools/uname" <<'EOF'
@@ -49,24 +49,26 @@ case "$1 $2" in
     while [ $# -gt 0 ]; do
       case $1 in --apiurl) url=$2; shift ;; --live) live=1 ;; esac; shift
     done
-    if [ -z "$url" ] && [ -e "$FIX/import-multi-comma" ]; then
-      echo '{"error":{"code":"config_error","message":"config","context":"/x/oscrc: more than one oscrc section carries a username; pass --apiurl to pick one: https://api.suse.de, https://obs.example.org/a,b"}}'
-      exit 9
-    fi
-    if [ -z "$url" ] && [ -e "$FIX/import-multi" ]; then
-      echo '{"error":{"code":"config_error","message":"config","context":"/x/oscrc: more than one oscrc section carries a username; pass --apiurl to pick one: https://api.suse.de, https://api.opensuse.org"}}'
-      exit 9
-    fi
     [ -e "$FIX/import-fail" ] && { echo '{"error":{"code":"config_error","context":"/x/oscrc: no oscrc section carries a username; nothing to import"}}'; exit 9; }
-    [ -n "$url" ] || url=https://api.opensuse.org
-    alias=$(printf '%s' "${url#https://}" | tr -c 'A-Za-z0-9\n' _)
+    # As 0.3.2: every login section in one run; a single import also carries
+    # imports[0]'s fields at the top level, a multi-import only `imports`.
+    urls=$url
+    [ -n "$urls" ] || urls=https://api.opensuse.org
+    [ -z "$url" ] && [ -e "$FIX/import-multi" ] && urls="https://api.suse.de https://api.opensuse.org"
     [ "$live" = 1 ] && touch "$FIX/imported"
-    printf '{"live": %s, "outcome": "added", "alias": "%s", "apiurl": "%s", "username": "tester", "set_username": "GEECTL_OBS_USERNAME_%s=tester"}\n' \
-      "$([ "$live" = 1 ] && echo true || echo false)" "$alias" "$url" "$(printf %s "$alias" | tr a-z A-Z)"
+    one() {
+      local a; a=$(printf '%s' "${1#https://}" | tr -c 'A-Za-z0-9\n' _)
+      printf '{"outcome": "added", "alias": "%s", "apiurl": "%s", "username": "tester", "set_username": "GEECTL_OBS_USERNAME_%s=tester"}' \
+        "$a" "$1" "$(printf %s "$a" | tr a-z A-Z)"
+    }
+    imports=$(for u in $urls; do one "$u"; echo; done | jq -s -c .)
+    jq -c --argjson live "$([ "$live" = 1 ] && echo true || echo false)" \
+      '{live: $live, imports: .} + (if length == 1 then .[0] else {} end)' <<<"$imports"
     exit 0 ;;
-  "checkout "*)
-    printf 'cwd=%s\n' "$PWD" >>"$FIX/calls"
-    mkdir -p "$2/$3" && echo fresh >"$2/$3/$3.spec"; exit 0 ;;
+  "adopt "*)
+    [ -e "$FIX/adopt-fail" ] && { echo '{"error":{"code":"invalid_input","context":"the osc checkout has conflicted files (foo.spec); resolve them first"}}'; exit 4; }
+    [ -e "$FIX/adopt-noop" ] && exit 0
+    rm -rf "$2/.osc" && mkdir "$2/.git"; exit 0 ;;
 esac
 echo "fake geectl: unexpected $*" >&2; exit 99
 EOF
@@ -166,25 +168,19 @@ run_ "$work/bin:$SYS" --live
 verdict 0 READY && ! called import-oscrc \
   && pass "re-run after the import: ready, no import" || { fail "re-run after the import: rc=$rc"; show_; }
 
+# One run imports every section and reports them only in `imports`.
 setup multi new; touch "$C/import-multi"; show "$C/show" '{}' configured configured "$READY_ID"
 run_ "$work/bin:$SYS"
-verdict 1 ACTION && called "config import-oscrc --apiurl https://api.suse.de" \
-  && called "config import-oscrc --apiurl https://api.opensuse.org" && ! called --live \
-  && grep -qF "WOULD - import api_suse_de" <<<"$out" \
-  && pass "several sections: one dry run per listed URL" || { fail "several sections, dry: rc=$rc"; show_; }
+verdict 1 ACTION && [ "$(grep -c 'import-oscrc' "$C/calls")" = 1 ] && ! called --apiurl && ! called --live \
+  && grep -qF "WOULD - import api_suse_de = https://api.suse.de" <<<"$out" \
+  && grep -qF "WOULD - import api_opensuse_org = https://api.opensuse.org" <<<"$out" \
+  && pass "several sections: one dry run names each" || { fail "several sections, dry: rc=$rc"; show_; }
 : >"$C/calls"; show "$C/show-after" "$TWO" configured configured "$READY_ID"
 show "$C/show-api_suse_de" "$TWO" configured configured "$READY_ID"
 run_ "$work/bin:$SYS" --live
-verdict 1 ACTION && called "config import-oscrc --apiurl https://api.suse.de --live" \
-  && called "config import-oscrc --apiurl https://api.opensuse.org --live" \
-  && pass "several sections, --live: each URL imported" || { fail "several sections, --live: rc=$rc"; show_; }
-
-# geectl joins the URLs with ", ": a comma inside one URL does not split it.
-setup multi-comma new; touch "$C/import-multi-comma"; show "$C/show" '{}' configured configured "$READY_ID"
-run_ "$work/bin:$SYS"
-verdict 1 ACTION && called "config import-oscrc --apiurl https://obs.example.org/a,b" \
-  && ! grep -qxF "config import-oscrc --apiurl https://obs.example.org/a" "$C/calls" \
-  && pass "several sections, a comma in a URL: imported whole" || { fail "several sections, comma: rc=$rc"; show_; }
+verdict 1 ACTION && called "config import-oscrc --live" && ! called --apiurl \
+  && grep -qF "DONE - imported api_suse_de" <<<"$out" && grep -qF "DONE - imported api_opensuse_org" <<<"$out" \
+  && pass "several sections, --live: one import, each named" || { fail "several sections, --live: rc=$rc"; show_; }
 
 setup oldpath old; show "$C/show" '{}' configured configured "$READY_ID"
 run_ "$work/bin:$SYS"
@@ -238,6 +234,7 @@ echo "--- --checkout: one .osc/ package checkout"
 osc_co() {
   mkdir -p "$1/.osc/sources"
   echo "$2" >"$1/.osc/_project"; echo "$3" >"$1/.osc/_package"
+  echo 2.0 >"$1/.osc/_osclib_version"; echo https://api.opensuse.org >"$1/.osc/_apiurl"
   printf '<directory name="%s">\n  <entry name="foo.spec" md5="x" size="1" mtime="1" />\n  <entry name="foo.changes" md5="y" size="1" mtime="1" />\n</directory>\n' "$3" >"$1/.osc/_files"
   printf 'Name: foo\nVersion: 1\n' | tee "$1/foo.spec" >"$1/.osc/sources/foo.spec"
   printf -- '- entry\n' | tee "$1/foo.changes" >"$1/.osc/sources/foo.changes"
@@ -254,11 +251,12 @@ co_case() {
     co-unknown) rm -r "$D/.osc/sources" ;;
   esac
   run_ "$work/bin:$SYS" --checkout "$D" --live
-  verdict "$3" "$2" && [ -f "$D/.osc/_package" ] && [ ! -e "$C/area/.osc-old" ] && ! called checkout \
-    && pass "--checkout $4: $2, nothing moved" || { fail "--checkout $4: rc=$rc"; show_; }
+  verdict "$3" "$2" && [ -f "$D/.osc/_package" ] && [ ! -e "$D/.git" ] && ! called adopt && ! called checkout \
+    && pass "--checkout $4: $2, nothing converted" || { fail "--checkout $4: rc=$rc"; show_; }
 }
 co_case co-modified CHANGED 1 "modified file"
 grep -qF -- "+Version: 2" <<<"$out" && grep -qF "changed:  foo.spec" <<<"$out" && grep -qF "only on the user's word" <<<"$out" \
+  && grep -qF "geectl adopt $D --live would keep these changes as the working copy's diff" <<<"$out" \
   && pass "--checkout modified file: diff against the pristine copy" || { fail "--checkout modified: no diff"; show_; }
 co_case co-added CHANGED 1 "added file"
 grep -qF "added:    extra.patch" <<<"$out" && pass "--checkout added file: listed" || fail "--checkout added file: not listed"
@@ -273,25 +271,27 @@ grep -qF "checkout:      UNKNOWN" <<<"$out" && pass "--checkout no pristine stor
 
 setup co-clean-dry; D="$C/area/devel:x/foo"; osc_co "$D" devel:x foo
 run_ "$work/bin:$SYS" --checkout "$D"
-verdict 1 ACTION && [ -f "$D/.osc/_package" ] && [ ! -e "$C/area/.osc-old" ] && ! called checkout \
-  && grep -qF "geectl checkout devel:x foo --live" <<<"$out" \
-  && pass "--checkout clean, no --live: reported, nothing moved" || { fail "--checkout clean dry: rc=$rc"; show_; }
+verdict 1 ACTION && [ -f "$D/.osc/_package" ] && ! called adopt && ! called checkout \
+  && grep -qF "geectl adopt $D --live" <<<"$out" \
+  && pass "--checkout clean, no --live: reported, nothing converted" || { fail "--checkout clean dry: rc=$rc"; show_; }
 
 setup co-clean-live; D="$C/area/devel:x/foo"; osc_co "$D" devel:x foo
 run_ "$work/bin:$SYS" --checkout "$D" --live
-O="$C/area/.osc-old/devel:x/foo"
-verdict 1 ACTION && [ -f "$O/.osc/_package" ] && [ -f "$O/foo.spec" ] && [ -f "$O/foo.changes" ] \
-  && called "checkout devel:x foo --live" && called "cwd=$C/area" && [ ! -e "$D/.osc" ] && [ -f "$D/foo.spec" ] \
-  && pass "--checkout clean, --live: moved aside whole, fresh checkout from the area" || { fail "--checkout clean live: rc=$rc"; show_; }
+verdict 1 ACTION && called "adopt $D --live" && ! called checkout && [ ! -e "$D/.osc" ] && [ -d "$D/.git" ] \
+  && [ "$(cat "$D/foo.spec")" = "$(printf 'Name: foo\nVersion: 1')" ] && [ ! -e "$C/area/.osc-old" ] \
+  && pass "--checkout clean, --live: adopted in place, files kept" || { fail "--checkout clean live: rc=$rc"; show_; }
 : >"$C/calls"
 run_ "$work/bin:$SYS" --checkout "$D" --live
-verdict 0 READY && ! called checkout && pass "--checkout re-run: ready" || { fail "--checkout re-run: rc=$rc"; show_; }
+verdict 0 READY && ! called adopt && pass "--checkout re-run: ready" || { fail "--checkout re-run: rc=$rc"; show_; }
 
-setup co-dest; D="$C/area/devel:x/foo"; osc_co "$D" devel:x foo
-mkdir -p "$C/area/.osc-old/devel:x/foo" && echo keep >"$C/area/.osc-old/devel:x/foo/keep"
+setup co-adopt-fail; D="$C/area/devel:x/foo"; osc_co "$D" devel:x foo; touch "$C/adopt-fail"
 run_ "$work/bin:$SYS" --checkout "$D" --live
-verdict 2 CANNOT-PROCEED && [ -f "$D/.osc/_package" ] && [ -f "$C/area/.osc-old/devel:x/foo/keep" ] && ! called checkout \
-  && pass "--checkout destination exists: refused, nothing moved" || { fail "--checkout destination exists: rc=$rc"; show_; }
+verdict 2 CANNOT-PROCEED && [ -f "$D/.osc/_package" ] && grep -qF "conflicted files" <<<"$out" && ! called checkout \
+  && pass "--checkout adopt refused: exit 2, its reason, checkout kept" || { fail "--checkout adopt refused: rc=$rc"; show_; }
+setup co-adopt-noop; D="$C/area/devel:x/foo"; osc_co "$D" devel:x foo; touch "$C/adopt-noop"
+run_ "$work/bin:$SYS" --checkout "$D" --live
+verdict 2 CANNOT-PROCEED && grep -qF "left $D/.osc in place" <<<"$out" \
+  && pass "--checkout adopt that leaves .osc/: exit 2" || { fail "--checkout adopt noop: rc=$rc"; show_; }
 
 echo "--- --checkouts: report only"
 setup co-scan; show "$C/show" "$ONE" configured configured "$READY_ID"
