@@ -484,8 +484,8 @@ it (`[devel-first]`: geectl lets a new package, or one with no devel project, th
 dry run passes), a live submit (`request file`, `request refile`, an OBS `pull-request
 submit`) from a source outside `home:` without `--without-cleanup` (`[cleanup-devel-source]`:
 geectl 0.3.0 files with cleanup by default, and OBS deletes the source package on accept;
-a source the guard cannot read from the command or the working copy asks; 0.3.1, the skill's
-minimum, refuses it itself, and the rule stays for a host that still runs 0.3.0 — a `home:`
+a source the guard cannot read from the command or the working copy asks; 0.3.1 and later
+refuse it themselves, and the rule stays for a host that still runs 0.3.0 — a `home:`
 source keeps cleanup, `[sr-cleanup]`),
 a request filed without `--description`, or
 accepted, declined, revoked or changed state (or a review added) without `--comment` (`geectl request
