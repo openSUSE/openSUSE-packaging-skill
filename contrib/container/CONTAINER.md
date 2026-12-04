@@ -18,7 +18,9 @@ You run in the openSUSE packaging container. What differs from a workstation:
 - **Sub-agents:** start an update with `geectl-update-build`, a review with
   `changes-review`, a submission with `geectl-submit-watch`, the review of a
   contributor's submission with `incoming-review`. The agent `general`
-  cannot start a review.
+  cannot start a review. Sub-agents nest three levels deep here
+  (`experimental.subagent_depth` 3): a scheduled job's find agent starts a
+  package agent, which starts its reviewer.
 - **Memory and sequential thinking are configured here**: the `memory` and
   `sequentialthinking` MCP servers. The memory graph lives in this instance's
   memory volume (`~/.local/share/mcp-memory`): it survives a restart and an
