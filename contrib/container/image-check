@@ -40,7 +40,6 @@ geectl --help
 geectl --version
 geectl gitea --help
 geectl pull-request --help
-tea --version
 gh --version
 bugwarden --version
 spec-cleaner --version
@@ -48,7 +47,6 @@ git --version
 git lfs version
 ssh -V
 jq --version
-python3 -c 'import ruamel.yaml'
 rpmcrab --version
 rpmdev-vercmp 1 2 || [ $? = 12 ]
 wget --version
