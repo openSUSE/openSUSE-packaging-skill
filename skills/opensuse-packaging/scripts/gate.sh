@@ -11,8 +11,8 @@
 # blocks that ride along in context for the rest of the session; this costs one.
 # The adversarial change review (agents/changes-review.md) still follows — it is
 # a judgement, not a check, and stays outside this script.
-# changes-range.py runs as a note that is never red: the upstream releases the
-# bump crosses that the new .changes entries never name, or describe again.
+# changes-range.py runs as a note that is never red: the versions the new
+# .changes entries describe that the target's .changes already does.
 #
 # Usage: gate.sh [DIR] [--entries N] [--amend-top AUTHOR] [--squash-mine AUTHOR] [--target PRJ[/PKG]]
 #                [--git-base REF] [--build-log FILE] [--cleaner-deviation REASON]

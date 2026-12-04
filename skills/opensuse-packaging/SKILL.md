@@ -97,7 +97,7 @@ Call these instead of hand-writing OBS-API / Repology / Gitea queries. **geectl 
 - `refsection.py` — print ONE section of a reference (by heading or bold lead-in) instead of Reading the file; `--list` for the outline; every pointer here is its argument.
 - `gate.sh` — the Block-2 gate above in one call, one VERDICT line.
 - `vendor-strip.py` — strip a cargo vendor tarball; no spec names it.
-- `changes-range.py` — releases the new `.changes` entry skips or repeats.
+- `changes-range.py` — versions the new `.changes` entries describe again.
 - `changes-guard.sh` — integrity gate. `--amend-top "<Name> <mail>"` permits amending your OWN not-yet-accepted top entry and nothing below it; an added bug/CVE reference to an older entry passes only with a new entry on top.
 - `distro-survey.sh` — version (+ Fedora patch-count hint) across all 11 surveyed distros in one call (core directive 8–9).
 - `rdeps.sh` — reverse build-deps via `_builddepinfo`: who a soname bump touches (in Factory only a spec naming `lib<name><sover>` needs an edit).
