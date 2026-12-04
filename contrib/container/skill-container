@@ -1008,7 +1008,7 @@ except ValueError:
 if not isinstance(old, dict):
     sys.exit(4)
 new = json.loads(json.dumps(old))
-for key, defaults in (("experimental", {"subagent_depth": 2, "automations": True}),
+for key, defaults in (("experimental", {"subagent_depth": 3, "automations": True}),
                       ("compaction", {"auto": True, "background": True})):
     if new.get(key) is None:
         new[key] = {}

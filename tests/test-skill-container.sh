@@ -1204,9 +1204,9 @@ sed 's/^\(  "experimental": {\) \(.*\)$/\1\n    \2/' "$ocjsonc" | sed "$ocsed" >
   || fail "the model import: $(grep 'auth import' "$FIX/podman-calls")"
 # The settings file decides experimental and compaction; up gives it the
 # container's defaults where it has none.
-jq -e '.experimental == {subagent_depth: 2, automations: true} and .compaction == {auto: true, background: true}' \
+jq -e '.experimental == {subagent_depth: 3, automations: true} and .compaction == {auto: true, background: true}' \
   "$work/config/skill-container/$N/opencode.json" > /dev/null \
-  && pass "up gives the settings file automations, subagent_depth 2 and background compaction" \
+  && pass "up gives the settings file automations, subagent_depth 3 and background compaction" \
   || fail "the settings file after up: $(cat "$work/config/skill-container/$N/opencode.json")"
 [ "$(jq -r .model "$work/config/skill-container/$N/opencode.json")" = prov/model ] \
   && pass "the model choice is in the user config" || fail "the user config"
@@ -2591,11 +2591,11 @@ upcfg() { : > "$FIX/systemctl-calls"; out="$(sc up valg 2>&1)"; rc=$?; sc down v
 printf '%s\n' '{"experimental": {"automations": false}, "compaction": {"auto": false}}' > "$cfg"
 upcfg
 [ "$rc" = 0 ] && [ "$(jq -c . "$cfg")" \
-  = '{"experimental":{"automations":false,"subagent_depth":2},"compaction":{"auto":false,"background":true}}' ] \
+  = '{"experimental":{"automations":false,"subagent_depth":3},"compaction":{"auto":false,"background":true}}' ] \
   && pass "up fills the missing keys inside experimental and compaction and keeps an explicit false" \
   || fail "up and a partial settings file: rc=$rc $(cat "$cfg")"
 # A file that holds every default keeps its bytes and its time.
-printf '%s' '{"compaction":{"background":true,"auto":true},"experimental":{"automations":true,"subagent_depth":2}}' > "$cfg"
+printf '%s' '{"compaction":{"background":true,"auto":true},"experimental":{"automations":true,"subagent_depth":3}}' > "$cfg"
 cp "$cfg" "$work/cfg.same"; touch -d 2020-01-01 "$cfg"; t0="$(stat -c %Y "$cfg")"
 upcfg
 [ "$rc" = 0 ] && cmp -s "$cfg" "$work/cfg.same" && [ "$(stat -c %Y "$cfg")" = "$t0" ] \
@@ -2633,7 +2633,7 @@ upcfg
 # An empty or a blank file is {}.
 printf ' \n\t\n' > "$cfg"
 upcfg
-[ "$rc" = 0 ] && jq -e '.experimental == {subagent_depth: 2, automations: true} and .compaction == {auto: true, background: true}' \
+[ "$rc" = 0 ] && jq -e '.experimental == {subagent_depth: 3, automations: true} and .compaction == {auto: true, background: true}' \
   "$cfg" > /dev/null \
   && pass "up gives a blank settings file the defaults" || fail "up and a blank settings file: rc=$rc $(od -c "$cfg" | head -3)"
 rm -f "$cfg" "$work/cfg.same" "$work/cfg.target"; mv "$work/cfg.kept" "$cfg"
