@@ -37,6 +37,7 @@ echo "geectl $*" >> "$FIX/calls"
 case "$*" in
   # A request search by id answers from req/<id>, one entry per id it has;
   # an @NET there fails the whole call, like a dropped connection.
+  "request show "*) f="showreq-$3" ;;
   "request search --with-history --request-id "*)
     shift 3
     out='{"requests": ['; first=1
@@ -59,11 +60,6 @@ case "$*" in
   "remote cat "*) f="cat-$(printf %s "$3" | tr '/' '_')_$(printf %s "$4" | tr '/' '_')_$(printf %s "$5" | tr '/' '_')" ;;
   "remote package-log "*) f="log-$(printf %s "$3" | tr '/' '_')_$(printf %s "$4" | tr '/' '_')" ;;
   "remote link-target "*) f="link-$(printf %s "$3" | tr '/' '_')_$(printf %s "$4" | tr '/' '_')" ;;
-  "remote list-files "*) if [ "$5" = --rev ]; then
-      f="list-$(printf %s "$3" | tr '/' '_')_$(printf %s "$4" | tr '/' '_')_rev_$6"
-    else
-      f="list-$(printf %s "$3" | tr '/' '_')_$(printf %s "$4" | tr '/' '_')"
-    fi ;;
   "remote project-meta "*) f="meta-$(printf %s "$3" | tr '/' '_')" ;;
   "build results "*) f="results-$(printf %s "$3" | tr '/' '_')" ;;
   "build job-history "*) f="jobhist-$(printf %s "$3" | tr '/' '_')_$(printf %s "$4" | tr '/' '_')_$(printf %s "$5" | tr '/' '_')_$(printf %s "$7" | tr ':' '_')" ;;
@@ -771,109 +767,96 @@ case_ summary-uncapped 0 "OBS submit requests: 45 (new 44 · declined 1)" "many 
 # branch afterwards reaches nobody until it is filed again, yet three
 # such requests were reported as "intact". An open request whose source holds
 # other files than its pinned revision is STALE; equal files at another
-# revision (a link whose base moved, an scmsync package's obsinfo) are not. The
-# pinned rev is compared with the current one first: one call when it is
-# unchanged.
+# revision (a link whose base moved, an scmsync package's obsinfo) are not.
+# The verdict comes from `geectl request show`: one call per request, the
+# leaf judging the pinned revision against the source's current one.
 H=home  # spelled apart: no literal home project in a public file
 # shellcheck disable=SC2317,SC2329  # called from case mutations, through eval
 rreq() { # <id> <package> <source project> <rev> [state] [target]
-  printf '{\"id\": %s, \"creator\": \"tester\", \"title\": \"\", \"description\": \"\", \"actions\": [{\"type\": \"submit\", \"source_project\": \"%s\", \"source_package\": \"%s\", \"source_rev\": \"%s\", \"target_project\": \"%s\", \"target_package\": \"%s\"}], \"state\": {\"name\": \"%s\", \"who\": \"tester\", \"when\": \"2026-10-20T10:00:00\", \"created\": \"2026-10-20T10:00:00\"}, \"reviews\": [], \"history\": []}' \
+  printf '{"id": %s, "creator": "tester", "title": "", "description": "", "actions": [{"type": "submit", "source_project": "%s", "source_package": "%s", "source_rev": "%s", "target_project": "%s", "target_package": "%s"}], "state": {"name": "%s", "who": "tester", "when": "2026-10-20T10:00:00", "created": "2026-10-20T10:00:00"}, "reviews": [], "history": []}' \
     "$1" "$3" "$2" "$4" "${6:-openSUSE:Factory}" "$2" "${5:-new}"
 }
 # shellcheck disable=SC2317,SC2329  # called from case mutations, through eval
-_lst() { # <fixture tree> <prj> <pkg> <rev> <srcmd5> <suffix> <name md5 ...>
-  local B=$1 prj=$2 pkg=$3 rev=$4 src=$5 suf=$6; shift 6
-  local files=""; while [ $# -ge 2 ]; do [ -n "$files" ] && files="$files, "; files="$files{\"name\": \"$1\", \"size\": 1, \"mtime\": 1, \"md5\": \"$2\"}"; shift 2; done
-  local k
-  k=$(printf %s "$prj" | tr '/' '_')_$(printf %s "$pkg" | tr '/' '_')$suf
-  local revj="$rev"; case $rev in *[!0-9]*) revj="\"$rev\"";; esac
-  put "$B/list-$k" "{\"project\": \"$prj\", \"package\": \"$pkg\", \"files\": [$files]}"
-  put "$B/log-$k" "{\"project\": \"$prj\", \"package\": \"$pkg\", \"entries\": [{\"rev\": $revj, \"srcmd5\": \"$src\", \"time\": \"2026-10-20T10:00:00\", \"user\": \"tester\", \"comment\": \"\"}]}"
-}
-# shellcheck disable=SC2317,SC2329  # called from case mutations, through eval
-lst() { # <fixture tree> <prj> <pkg> <rev> <srcmd5> <name md5 ...>
-  _lst "$1" "$2" "$3" "$4" "$5" "" "${@:6}"
-}
-# shellcheck disable=SC2317,SC2329  # called from case mutations, through eval
-lstrev() { # <fixture tree> <prj> <pkg> <rev> <srcmd5> <name md5 ...>
-  _lst "$1" "$2" "$3" "$4" "$5" "_rev_$4" "${@:6}"
+showreq() { # <fixture tree> <id> <verdict> [src|pinned|current|verdict|refile|reason ...]
+  local tree=$1 id=$2 verdict=$3; shift 3
+  python3 -I - "$tree/showreq-$id" "$verdict" "$@" <<'PY'
+import json, sys
+path, verdict, specs = sys.argv[1], sys.argv[2], sys.argv[3:]
+actions = []
+for spec in specs:
+    parts = (spec.split("|") + ["", "", "", "", "", ""])[:6]
+    src, pinned, current, averdict, refile, reason = parts
+    prj, _, pkg = src.partition("/")
+    actions.append({"source_project": prj, "source_package": pkg,
+                    "pinned_rev": pinned or None, "current_rev": current or None,
+                    "current_srcmd5": None, "verdict": averdict,
+                    "reason": reason or None, "refile": refile or None})
+json.dump({"staleness": {"verdict": verdict, "reason": None, "actions": actions}}, open(path, "w"))
+PY
 }
 # shellcheck disable=SC2317,SC2329  # called from case mutations, through eval
 stale_fixtures() { # <fixture tree>
   local d=devel:example
-  { printf '{\"requests\": ['
+  { printf '{"requests": ['
     rreq 301 foo "$d" 3; printf ', '                 # a later revision changed the files: stale
     rreq 302 bar "$d" 7 review; printf ', '          # still at revision 7
     rreq 303 baz "$d" 8; printf ', '                 # a link: its base moved, the files did not
     rreq 304 qux "$d" 3; printf ', '                 # scmsync: only the obsinfo's branch changed
-    printf '{\"id\": 305, \"creator\": \"tester\", \"title\": \"\", \"description\": \"\", \"actions\": [{\"type\": \"submit\", \"source_project\": \"%s\", \"source_package\": \"m1\", \"source_rev\": \"1\", \"target_project\": \"openSUSE:Factory\", \"target_package\": \"m1\"}, {\"type\": \"submit\", \"source_project\": \"%s\", \"source_package\": \"m2\", \"source_rev\": \"1\", \"target_project\": \"openSUSE:Factory\", \"target_package\": \"m2\"}], \"state\": {\"name\": \"new\", \"who\": \"tester\", \"when\": \"2026-10-20T10:00:00\", \"created\": \"2026-10-20T10:00:00\"}, \"reviews\": [], \"history\": []}' "$d" "$d"; printf ', '
+    printf '{"id": 305, "creator": "tester", "title": "", "description": "", "actions": [{"type": "submit", "source_project": "%s", "source_package": "m1", "source_rev": "1", "target_project": "openSUSE:Factory", "target_package": "m1"}, {"type": "submit", "source_project": "%s", "source_package": "m2", "source_rev": "1", "target_project": "openSUSE:Factory", "target_package": "m2"}], "state": {"name": "new", "who": "tester", "when": "2026-10-20T10:00:00", "created": "2026-10-20T10:00:00"}, "reviews": [], "history": []}' "$d" "$d"; printf ', '
     rreq 306 quux "$d" u5; printf ', '               # pinned by srcmd5, still current
     rreq 307 svc "$d" sx; printf ', '                # a server-side _service: pinned by its result's srcmd5
     rreq 308 svc2 "$d" 2                # a _service, one revision back, same expanded files
     printf ']}'; } > "$(spath_for "$1" "$Q_OPEN")"
-  lst "$1" "$d" foo 5 f5 x.spec m5; lstrev "$1" "$d" foo 3 f3 x.spec m3
-  lst "$1" "$d" bar 7 b7 x.spec n7
-  # a link's own listing holds only _link; the target's listing holds the files
-  lst "$1" "$d" baz 9 z9 _link l1
-  put "$1/cat-$(printf %s "$d" | tr '/' '_')_baz__link" '<link project="devel:base" package="baz"/>'
-  lst "$1" devel:base baz 9 x9 x.spec k1; lstrev "$1" devel:base baz 8 x8 x.spec k1
-  lstrev "$1" "$d" baz 8 z8 _link l1
-  lst "$1" "$d" qux 4 q4 x.spec s1 _scmsync.obsinfo branch-factory
-  lstrev "$1" "$d" qux 3 q3 x.spec s1 _scmsync.obsinfo branch-main
-  lst "$1" "$d" quux 5 u5 x.spec w5
-  # list-files never expands services: the pinned and current listings are
-  # both the unexpanded file sets
-  lst "$1" "$d" svc 4 v4 x.spec c1; lstrev "$1" "$d" svc sx v4 x.spec c1
-  lst "$1" "$d" svc2 3 w3 x.spec c2; lstrev "$1" "$d" svc2 2 w2 x.spec c2
+  showreq "$1" 301 stale "devel:example/foo|3|5|stale||source is not a home: branch; a refile would also forward other people's commits there"
+  showreq "$1" 302 fresh "devel:example/bar|7|7|fresh||"
+  showreq "$1" 303 fresh "devel:example/baz|8|9|fresh||"
+  showreq "$1" 304 fresh "devel:example/qux|3|4|fresh||"
+  showreq "$1" 305 stale "devel:example/m1|1|2|stale||source is not a home: branch; a refile would also forward other people's commits there" "devel:example/m2|1|1|fresh||"
+  showreq "$1" 306 fresh "devel:example/quux|u5|5|fresh||"
+  showreq "$1" 307 fresh "devel:example/svc|sx|4|fresh||"
+  showreq "$1" 308 fresh "devel:example/svc2|2|3|fresh||"
 }
-STALE1='STALE — source changed after the pinned revision: run geectl request forward-check devel:example/foo before any refile'
+STALE1="STALE — source changed after the pinned revision: source is not a home: branch; a refile would also forward other people's commits there"
 case_ table-stale 0 "| SR | 301 | foo | openSUSE:Factory | ⏳ new; $STALE1 |" "stale_fixtures \$B" --no-prs
 rows=$(grep '^| SR ' <<<"$LAST")
 [ "$(head -1 <<<"$rows" | cut -d'|' -f3)" = " 301 " ] && pass "table-stale: a stale request sorts first" || fail "table-stale: order: $rows"
 ! grep -qE '\| (302|303|304|306|307|308) \|.*STALE' <<<"$rows" && pass "table-stale: current, relinked, scmsync, srcmd5-, service-pinned requests are not stale" \
   || fail "table-stale: $rows"
-grep -qF '| SR | 305 | m1 | openSUSE:Factory | ⏳ new; STALE not checked (2 actions) |' <<<"$rows" \
-  && pass "table-stale: a multi-action request is not checked" || fail "table-stale: 305: $rows"
-! grep -qE '^geectl remote list-files devel:example (bar|quux) --rev' <<<"$CALLS" \
-  && pass "table-stale: an unchanged rev takes one call" || fail "table-stale: $CALLS"
-case_ table-stale-home 0 "STALE — source changed after the pinned revision: the refile has no geectl path yet: geectl cannot file a request targeting openSUSE:Factory — report the request as ready to forward and stop |" \
-  "stale_fixtures \$B && sed -i 's|\"source_project\": \"devel:example\", \"source_package\": \"foo\"|\"source_project\": \"$H:tester:spark\", \"source_package\": \"foo\"| ' \$(spath \"\$Q_OPEN\") &&
-   lst \$B $H:tester:spark foo 5 f5 x.spec m5 && lstrev \$B $H:tester:spark foo 3 f3 x.spec m3" --no-prs
-# A non-Factory target still gets the refile command. The second sed retargets
-# only the first request (301): no /g, so the other rows keep Factory.
+grep -qF "| SR | 305 | m1 | openSUSE:Factory | ⏳ new; STALE — source changed after the pinned revision: source is not a home: branch; a refile would also forward other people's commits there |" <<<"$rows" \
+  && pass "table-stale: a multi-action request is checked action by action" || fail "table-stale: 305: $rows"
+! grep -qE '^geectl remote (list-files|package-log|cat) ' <<<"$CALLS" \
+  && [ "$(grep -c '^geectl request show ' <<<"$CALLS")" = 8 ] \
+  && pass "table-stale: one request show call per request, no source listing of its own" || fail "table-stale: $CALLS"
+case_ table-stale-home 0 "STALE — source changed after the pinned revision: the refile has no path: filing to openSUSE:Factory needs the source to be the recorded devel project and package |" \
+  "stale_fixtures \$B && showreq \$B 301 stale \"$H:tester:spark/foo|3|5|stale||the refile has no path: filing to openSUSE:Factory needs the source to be the recorded devel project and package\"" --no-prs
+# A non-Factory target still gets the refile command.
 case_ table-stale-home-leap 0 "STALE — source changed after the pinned revision: geectl request refile --source-project $H:tester:spark --source-package foo --target-project openSUSE:Leap:16.0 --target-package foo --description MSG --changes-entry MSG --supersede 301 --live |" \
-  "stale_fixtures \$B && sed -i 's|\"source_project\": \"devel:example\", \"source_package\": \"foo\"|\"source_project\": \"$H:tester:spark\", \"source_package\": \"foo\"| ' \$(spath \"$Q_OPEN\") && sed -i 's|\"target_project\": \"openSUSE:Factory\"|\"target_project\": \"openSUSE:Leap:16.0\"|' \$(spath \"$Q_OPEN\") &&
-   lst \$B $H:tester:spark foo 5 f5 x.spec m5 && lstrev \$B $H:tester:spark foo 3 f3 x.spec m3" --no-prs
-# A _link naming only its project links the same package name there.
-case_ table-stale-link-no-package 0 "| SR | 301 | foo |" \
-  "stale_fixtures \$B && put \$B/cat-devel:example_baz__link '<link project=\"devel:base\"/>'" --no-prs
-! grep -qE '\| 303 \|.*STALE' <<<"$LAST" && pass "table-stale-link-no-package: the relinked request is current" \
-  || fail "table-stale-link-no-package: $LAST"
+  "stale_fixtures \$B && showreq \$B 301 stale \"$H:tester:spark/foo|3|5|stale|geectl request refile --source-project $H:tester:spark --source-package foo --target-project openSUSE:Leap:16.0 --target-package foo --description MSG --changes-entry MSG --supersede 301 --live|\"" --no-prs
 case_ table-stale-unknown 0 "| SR | 301 | foo | openSUSE:Factory | ⏳ new; STALE UNKNOWN (source lookup failed) |" \
-  "stale_fixtures \$B && echo @NET > \$B/list-devel:example_foo" --no-prs
+  "stale_fixtures \$B && echo @NET > \$B/showreq-301" --no-prs
 # One failed lookup is that request's UNKNOWN; every lookup failing is the script's
 # or the host's failure, said once as an error line with the first cause.
 ! grep -q "every source lookup failed" <<<"$LAST" && pass "table-stale-unknown: one failure is no error line" \
   || fail "table-stale-unknown: $LAST"
-case_ table-stale-all-unknown 0 "ERROR: every source lookup failed (7 requests), first: geectl remote list-files" \
-  "stale_fixtures \$B && for f in \$B/list-*; do echo @NET > \$f; done" --no-prs
-case_ summary-stale-all-unknown 0 "ERROR: every source lookup failed (7 requests)" \
-  "stale_fixtures \$B && for f in \$B/list-*; do echo @NET > \$f; done" --summary --no-prs
+case_ table-stale-all-unknown 0 "ERROR: every source lookup failed (8 requests), first: geectl request show 301 failed (rc=1): Failed to establish a new connection: [Errno 111] Connection refused" \
+  "stale_fixtures \$B && for f in \$B/showreq-*; do echo @NET > \$f; done" --no-prs
+case_ summary-stale-all-unknown 0 "ERROR: every source lookup failed (8 requests)" \
+  "stale_fixtures \$B && for f in \$B/showreq-*; do echo @NET > \$f; done" --summary --no-prs
 case_ table-stale-pinned-unknown 0 "STALE UNKNOWN (pinned revision lookup failed)" \
-  "stale_fixtures \$B && rm \$B/list-devel:example_foo_rev_3" --no-prs
+  "stale_fixtures \$B && showreq \$B 301 unknown 'devel:example/foo|3|5|unknown||pinned revision lookup failed'" --no-prs
 case_ table-source-gone 0 "| SR | 301 | foo | openSUSE:Factory | ⏳ new; source gone: devel:example/foo |" \
-  "stale_fixtures \$B && rm \$B/list-devel:example_foo" --no-prs
+  "stale_fixtures \$B && showreq \$B 301 unknown 'devel:example/foo|3||unknown||source gone: devel:example/foo'" --no-prs
 case_ table-stale-deadline 0 "⏳ new; STALE not checked (--deadline reached)" "stale_fixtures \$B" --no-prs --deadline 0
 case_ brief-not-checked 0 "SR 301  [new" "stale_fixtures \$B" --brief --no-prs
-! grep -qE 'remote (list-files|package-log)' <<<"$CALLS" && ! grep -q STALE <<<"$LAST" && pass "brief-not-checked: --brief makes no source call" \
+! grep -qE '^geectl request show ' <<<"$CALLS" && ! grep -q STALE <<<"$LAST" && pass "brief-not-checked: --brief makes no source call" \
   || fail "brief-not-checked: $CALLS"
-case_ summary-stale 0 "stale (1): source changed after the revision the request pins — refile:" \
+case_ summary-stale 0 "stale (2): source changed after the revision the request pins — refile:" \
   "stale_fixtures \$B" --summary --no-prs
-grep -qF "  SR 301 foo -> openSUSE:Factory: run geectl request forward-check devel:example/foo before any refile" <<<"$LAST" \
-  && grep -qF "  SR 305 m1 -> openSUSE:Factory: STALE not checked (2 actions)" <<<"$LAST" \
-  && ! grep -qE '  SR 30[234678] [a-z0-9]+ -> openSUSE:Factory: ' <<<"$LAST" && pass "summary-stale: the stale one and the unchecked one, nothing else" || fail "summary-stale: $LAST"
+grep -qF "  SR 301 foo -> openSUSE:Factory: source is not a home: branch; a refile would also forward other people's commits there" <<<"$LAST" \
+  && grep -qF "  SR 305 m1 -> openSUSE:Factory: source is not a home: branch; a refile would also forward other people's commits there" <<<"$LAST" \
+  && ! grep -qE '  SR 30[234678] [a-z0-9]+ -> openSUSE:Factory: ' <<<"$LAST" && pass "summary-stale: the stale ones, nothing else" || fail "summary-stale: $LAST"
 case_ summary-stale-none 0 "stale (0): source changed after the revision the request pins" \
-  "stale_fixtures \$B && lstrev \$B devel:example foo 3 f3 x.spec m5" --summary --no-prs
+  "stale_fixtures \$B && showreq \$B 301 fresh 'devel:example/foo|3|5|fresh||' && showreq \$B 305 fresh 'devel:example/m1|1|2|fresh||' 'devel:example/m2|1|1|fresh||'" --summary --no-prs
 case_ summary-stale-deadline 0 "  not checked (--deadline reached): SR 301 foo, SR 302 bar, SR 303 baz, SR 304 qux, SR 305 m1, SR 306 quux, SR 307 svc, SR 308 svc2" \
   "stale_fixtures \$B" --summary --no-prs --deadline 0
 
