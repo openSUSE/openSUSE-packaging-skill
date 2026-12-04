@@ -11919,6 +11919,27 @@
     },
     "cwd": "@PLAIN@"
   },
+  "geectl-maintenance-add-person": {
+    "tool_name": "Bash",
+    "tool_input": {
+      "command": "geectl remote set-project-meta --add-person tester:maintainer openSUSE:Maintenance:12345 --live"
+    },
+    "cwd": "@PLAIN@"
+  },
+  "geectl-adopt-live": {
+    "tool_name": "Bash",
+    "tool_input": {
+      "command": "geectl adopt pkg --live"
+    },
+    "cwd": "@PLAIN@"
+  },
+  "geectl-adopt-recursive-live": {
+    "tool_name": "Bash",
+    "tool_input": {
+      "command": "geectl adopt --recursive . --live"
+    },
+    "cwd": "@PLAIN@"
+  },
   "geectl-maintenance-unknown": {
     "tool_name": "Bash",
     "tool_input": {
