@@ -1486,6 +1486,8 @@ case_ geectl-build-emulated       0 - ""                PR_GUARD_ARCH=amd64
 case_ geectl-maintenance-write    2 maintenance-write "a geectl remote set-project-meta into openSUSE:Maintenance:12345"
 case_ geectl-maintenance-unknown  2 maintenance-unknown "geectl remote set-project-meta to \$PRJ"
 case_ geectl-maintenance-commit   2 maintenance-commit "a geectl commit into openSUSE:Maintenance:12345"
+# --add-person takes a value: the project is the operand after it, not the person.
+case_ geectl-maintenance-add-person 2 maintenance-write "a geectl remote set-project-meta into openSUSE:Maintenance:12345"
 # A wipe, a prjconf clean and a service trigger write into the project they name; the
 # same into a home: branch pass.
 case_ geectl-maint-wipe             2 maintenance-write "a geectl build wipe-binaries into openSUSE:Maintenance:12345"
@@ -1510,6 +1512,9 @@ case_ geectl-verdict-live           0 - ""
 case_ geectl-check-sonames-live     0 - ""
 case_ geectl-install-conflicts-live 0 - ""
 case_ geectl-forward-check-live     0 - ""
+# geectl adopt rewrites only the local .osc/ checkout it names, into a geectl one.
+case_ geectl-adopt-live             0 - ""
+case_ geectl-adopt-recursive-live   0 - ""
 # geectl push --live pushes the working copy's branch to origin: judged as that push.
 case_ geectl-push-pr-head         2 push-pool "a push to $F/pool/tesseract-ocr.git"
 case_ geectl-push-dry             0 - ""
