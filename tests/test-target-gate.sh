@@ -61,9 +61,20 @@ cat > "$work/bin/geectl" <<'EOF'
 # --from-file) and converted to the project/package-meta JSON on read;
 # a stored meta that is not XML is printed raw, so the script reports it
 # as unparseable instead of overwriting it.
+# --format may stand anywhere; as live, a call without one answers JSON, a
+# content read included. The call is recorded without it.
+FMT=json; args=()
+while [ $# -gt 0 ]; do
+  case "$1" in
+    --format) FMT=$2; shift 2 ;;
+    *) args+=("$1"); shift ;;
+  esac
+done
+case "$FMT" in json|text) ;; *) echo "fake geectl: unexpected format $FMT" >&2; exit 99 ;; esac
+set -- "${args[@]}"
 echo "geectl $*" >> "$FAKE/calls"
-# The global --format flag precedes the subcommand (gitea whoami is a JSON read).
-if [ "$1" = --format ]; then [ "$2" = json ] || { echo "fake geectl: unexpected format $2" >&2; exit 99; }; shift 2; fi
+# content <text>: a content read's answer in the requested format
+content() { if [ "$FMT" = text ]; then printf '%s' "$1"; else jq -n --arg c "$1" '{content: $c}'; fi; }
 sub=$1; shift
 case "$sub" in
   config)
@@ -164,7 +175,7 @@ print(json.dumps({"project": sys.argv[2], "packages": sorted(f[len(pre):] for f 
           case "$1" in --rev) rev=$2; shift 2;; *) [ -z "$prj" ] && prj=$1 || { [ -z "$pkg" ] && pkg=$1 || file=$1; }; shift;; esac
         done
         [ -n "${FAKE_OBSINFO_COMMIT:-}" ] || { echo "Server returned an error: HTTP Error 404: Not Found"; exit 1; }
-        printf 'mtime: 1\ncommit: %s\nurl: x\n' "$FAKE_OBSINFO_COMMIT" ;;
+        content "$(printf 'mtime: 1\ncommit: %s\nurl: x\n' "$FAKE_OBSINFO_COMMIT")" ;;
       delete-package)
         msg=""; prj=""; pkg=""
         while [ $# -gt 0 ]; do
@@ -180,7 +191,7 @@ print(json.dumps({"project": sys.argv[2], "packages": sorted(f[len(pre):] for f 
     case "$leaf" in
       buildconfig)
         [ -z "${FAKE_BUILDCONFIG_FAIL:-}" ] || { echo "HTTP Error 503" >&2; exit 1; }
-        echo 'Macros:' ;;
+        content $'Macros:\n' ;;
       buildinfo)
         prj=""; pkg=""; repo=""; arch=""
         while [ $# -gt 0 ]; do
@@ -420,11 +431,13 @@ EOF
 cat > "$BUILD_DIR/queryconfig" <<'EOF'
 #!/bin/bash
 # FAKE_QC_ONLY / FAKE_QC_EXCL="<arch>=<packid,...> ...": the BuildFlags lists.
-arch=""; kind=""
+arch=""; kind=""; dist=""
 while [ $# -gt 0 ]; do
-  case "$1" in --archpath) arch=$2; shift 2;; --dist) shift 2;; buildflags+) kind=$2; shift 2;; *) shift;; esac
+  case "$1" in --archpath) arch=$2; shift 2;; --dist) dist=$2; shift 2;; buildflags+) kind=$2; shift 2;; *) shift;; esac
 done
 [ -z "${FAKE_QC_FAIL:-}" ] || exit 1
+# The build config is text, never geectl's JSON payload of it.
+[ "$(head -c 1 "$dist")" != "{" ] || exit 1
 case "$kind" in onlybuild) v=${FAKE_QC_ONLY:-};; excludebuild) v=${FAKE_QC_EXCL:-};; *) exit 2;; esac
 for e in $v; do [ "${e%%=*}" = "$arch" ] && tr ',' '\n' <<<"${e#*=}"; done
 exit 0

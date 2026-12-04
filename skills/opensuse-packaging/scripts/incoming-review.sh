@@ -373,7 +373,7 @@ def listing(prj, pkg, rev=None, what=None, missing_ok=False, depth=0):
 def raw_file(owner, repo, name, ref):
     """The bytes of name at ref through `geectl gitea raw-file`, None for a
     404; an empty file reads as b"", never as no answer."""
-    return geectl(["gitea", "raw-file", owner, repo, name, "--ref", ref],
+    return geectl(["gitea", "raw-file", owner, repo, name, "--ref", ref, "--format", "text"],
                   text=True, missing_ok=True, empty_ok=True)
 
 

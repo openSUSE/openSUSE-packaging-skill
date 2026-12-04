@@ -706,14 +706,14 @@ fi
 pr_arches() {   # arches the PR bot builds for base $1; Backports itself has more
   local p m a
   p="$(bprj "$1"):PullRequest"
-  m=$(geectl remote project-meta "$p" 2>&1) || refuse "cannot read the $p meta: $(tail -1 <<<"$m")"
+  m=$(geectl remote project-meta --format json "$p" 2>&1) || refuse "cannot read the $p meta: $(tail -1 <<<"$m")"
   a=$(py arches <<<"$m") || refuse "no standard repository arches in the $p meta"
   echo "$a"
 }
 
 # ============================== --remote =======================================
 if [ "$mode" = remote ]; then
-  obsuser=$(geectl remote whois 2>/dev/null | py login)
+  obsuser=$(geectl remote whois --format json 2>/dev/null | py login)
   [ -n "$obsuser" ] || obsuser=$(py geectluser) || obsuser=""
   [ -n "$obsuser" ] || refuse "cannot determine your OBS account (geectl remote whois failed, no GEECTL_OBS_USERNAME)"
   gprj="home:$obsuser:leapgate"
@@ -748,7 +748,7 @@ if [ "$mode" = remote ]; then
   metaget() {   # metaget prj PROJECT — current meta, empty when it does not exist
     local out rc
     case "$1" in
-      prj) out=$(geectl remote project-meta "$2" 2>&1); rc=$? ;;
+      prj) out=$(geectl remote project-meta --format json "$2" 2>&1); rc=$? ;;
       *) refuse "metaget: unknown kind $1" ;;
     esac
     [ $rc = 0 ] && { printf '%s' "$out"; return 0; }
@@ -772,10 +772,10 @@ if [ "$mode" = remote ]; then
   # The listing says whether the package exists, and a meta write prints the
   # meta it left; set-package-meta cannot create a package.
   title="$pkg at the tree under review"
-  pkgs=$(geectl remote list-packages "$gprj" 2>&1) || refuse "cannot list the packages of $gprj: $(tail -1 <<<"$pkgs")"
+  pkgs=$(geectl remote list-packages --format json "$gprj" 2>&1) || refuse "cannot list the packages of $gprj: $(tail -1 <<<"$pkgs")"
   py haspkg "$pkg" <<<"$pkgs"; rc=$?
   case $rc in
-    0) cur=$(geectl remote package-meta "$gprj" "$pkg" 2>"$tmpd/err") \
+    0) cur=$(geectl remote package-meta --format json "$gprj" "$pkg" 2>"$tmpd/err") \
          || refuse "cannot read the $gprj/$pkg meta: $(tail -1 "$tmpd/err")" ;;
     1) # set-package-meta rewrites an existing meta only
        geectl remote create-package --title "$title" --description "$title" --scmsync "$url" "$gprj" "$pkg" --live >/dev/null 2>"$tmpd/err" \
@@ -786,7 +786,7 @@ if [ "$mode" = remote ]; then
   new=$(py pkgmeta "$gprj" "$pkg" "$url" "$other" <<<"$cur"); rc=$?
   case $rc in
     0) printf '%s\n' "$new" > "$tmpd/pkg.xml"
-       cur=$(geectl remote set-package-meta --from-file "$tmpd/pkg.xml" "$gprj" "$pkg" --live 2>"$tmpd/err") || refuse "writing the $gprj/$pkg meta failed: $(tail -1 "$tmpd/err")"
+       cur=$(geectl remote set-package-meta --format json --from-file "$tmpd/pkg.xml" "$gprj" "$pkg" --live 2>"$tmpd/err") || refuse "writing the $gprj/$pkg meta failed: $(tail -1 "$tmpd/err")"
        # a write that exits 0 is no proof: the meta it prints is
        py pkgmeta "$gprj" "$pkg" "$url" "$other" <<<"$cur" >/dev/null; [ $? = 4 ] \
          || refuse "$gprj/$pkg is not what was written (no package, or another scmsync than $url)"
@@ -800,12 +800,12 @@ if [ "$mode" = remote ]; then
   # scheduler catches up, a build of the previous one still reads "succeeded".
   # The newest package-log entry's srcmd5 is the directory's: the package
   # links nothing, so the expanded listing and the revision agree.
-  src=$(geectl remote package-log --limit 1 "$gprj" "$pkg" 2>&1) || refuse "cannot read the $gprj/$pkg package log: $(tail -1 <<<"$src")"
+  src=$(geectl remote package-log --format json --limit 1 "$gprj" "$pkg" 2>&1) || refuse "cannot read the $gprj/$pkg package log: $(tail -1 <<<"$src")"
   smd5=$(py srcmd5 <<<"$src") || refuse "no srcmd5 in the $gprj/$pkg package log"
-  info=$(geectl remote cat --rev "$smd5" "$gprj" "$pkg" _scmsync.obsinfo 2>&1) || pending "$gprj/$pkg has no _scmsync.obsinfo yet — re-run to poll"
+  info=$(geectl remote cat --format text --rev "$smd5" "$gprj" "$pkg" _scmsync.obsinfo 2>&1) || pending "$gprj/$pkg has no _scmsync.obsinfo yet — re-run to poll"
   got=$(sed -n 's/^commit: *//p' <<<"$info" | head -1)
   [ "$got" = "$head" ] || pending "OBS synced ${got:-nothing}, HEAD is $head — re-run to poll"
-  res=$(geectl build results --repository "$base" --package "$pkg" "$gprj" 2>&1) || refuse "cannot read the $gprj/$pkg results: $(tail -1 <<<"$res")"
+  res=$(geectl build results --format json --repository "$base" --package "$pkg" "$gprj" 2>&1) || refuse "cannot read the $gprj/$pkg results: $(tail -1 <<<"$res")"
   sum=$(py results "$base" "$req" <<<"$res"); rc=$?
   grep -v '^#' <<<"$sum"
   why=$(sed -n 's/^#why //p' <<<"$sum")
@@ -813,7 +813,7 @@ if [ "$mode" = remote ]; then
     stale=()
     # The last job, not _history: an unchanged rebuild adds no entry there.
     while read -r a p; do
-      h=$(geectl build job-history --package "$p" --limit 1 "$gprj" "$base" "$a" 2>&1) \
+      h=$(geectl build job-history --format json --package "$p" --limit 1 "$gprj" "$base" "$a" 2>&1) \
         || refuse "cannot read the $gprj/$base/$a/$p job history: $(tail -1 <<<"$h")"
       m=$(py srcmd5 <<<"$h"); [ $? != 2 ] || refuse "unparseable $gprj/$base/$a/$p job history"
       [ "$m" = "$smd5" ] || { m=${m:0:12}; stale+=("$a/$p (built ${m:-nothing})"); }
@@ -850,7 +850,7 @@ case " $arches " in
 esac
 
 # The build-root base from geectl's cache, as build-summary.sh reads it.
-CACHE=$(geectl config show 2>/dev/null | python3 -I -c \
+CACHE=$(geectl config show --format json 2>/dev/null | python3 -I -c \
   'import json,sys; print(json.loads(sys.stdin.read() or "{}").get("build_cache_dir") or "")')
 : "${CACHE:=${XDG_CACHE_HOME:-$HOME/.cache}/geectl}"
 # Per base: 16.0 and 16.1 are different roots, and neither may reuse the
@@ -875,7 +875,7 @@ fi
 # Decided before any build, so a missing native route is refused up front.
 qrbin="${BUILD_DIR:-/usr/lib/build}/queryrecipe"; qcbin="${BUILD_DIR:-/usr/lib/build}/queryconfig"
 { [ -x "$qrbin" ] && [ -x "$qcbin" ]; } || refuse "$qrbin or $qcbin not found (obs-build, which geectl local-build build needs)"
-geectl build buildconfig "$prj" standard > "$tmpd/buildconfig" 2>"$tmpd/err" \
+geectl build buildconfig --format text "$prj" standard > "$tmpd/buildconfig" 2>"$tmpd/err" \
   || refuse "cannot read the $prj standard build config: $(tail -1 "$tmpd/err")"
 declare -A onlyb exclb
 for a in $arches; do
@@ -929,7 +929,7 @@ for k in "${!todo[@]}"; do
     # A multibuild flavor is addressed as pkg:flavor, the same form the
     # build-log leaf's --multibuild appends to the package.
     bpkg="$pkg${f:+:$f}"
-    if ! out=$(geectl build buildinfo --project "$prj" --package "$bpkg" --alternative-project "$prj" standard "$a" 2>&1 </dev/null)
+    if ! out=$(geectl build buildinfo --format json --project "$prj" --package "$bpkg" --alternative-project "$prj" standard "$a" 2>&1 </dev/null)
     then
       red "buildinfo $a$fs: lookup failed: $(tail -1 <<<"$out")"
     else

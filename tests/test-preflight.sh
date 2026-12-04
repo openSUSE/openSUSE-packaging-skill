@@ -443,7 +443,7 @@ for n, (pkg, prj, git) in enumerate(cases):
     geo = {("remote", "package-meta", "d:p", "foo"): pkg_meta,
            ("remote", "project-meta", "d:p"): prj_meta}
     if git is not None:
-        geo[("gitea", "raw-file", "o", "P", "_maintainership.json", "--ref", "main")] = json.dumps(git)
+        geo[("gitea", "raw-file", "o", "P", "_maintainership.json", "--ref", "main", "--format", "text")] = json.dumps(git)
 
     def fake(cmd):
         if cmd[0] == "geectl":

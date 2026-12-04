@@ -123,9 +123,9 @@ _gitfile() {
   local err owner repo rc
   owner="${1%%/*}"; repo="${1#*/}"
   if [ -n "${3:-}" ]; then
-    err="$(timeout 60 geectl gitea raw-file "$owner" "$repo" "$2" --ref "$3" 2>&1 >"$4")"; rc=$?
+    err="$(timeout 60 geectl gitea raw-file "$owner" "$repo" "$2" --ref "$3" --format text 2>&1 >"$4")"; rc=$?
   else
-    err="$(timeout 60 geectl gitea raw-file "$owner" "$repo" "$2" 2>&1 >"$4")"; rc=$?
+    err="$(timeout 60 geectl gitea raw-file "$owner" "$repo" "$2" --format text 2>&1 >"$4")"; rc=$?
   fi
   [ "$rc" = 0 ] && return 0
   grep -q '"code":"not_found"' <<<"$err" && return 4
