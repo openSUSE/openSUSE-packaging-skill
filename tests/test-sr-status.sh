@@ -826,7 +826,7 @@ stale_fixtures() { # <fixture tree>
   lst "$1" "$d" svc 4 v4 x.spec c1; lstrev "$1" "$d" svc sx v4 x.spec c1
   lst "$1" "$d" svc2 3 w3 x.spec c2; lstrev "$1" "$d" svc2 2 w2 x.spec c2
 }
-STALE1='STALE — source changed after the pinned revision: run forward-check.py devel:example/foo before any refile'
+STALE1='STALE — source changed after the pinned revision: run geectl request forward-check devel:example/foo before any refile'
 case_ table-stale 0 "| SR | 301 | foo | openSUSE:Factory | ⏳ new; $STALE1 |" "stale_fixtures \$B" --no-prs
 rows=$(grep '^| SR ' <<<"$LAST")
 [ "$(head -1 <<<"$rows" | cut -d'|' -f3)" = " 301 " ] && pass "table-stale: a stale request sorts first" || fail "table-stale: order: $rows"
@@ -869,7 +869,7 @@ case_ brief-not-checked 0 "SR 301  [new" "stale_fixtures \$B" --brief --no-prs
   || fail "brief-not-checked: $CALLS"
 case_ summary-stale 0 "stale (1): source changed after the revision the request pins — refile:" \
   "stale_fixtures \$B" --summary --no-prs
-grep -qF "  SR 301 foo -> openSUSE:Factory: run forward-check.py devel:example/foo before any refile" <<<"$LAST" \
+grep -qF "  SR 301 foo -> openSUSE:Factory: run geectl request forward-check devel:example/foo before any refile" <<<"$LAST" \
   && grep -qF "  SR 305 m1 -> openSUSE:Factory: STALE not checked (2 actions)" <<<"$LAST" \
   && ! grep -qE '  SR 30[234678] [a-z0-9]+ -> openSUSE:Factory: ' <<<"$LAST" && pass "summary-stale: the stale one and the unchecked one, nothing else" || fail "summary-stale: $LAST"
 case_ summary-stale-none 0 "stale (0): source changed after the revision the request pins" \

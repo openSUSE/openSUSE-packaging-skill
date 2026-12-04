@@ -115,7 +115,7 @@ that is no stamp, removes nothing (exit 5). `--show` and `--record` prune first.
    about with the review in front of them; or approve a devel PR ("Devel PRs on
    src.opensuse.org").
 3. Forward through the normal gate: `scripts/autoforward-gate.sh` ELIGIBLE, then
-   `scripts/forward-check.py <devel-project> <package>` DUE, then the agent files the Factory
+   `geectl request forward-check <devel-project> <package>` DUE, then the agent files the Factory
    request with `--without-cleanup` (`references/submit-watch.md` "Filing an SR"): cleanup
    would delete the devel package on accept. Never let the accept forward: without
    `--no-forward` geectl files the Factory request itself, before either check, and with cleanup.
