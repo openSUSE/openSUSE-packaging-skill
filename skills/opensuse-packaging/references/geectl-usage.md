@@ -70,6 +70,7 @@ Call geectl exactly as below: don't guess a form and don't run `geectl <cmd> --h
 - `geectl build build-log PRJ PKG REPO ARCH` — remote build log; `--last-succeeded` shows the last green one, `--start -N` the tail.
 - `geectl build rebuild-package PRJ PKG REPO ARCH --live` — rebuild a package server-side without touching the sources.
 - `geectl build build-status PRJ PKG REPO ARCH` — the build status code for a package.
+- `geectl build verdict PRJ PKG` — judge one package's build verdict over the judged scope (Tumbleweed and Leap 16, x86_64 and aarch64 by default); the verdict is the JSON payload's `verdict` field; exits 0 for any verdict, 5 still PENDING at the deadline. Flags used here: `--deadline-secs N`, `--repo REPO`, `--arch ARCH`, `--target TARGET`.
 - `geectl build build-history PRJ PKG REPO ARCH` — the completed builds for a package, newest first.
 - `geectl build list-binaries PRJ REPO ARCH --package PKG` — list remote build results.
 - `geectl build download-binary --output PATH PRJ PKG REPO ARCH FILE` — download one built file.

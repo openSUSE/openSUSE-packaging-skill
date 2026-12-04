@@ -1,6 +1,6 @@
 """Which repo/arch of an OBS build counts, shared by gate.sh --obs-build and
-obs-wait.py so the gate and the wait cannot drift: Tumbleweed/Factory and
-Leap 16 on x86_64 and aarch64 unless widened, and how the package's link
+`geectl build verdict` so the gate and the leaf judge the same set (parallel implementations, kept in agreement by tests): Tumbleweed/Factory
+and Leap 16 on x86_64 and aarch64 unless widened, and how the package's link
 origin builds each of them. Imported, not run."""
 
 import re

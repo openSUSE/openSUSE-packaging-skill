@@ -102,7 +102,7 @@ with open(path, encoding="utf-8") as fh:
     lines = fh.read().splitlines()
 for i, ln in enumerate(lines):
     if ln.startswith("- `geectl build results"):
-        lines.insert(i + 1, "- `geectl build results PRJ --package PKG` — remote status; `--repos` picks the repos.")
+        lines.insert(i + 1, "- `geectl build results PRJ --package PKG` — remote status; `--amend-top` names the author.")
         break
 else:
     raise SystemExit("no build results line")
@@ -118,7 +118,7 @@ with open(path, encoding="utf-8") as fh:
     lines = fh.read().splitlines()
 for i, ln in enumerate(lines):
     if ln.startswith("- `geectl build results"):
-        lines.insert(i + 1, "- `geectl build results PRJ --package PKG` — remote status; the gate's `--repos` picks the repos.")
+        lines.insert(i + 1, "- `geectl build results PRJ --package PKG` — remote status; the gate's `--amend-top` names the author.")
         break
 else:
     raise SystemExit("no build results line")
@@ -308,7 +308,7 @@ case_ prose-flag-typo 1 "prose cites --bogus, which no cited \`geectl\` command 
   "insert_prose_typo $U"
 case_ prose-flag-script 0 "geectl citations match geectl" \
   "insert_prose_script $U"
-case_ prose-flag-script-unattributed 1 "prose cites --repos, which no cited \`geectl\` command accepts" \
+case_ prose-flag-script-unattributed 1 "prose cites --amend-top, which no cited \`geectl\` command accepts" \
   "insert_prose_script_unattributed $U"
 case_ prose-flag-script-attributed 0 "geectl citations match geectl" \
   "insert_prose_script_attributed $U"
