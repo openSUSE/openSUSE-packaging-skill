@@ -35,7 +35,7 @@ Call geectl exactly as below: don't guess a form and don't run `geectl <cmd> --h
 - `geectl update --live` — refresh a checkout before reusing it; `--rev REV` pins a revision.
 - `geectl status` · `geectl diff` — what the commit will contain.
 - `geectl add FILE... --live` / `geectl rm FILE... --live` / `geectl addremove --live` — track new, dropped, or both.
-- `geectl commit -m MSG --live` — commit the checkout; `--no-service` skips the services it would run first, so a gated tree is committed as judged.
+- `geectl commit -m MSG --live` — commit the checkout; `--no-service` skips the services it would run first, so a gated tree is committed as judged. Once the commit lands it syncs the package meta's title, URL and description from the spec; `--no-meta-sync` skips that.
 - `geectl changelog validate DIR` — validate the `.changes` entries (`--target-project PRJ --target-package PKG` adds the target-relative rules).
 - `geectl changelog generate DIR` — emit the skeleton entry (`--write` prepends it; `--author AUTHOR` sets the author line, in `Name <email>` form); prefer `scripts/changes-prepend.sh`.
 - `geectl changelog identity [DIR]` — print the resolved `.changes` entry author in `Name <email>` form (config `[identity]`, then `VC_REALNAME`/`VC_MAILADDR`, then the OBS account, then git identity).
@@ -54,7 +54,7 @@ Call geectl exactly as below: don't guess a form and don't run `geectl <cmd> --h
 - `geectl remote link-target PRJ PKG` — the link target of a package, when it is a link.
 - `geectl remote list-packages PRJ` · `geectl remote list-files PRJ PKG [--rev REV]` · `geectl remote package-log PRJ PKG [--limit N]` — remote file list · files of a package · commit history.
 - `geectl remote diff-packages OLD_PRJ OLD_PKG NEW_PRJ NEW_PKG` · `geectl remote project-diff OLD_PRJ NEW_PRJ` — diff two remote packages · two projects.
-- `geectl remote update-package-meta-from-spec PRJ PKG --live` — copy the spec's URL/summary/description into the package meta; it reads the spec OBS holds, so run it after the commit.
+- `geectl remote update-package-meta-from-spec PRJ PKG --live` — copy the spec's URL/summary/description into the package meta; it reads the spec OBS holds. `geectl commit` already runs it once the commit lands (`--no-meta-sync` skips that), so call it by hand only to resync without a commit.
 
 ## Build
 
