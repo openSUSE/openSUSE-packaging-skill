@@ -83,7 +83,7 @@ Call these instead of hand-writing OBS-API / Repology / Gitea queries. **geectl 
 - `build-summary.sh` — the last `geectl local-build build`'s verdict, `%check` count, rpmlint badness, produced RPMs. **Its exit code IS the verdict** (gate 1), never a tail you eyeball.
 - `build-wait.sh` — one bounded wait for a local build started with `set +m; setsid -w`, then `build-summary.sh`'s verdict on its log (`--no-summary`: any local job); repeat while it exits 4 — never a `sleep` loop.
 - `cone-status.sh` — per-package build-status table for a whole project with a loopable exit code.
-- `obs-wait.py` — one bounded wait (~80 s) for one OBS build, where the gate judges it, or request, verdict from `geectl build results`; exit 0 = every judged build green from the current sources · 1 = repeat the call · 4 = QUEUED-STUCK, 5 = BLOCKED-UPSTREAM: report and move on, never file on either. Never a `sleep` loop.
+- `geectl build verdict <PROJECT> <PACKAGE>` — one bounded wait (~80 s) for one OBS build's verdict, where the gate judges it; the verdict is the JSON payload's `verdict` field, exits 0 for any verdict, 5 still PENDING at the deadline. Never a `sleep` loop.
 - `leap-sync.sh` — content-sync a Leap pool branch up to Factory and run `target-gate.sh` on it; pushes no PR head (`--remote` pushes a fork build branch).
 - `target-gate.sh` — build the exact pool tree against its Leap base (`openSUSE:Backports:SLE-16.x standard`) and stamp it; `--review FILE` records the PASS for that tree.
 - `pool-pr.sh` — the only route that opens or updates a pool PR; refuses (exit 7, nothing pushed) without a GREEN + PASS stamp for HEAD's tree.
