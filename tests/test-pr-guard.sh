@@ -239,6 +239,7 @@ for prj, pkg in pairs("obs_sle"):
 for prj, pkg in pairs("obs_nofac"):
     stamp(prj, pkg, listing(prj, pkg), obs=["16.0"], added=[], factory=False,
           pre=["openSUSE_Tumbleweed/x86_64 failed", "openSUSE_Tumbleweed/aarch64 failed"])
+stub("/source/devel:tools", '<directory><entry name="obsnofac"/></directory>')
 for prj, pkg in pairs("obs_added"):
     stamp(prj, pkg, listing(prj, pkg), obs=["15.7"], added=["15.7"], factory=False)
 for prj, pkg in pairs("obs_pre"):
@@ -2514,6 +2515,8 @@ files = [{"name": n, "size": 1, "mtime": 1, "md5": m} for n, m in (a.split("=", 
 json.dump({"files": files}, open(sys.argv[1] + "/" + key, "w"))' "$BL/api" "$@"
 }
 blk() { printf '%s' "$*" | tr -c 'A-Za-z0-9.-' _; }
+printf '{"packages": ["x"]}' > "$BL/api/$(blk remote list-packages openSUSE:Factory)"
+printf '{"packages": ["brlink"]}' > "$BL/api/$(blk remote list-packages devel:tools)"
 printf '{"target": {"project": "devel:tools", "package": "brlink"}}' > "$BL/api/$(blk remote link-target "$BLP" brlink)"
 printf '{"target": null}' > "$BL/api/$(blk remote link-target devel:tools brlink)"
 python3 -c 'import json, sys
@@ -2570,6 +2573,29 @@ npenv=(-u PR_GUARD_META_DIR BL_API="$BL/api" PATH="$BL/bin:$PATH")
 ask_ rfile-new-package gate-stamp "no GREEN gate.sh run with a recorded review PASS has these files" "${npenv[@]}"
 npstamp
 case_ rfile-new-package 0 - - "${npenv[@]}"
+# package-meta can 404 for a package Factory has: Factory's listing decides,
+# under any spelling, and a package the target lacks must be a new one.
+npl "$NPD" '["npkg"]'
+for fl in '["npkg"]' '["NPkg"]'; do
+  npl openSUSE:Factory "$fl"
+  case_ rfile-new-package 2 request-target-unknown "openSUSE:Factory/npkg/_meta (a 404, yet Factory lists" "${npenv[@]}"
+done
+echo @ERR > "$BL/api/$(blk remote list-packages openSUSE:Factory)"
+case_ rfile-new-package 2 request-target-unknown "openSUSE:Factory's package list" "${npenv[@]}"
+npl openSUSE:Factory '["x"]'
+case_ rfile-new-package 0 - - "${npenv[@]}"
+npl "$NPD" '["other"]'
+npr '[{"id": 1, "actions": [{"type": "submit", "source_project": "someone:else:x", "source_package": "npkg", "target_project": "science:machinelearning", "target_package": "npkg"}]}]'
+case_ rfile-new-package 2 request-target-unknown "nor a new package there" "${npenv[@]}"
+npr '[]'
+# The same 404 keeps the forward's devel-project check: not eligible, so it asks.
+blf remote list-files devel:x fpkg -- fpkg.changes=22222222222222222222222222222222 fpkg.spec=33333333333333333333333333333333
+printf '{"target": null}' > "$BL/api/$(blk remote link-target devel:x fpkg)"
+printf '{"name": "fpkg", "project": "devel:x", "persons": [{"name": "tester", "role": "maintainer"}]}' > "$BL/api/$(blk remote package-meta devel:x fpkg)"
+printf '{"name": "devel:x", "persons": [{"name": "tester", "role": "maintainer"}]}' > "$BL/api/$(blk remote project-meta devel:x)"
+npl openSUSE:Factory '["fpkg"]'
+ask_ rfile-forward-meta-404 accept-forward "cannot read openSUSE:Factory/fpkg/_meta" "${npenv[@]}"
+npl openSUSE:Factory '["x"]'
 npwhy="geectl remote package-meta openSUSE:Factory npkg"
 echo @ERR > "$BL/api/$(blk remote package-meta openSUSE:Factory npkg)"
 npl "$NPD" '["npkg"]'
