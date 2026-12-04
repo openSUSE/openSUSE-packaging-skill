@@ -2493,15 +2493,17 @@ out="$(whois_ geectl-accept-own)"
 # A home branch's expanded files, read through geectl (no PR_GUARD_META_DIR): the
 # branch holds a full copy and a _link with a <branch/> patch and its baserev, and
 # OBS merges it three ways. The fake geectl answers each read from a file named
-# after its words, a 404 for any other; "@ERR" in one fails that read.
+# after its words, a 404 for any other; "@ERR" in one fails that read. As the
+# real geectl does, an error prints nothing on stdout and its JSON on stderr, and
+# a 404 exits 3.
 BL="$work/brlink"; BLP="$h:tester:branches:devel:tools"; BLB=aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
 mkdir -p "$BL/bin" "$BL/api"
 # shellcheck disable=SC2016  # the fake geectl's own words, expanded when it runs
 printf '%s\n' '#!/bin/bash' '[ "$1" = --format ] && [ "$2" = json ] || exit 99; shift 2' \
   'f="$BL_API/$(printf %s "$*" | tr -c "A-Za-z0-9.-" _)"' \
-  '[ -f "$f" ] || { echo "{\"error\": {\"code\": \"not_found\"}}"; exit 3; }' \
+  '[ -f "$f" ] || { echo "{\"error\":{\"code\":\"not_found\",\"message\":\"the requested resource does not exist\"}}" >&2; exit 3; }' \
   'grep -qx @NOJSON "$f" && exit 1' \
-  'grep -qx @ERR "$f" && { echo "{\"error\": {\"code\": \"server\", \"message\": \"500\"}}"; exit 1; }' \
+  'grep -qx @ERR "$f" && { echo "{\"error\":{\"code\":\"server\",\"message\":\"500\"}}" >&2; exit 1; }' \
   'cat "$f"' > "$BL/bin/geectl"; chmod +x "$BL/bin/geectl"
 # blf <words of the read> -- name=md5...: the listing that read answers
 blf() {
@@ -2550,7 +2552,8 @@ rm -f "$BL/api/$(blk remote list-files devel:tools brlink --rev "$BLB")"
 ask_ rfile-branch-link gate-stamp "cannot read the files of $BLP/brlink" \
   -u PR_GUARD_META_DIR BL_API="$BL/api" PATH="$BL/bin:$PATH"
 # A new package: in neither the target nor Factory by their listings, and no open
-# request creates it. Factory's package-meta answers no JSON for it (a sticky 404).
+# request creates it. Factory's package-meta answers not_found for it, and a
+# package-meta read that fails leaves it to the listings.
 NPP="$h:tester:scratch"; NPD=science:machinelearning
 npl() { printf '{"packages": %s}' "$2" > "$BL/api/$(blk remote list-packages "$1")"; }
 npr() { printf '{"requests": %s}' "$1" > "$BL/api/$(blk request search --target-package npkg --type submit --state new --state review)"; }
@@ -2562,13 +2565,19 @@ json.dump({"project": sys.argv[3], "package": "npkg", "verdict": "GREEN", "files
           open(os.path.join(d, sys.argv[3] + ".json"), "w"))' "$HOME" \
   "$(python3 -c 'import json, sys; print(json.load(open(sys.argv[1]))["state_dir"])' "$FX/stamped.json")" "$NPP"; }
 blf remote list-files "$NPP" npkg -- npkg.changes=22222222222222222222222222222222 npkg.spec=33333333333333333333333333333333
-printf '@NOJSON\n' > "$BL/api/$(blk remote package-meta openSUSE:Factory npkg)"
 npl "$NPD" '["other"]'; npl openSUSE:Factory '["x"]'; npr '[]'
 npenv=(-u PR_GUARD_META_DIR BL_API="$BL/api" PATH="$BL/bin:$PATH")
 ask_ rfile-new-package gate-stamp "no GREEN gate.sh run with a recorded review PASS has these files" "${npenv[@]}"
 npstamp
 case_ rfile-new-package 0 - - "${npenv[@]}"
 npwhy="geectl remote package-meta openSUSE:Factory npkg"
+echo @ERR > "$BL/api/$(blk remote package-meta openSUSE:Factory npkg)"
+npl "$NPD" '["npkg"]'
+case_ rfile-new-package 2 request-target-unknown "$npwhy" "${npenv[@]}"
+npl "$NPD" '["other"]'
+case_ rfile-new-package 0 - - "${npenv[@]}"
+printf '@NOJSON\n' > "$BL/api/$(blk remote package-meta openSUSE:Factory npkg)"
+case_ rfile-new-package 0 - - "${npenv[@]}"
 npl "$NPD" '["npkg"]'
 case_ rfile-new-package 2 request-target-unknown "$npwhy" "${npenv[@]}"
 npl "$NPD" '["other"]'; npl openSUSE:Factory '["npkg"]'

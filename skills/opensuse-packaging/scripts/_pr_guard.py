@@ -2397,8 +2397,8 @@ def geectl_read(args, ctx):
     """(True, data) for a typed geectl read, (True, None) for a not-found, and
     (False, why) for a failed, slow or over-budget one. One geectl process per
     read, stdin closed, run from /, within the call's budget. A read is always
-    --format json: a 404 answers {"error": {"code": "not_found", ...}} with
-    exit code 3, and remote cat answers {"content": "..."}."""
+    --format json: a 404 answers {"error": {"code": "not_found", ...}} on
+    stderr with exit code 3, and remote cat answers {"content": "..."}."""
     import json
     import subprocess
     import time
@@ -2422,6 +2422,14 @@ def geectl_read(args, ctx):
             else type(e).__name__
         )
         return False, f"geectl {' '.join(args)} could not run ({why})"
+    if r.returncode == 3 and not r.stdout.strip():
+        try:
+            err = json.loads(r.stderr)
+        except ValueError:
+            err = None
+        err = err.get("error") if isinstance(err, dict) else None
+        if isinstance(err, dict) and err.get("code") == "not_found":
+            return True, None
     try:
         data = json.loads(r.stdout)
     except ValueError:
