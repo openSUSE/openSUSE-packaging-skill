@@ -12,9 +12,9 @@ ADD skill.tar /src/
 # image. An unknown arch, a missing tarball or a mismatch stops the build. A
 # version bump changes all three ARGs and the two tarballs together.
 FROM opensuse/tumbleweed:latest AS geectl
-ARG GEECTL_VERSION=0.3.2
-ARG GEECTL_SHA256_X86_64=9f01604d58eb9a7cf86f2a8c21e72d83c22a02a78739992f958f98a1aef45198
-ARG GEECTL_SHA256_AARCH64=2757c604c7515ecf4bf212e3487a331fd4c739a2cd2ddb88a257dea3dc48ef51
+ARG GEECTL_VERSION=0.3.3
+ARG GEECTL_SHA256_X86_64=5028f9b2d8d23c0186dcf8550d1dd4cdef9b3f9587cc637588bc854fdc5ba8db
+ARG GEECTL_SHA256_AARCH64=4ecd92dbc7f0dfeab8ae0245a97ad6412230bcec2a9553b8b2d965f0b391993e
 RUN zypper -n in --no-recommends tar gzip \
     && zypper clean -a
 # A glob: a build for one arch needs only that arch's tarball.
@@ -39,7 +39,7 @@ LABEL org.opencontainers.image.description="opencode with the openSUSE-packaging
 LABEL org.opencontainers.image.source="https://github.com/openSUSE/openSUSE-packaging-skill"
 
 RUN zypper -n in --no-recommends \
-        opencode python3-ruamel.yaml gitea-tea gh bugwarden spec-cleaner rpmlint \
+        opencode gitea-tea gh bugwarden spec-cleaner rpmlint \
         obs-service-source_validator obs-service-download_files obs-service-obs_scm \
         obs-scm-bridge \
         obs-service-tar obs-service-recompress obs-service-set_version \
@@ -106,7 +106,7 @@ RUN printf '[credential "https://github.com"]\n\thelper =\n\thelper = !/usr/bin/
 
 # The agent runs as the caller's user: nothing baked here may be writable by it.
 # .config/geectl is the mount point of geectl's login files.
-RUN mkdir -p /work /home/agent/.config/geectl /home/agent/.config/tea \
+RUN mkdir -p /work /home/agent/.config/geectl \
         /home/agent/.config/mcp-bugzilla /home/agent/.config/opencode \
         /home/agent/.local/share/mcp-memory /home/agent/.config/gh \
         /home/agent/.config/git /home/agent/.ssh \

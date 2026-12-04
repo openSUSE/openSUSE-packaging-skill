@@ -27,9 +27,7 @@ the host lends it a terminal. A draft, like the rest of `contrib/`.
   wget and the source services `source_validator`, `download_files`, `obs_scm`, `tar`,
   `recompress`, `set_version`, `format_spec_file`, `node_modules`, `cargo_vendor`,
   `go_modules`, with the cargo and go those two call, and `obs_scm_bridge`, which the
-  `obs_scm` service uses for a package kept in git. No osc and no git-obs. tea stays for
-  one call: `pool-pr.sh` opens a new pool PR with it, because geectl opens a pull request
-  only from a working copy of its own, which a pool clone is not.
+  `obs_scm` service uses for a package kept in git. No osc and no git-obs.
 - Three MCP servers: bugzilla (bugwarden), memory, sequentialthinking.
 - socat, for the socket relay the units run: the only way into the server from
   outside its container.
@@ -53,9 +51,7 @@ options). The gate says "%prep not run" there, and the OBS build is what proves 
 
 ## Run it
 
-On the host: rootless podman, geectl, gh, jq, git, ssh-keygen, a `python3` that imports
-`ruamel.yaml` without `PYTHONPATH` and your user site directory (the launcher starts it
-with `-I`), and working logins for geectl (api.opensuse.org), tea (src.opensuse.org), gh
+On the host: rootless podman, geectl, gh, jq, git, ssh-keygen, a `python3` (the launcher starts it with `-I`), and working logins for geectl (api.opensuse.org), gh
 (github.com), the bugzilla MCP server and one opencode model integration. opencode 2.x is
 needed there by `secrets`, which asks it for that login, and by `import`, which asks it
 for the project's sessions. The launcher runs its own
@@ -128,8 +124,8 @@ directory that lies under `/var` on the host therefore needs `--as`.
   `GEECTL_OBS_URL` and `GEECTL_GITEA_URL`, which win over any geectl config file, so no
   config can send these logins to another host), geectl's src.opensuse.org
   token (from `GEECTL_GITEA_TOKEN` or `GEECTL_GITEA_TOKEN_FILE`, mounted the same way as
-  `/home/agent/.config/geectl/gitea-token`; geectl cannot read the token in tea's config),
-  the src.opensuse.org logins of tea, the github.com login of gh (read through gh, likewise),
+  `/home/agent/.config/geectl/gitea-token`),
+  the github.com login of gh (read through gh, likewise),
   the Bugzilla API key file and what `opencode auth export <integration>` prints. Its
   first run also makes an SSH key of the container's own, for pushes to src.opensuse.org:
   `ssh-key` prints the public half, which you add to your account there once. A later
@@ -537,12 +533,12 @@ The package holds one `_service`, pinned to a commit of this repository:
   <service name="download_url">
     <param name="protocol">https</param>
     <param name="host">github.com</param>
-    <param name="path">/geckonia/geectl/releases/download/v0.3.2/geectl-0.3.2-x86_64-unknown-linux-gnu.tar.gz</param>
+    <param name="path">/geckonia/geectl/releases/download/v0.3.3/geectl-0.3.3-x86_64-unknown-linux-gnu.tar.gz</param>
   </service>
   <service name="download_url">
     <param name="protocol">https</param>
     <param name="host">github.com</param>
-    <param name="path">/geckonia/geectl/releases/download/v0.3.2/geectl-0.3.2-aarch64-unknown-linux-gnu.tar.gz</param>
+    <param name="path">/geckonia/geectl/releases/download/v0.3.3/geectl-0.3.3-aarch64-unknown-linux-gnu.tar.gz</param>
   </service>
 </services>
 ```
@@ -577,7 +573,7 @@ To build it locally, put the three inputs next to the Dockerfile and build there
 ```
 cd contrib/container
 git -C ../.. archive --prefix=skill/ -o "$PWD/skill.tar" HEAD
-v=0.3.2   # GEECTL_VERSION of the Dockerfile
+v=0.3.3   # GEECTL_VERSION of the Dockerfile
 for arch in x86_64 aarch64; do
   curl -fLO --proto '=https' --tlsv1.2 \
     "https://github.com/geckonia/geectl/releases/download/v$v/geectl-$v-$arch-unknown-linux-gnu.tar.gz"

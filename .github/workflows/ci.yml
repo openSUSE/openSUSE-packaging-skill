@@ -20,7 +20,7 @@ concurrency:
 env:
   # check-geectl.py runs against the released CLI from crates.io.
   # Bump the version to re-validate against a newer geectl.
-  GEECTL_VERSION: "0.3.2"
+  GEECTL_VERSION: "0.3.3"
   RUST_TOOLCHAIN: "1.99.1"
 
 # Per Python version, `suites-*` runs the script suites split into shards
@@ -53,15 +53,6 @@ jobs:
           allow-prereleases: true
       # The helpers and their tests are standard library only, and every suite is
       # offline (network lookups are stubbed).
-      # contrib/container/skill-container is the one exception: it reads the
-      # tea config with ruamel.yaml, as its Dockerfile already installs
-      # (python3-ruamel.yaml), so CI installs it too. The launcher resets
-      # PATH to the system directories, so it is the system python3 that
-      # needs it: a pip install lands in the setup-python site-packages,
-      # which that python never sees.
-      - name: Install ruamel.yaml
-        if: matrix.part != 'gates'
-        run: sudo apt-get update && sudo apt-get install -y python3-ruamel.yaml
       # geectl is for check-geectl.py and test-check-geectl.sh. Building it
       # takes ~100 s, so the binary is cached; cargo runs only on a miss.
       - name: Restore geectl
