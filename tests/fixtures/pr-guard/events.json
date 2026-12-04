@@ -13663,6 +13663,13 @@
     },
     "cwd": "@PLAIN@"
   },
+  "rfile-new-python": {
+    "tool_name": "Bash",
+    "tool_input": {
+      "command": "geectl request file --source-project home:tester:scratch --source-package python-authlib --target-project science:machinelearning --target-package python-authlib --description 'Add python-authlib 1.0' --changes-entry '- Initial package' --live"
+    },
+    "cwd": "@PLAIN@"
+  },
   "rfile-forward-meta-404": {
     "tool_name": "Bash",
     "tool_input": {
