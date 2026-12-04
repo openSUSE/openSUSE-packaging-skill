@@ -97,6 +97,11 @@ printf '#!/bin/bash\necho "gate $*"\n' > "$S/scripts/target-gate.sh"
 git init -q -b main "$S" && git -C "$S" add -A && git -C "$S" commit -q -m init
 git -C "$S" update-ref refs/remotes/origin/main HEAD
 cp "$S/scripts/target-gate.sh" "$work/pinned-gate.sh"; cp "$S/scripts/pool-pr.sh" "$work/pinned-pool-pr.sh"
+# A skill checkout holding the real pool-pr.sh, committed and merged.
+S2=$work/skill2
+mkdir -p "$S2/scripts" && cp "$REPO/skills/opensuse-packaging/scripts/pool-pr.sh" "$S/scripts/target-gate.sh" "$S2/scripts/"
+git init -q -b main "$S2" && git -C "$S2" add -A && git -C "$S2" commit -q -m init
+git -C "$S2" update-ref refs/remotes/origin/main HEAD
 W=$work/scripts
 { cat "$FX/pool-pr.sh"; echo 'echo pushed'; } > "$W/pool-pr-copy.sh"
 # The canonical script, byte-identical and same-named but outside the checkout; and linked to.
@@ -402,7 +407,7 @@ print(text)' "$1" "$FX/events.json" CLONE="$work/clone" TRACK="$work/track" \
     OTHER="$work/other" BROKEN="$work/broken" MANY="$work/many" ODD="$work/odd" \
     GITHUB="$work/github" STRANGER="$work/stranger" MAPPED="$work/mapped" \
     REFSPEC="$work/refspec" ONPR="$work/onpr" PDEF="$work/pdef" PLAIN="$work/plain" \
-    WORK="$W" SKILL="$S" BARE="$work/barerepo" TOKENED="$work/tokened" OSC="$work/osc" \
+    WORK="$W" SKILL="$S" SKILL2="$S2" BARE="$work/barerepo" TOKENED="$work/tokened" OSC="$work/osc" \
     DEVEL="$work/devel" MSGS="$FX/messages" HOME="$HOME" LINKS="$work/links" \
     HTTPS="$work/https" TOKFORK="$work/tokfork" REPO="$REPO"
 }
@@ -867,6 +872,17 @@ case_ create-curl-update-branch 2 create-api       "a write to pool pulls"
 case_ create-curl-data          2 create-api       "a write to pool pulls"
 case_ create-python-argv        2 create-api       "a write to pool pulls"
 case_ create-python-requests    2 create-api       "a write to pool pulls"
+# geectl's PR create, live or not, judged as tea's: by --repo, else the clone's remotes.
+case_ create-geectl-submit         2 create-geectl "geectl PR submit on a pool (or unnamed) repository"
+case_ create-geectl-submit-eq      2 create-geectl "geectl PR submit on a pool (or unnamed) repository"
+case_ create-geectl-submit-dry     2 create-geectl "geectl PR submit on a pool (or unnamed) repository"
+case_ create-geectl-submit-origin  2 create-geectl "geectl PR submit on a pool (or unnamed) repository"
+case_ create-geectl-submit-var     2 create-geectl "geectl PR submit on a pool (or unnamed) repository"
+case_ create-geectl-submit-unnamed 2 create-geectl "geectl PR submit on a pool (or unnamed) repository"
+case_ create-geectl-submit-python  2 create-geectl "geectl PR submit on a pool (or unnamed) repository"
+case_ create-geectl-submit-ai      0 - ""
+case_ create-geectl-submit-devel   0 - ""
+case_ create-geectl-submit-title-pool 0 - ""
 # Past the pool rules, the PR's text is held to a request message's (see below):
 # this real body, build status included, is refused on any repository.
 case_ create-ai-mistral-vibe    2 pr-message "create description with 357 characters of prose"
@@ -1013,6 +1029,7 @@ case_ var-path-loop-65          2 exec-unresolved "\$f"
 
 echo "--- the skill's scripts: trusted only as merged, run by path, in the checkout"
 case_ canonical-pool-pr   0 - ""                          PR_GUARD_SKILL_DIR="$S"
+case_ canonical-real-pool-pr 0 - ""                       PR_GUARD_SKILL_DIR="$S2"
 case_ canonical-by-path   0 - ""                          PR_GUARD_SKILL_DIR="$S"
 case_ canonical-other-script 0 - ""                       PR_GUARD_SKILL_DIR="$S"
 # A link elsewhere to a pinned script runs the siblings beside the link, so it is
@@ -3100,7 +3117,7 @@ skipped="$(python3 - "$GUARD" "$FX/events.json" CLONE="$work/clone" TRACK="$work
     OTHER="$work/other" BROKEN="$work/broken" MANY="$work/many" ODD="$work/odd" \
     GITHUB="$work/github" STRANGER="$work/stranger" MAPPED="$work/mapped" \
     REFSPEC="$work/refspec" ONPR="$work/onpr" PDEF="$work/pdef" PLAIN="$work/plain" \
-    WORK="$W" SKILL="$S" BARE="$work/barerepo" TOKENED="$work/tokened" OSC="$work/osc" \
+    WORK="$W" SKILL="$S" SKILL2="$S2" BARE="$work/barerepo" TOKENED="$work/tokened" OSC="$work/osc" \
     DEVEL="$work/devel" MSGS="$FX/messages" HOME="$HOME" <<'PY'
 import importlib.util, json, sys
 spec = importlib.util.spec_from_file_location("guard", sys.argv[1])

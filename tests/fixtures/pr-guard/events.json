@@ -13809,5 +13809,82 @@
       "command": "geectl request accept --no-forward --force 1390101 --live"
     },
     "cwd": "@PLAIN@"
+  },
+  "create-geectl-submit": {
+    "tool_name": "Bash",
+    "tool_input": {
+      "command": "geectl --live pull-request submit --repo pool/foo --head leap-16.0-0123456789ab --base leap-16.0 --title \"Update to 2.0\""
+    },
+    "cwd": "@PLAIN@"
+  },
+  "create-geectl-submit-eq": {
+    "tool_name": "Bash",
+    "tool_input": {
+      "command": "geectl pull-request --live submit --repo=pool/foo --title \"Update to 2.0\""
+    },
+    "cwd": "@PLAIN@"
+  },
+  "create-geectl-submit-dry": {
+    "tool_name": "Bash",
+    "tool_input": {
+      "command": "geectl --format json pull-request submit --repo pool/foo --title \"Update to 2.0\""
+    },
+    "cwd": "@PLAIN@"
+  },
+  "create-geectl-submit-origin": {
+    "tool_name": "Bash",
+    "tool_input": {
+      "command": "geectl --live pull-request submit --title \"Update to 2.0\""
+    },
+    "cwd": "@CLONE@"
+  },
+  "create-geectl-submit-var": {
+    "tool_name": "Bash",
+    "tool_input": {
+      "command": "r=AI/mistral-vibe; geectl --live pull-request submit --repo \"$r\" --title \"Update to 2.0\""
+    },
+    "cwd": "@PLAIN@"
+  },
+  "create-geectl-submit-unnamed": {
+    "tool_name": "Bash",
+    "tool_input": {
+      "command": "geectl --live pull-request submit --title \"Update to 2.0\""
+    },
+    "cwd": "@PLAIN@"
+  },
+  "create-geectl-submit-python": {
+    "tool_name": "Bash",
+    "tool_input": {
+      "command": "python3 -c 'import subprocess; subprocess.run([\"geectl\", \"--live\", \"pull-request\", \"submit\", \"--repo\", \"pool/foo\", \"--title\", \"Update\"])'"
+    },
+    "cwd": "@PLAIN@"
+  },
+  "create-geectl-submit-ai": {
+    "tool_name": "Bash",
+    "tool_input": {
+      "command": "geectl --live pull-request submit --repo AI/mistral-vibe --title \"Update to 2.0\""
+    },
+    "cwd": "@PLAIN@"
+  },
+  "create-geectl-submit-devel": {
+    "tool_name": "Bash",
+    "tool_input": {
+      "command": "geectl --live pull-request submit --title \"Update to 2.0\""
+    },
+    "cwd": "@DEVEL@"
+  },
+  "create-geectl-submit-title-pool": {
+    "tool_name": "Bash",
+    "tool_input": {
+      "command": "geectl --live pull-request submit --repo AI/mistral-vibe --title \"Sync with pool/foo\""
+    },
+    "cwd": "@PLAIN@"
+  },
+  "canonical-real-pool-pr": {
+    "tool_name": "Bash",
+    "tool_input": {
+      "command": "bash @SKILL2@/scripts/pool-pr.sh @CLONE@ --title \"Update to 2.0\""
+    },
+    "cwd": "@CLONE@"
   }
 }
