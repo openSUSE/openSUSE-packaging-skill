@@ -345,7 +345,7 @@ else:
         json.dumps({"reference": "gitea:%s/%s#7" % (o, r), "diff": pr_diff(head_t, base_t), "xml": False}))
     for ents, ref in ((head_t, head), (base_t, mb)):
         for p, (m, b) in ents.items():
-            put("geectl", "gitea raw-file %s %s %s --ref %s" % (o, r, p, ref), b)
+            put("geectl", "gitea raw-file %s %s %s --ref %s --format text" % (o, r, p, ref), b)
     # the staging bot's build of the head: only with the knob
     comments = []
     if k("prbuild", "0") == "1":
@@ -1258,7 +1258,7 @@ import json, re, sys
 d = sys.argv[1] + "/geectl/"
 key = lambda s: re.sub(r"[^A-Za-z0-9._:-]", "_", s)
 head = json.load(open(d + key("pull-request show gitea:pool/foo#7")))["source"]["commit"]
-open(d + key("gitea raw-file pool foo foo.spec --ref " + head), "wb").write(b"tampered\n")' "$D"
+open(d + key("gitea raw-file pool foo foo.spec --ref " + head + " --format text"), "wb").write(b"tampered\n")' "$D"
 irv --show pool/foo#7; expect "record-pr-sha256-tampered: a blob unlike its 64-hex id" 5 "the bytes fetched do not match"
 # One repository has one hash: a head of one length and a base of the other is no answer.
 fresh record-pr-mixed-ids; knob kind gitea; knob sha256 1; knob basesha "$(printf 'a%.0s' $(seq 1 40))"; fix

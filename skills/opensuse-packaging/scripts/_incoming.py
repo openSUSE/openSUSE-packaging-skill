@@ -107,7 +107,7 @@ def git_get(owner, repo, name, ref, run=run, cache=None):
     args = ["gitea", "raw-file", owner, repo, name]
     if ref:
         args += ["--ref", ref]
-    r = run(["geectl", *args])
+    r = run(["geectl", *args, "--format", "text"])
     if r.returncode == 0:
         text = r.stdout
     elif "not_found" in r.stderr:

@@ -27,7 +27,11 @@ if [ "$1 $2" = "gitea raw-file" ]; then
   [ "$6" = --ref ] && f="$f%ref=$7"
   [ -f "$f" ] || { printf '%s' '{"error":{"code":"not_found","context":"fake 404"}}' >&2; exit 3; }
   [ "$(cat "$f")" = @ERR ] && { echo "Server returned an error: HTTP Error 500" >&2; exit 1; }
-  cat "$f"
+  # As live: the file itself only with --format text, else a JSON payload.
+  case " $* " in
+    *" --format text "*) cat "$f" ;;
+    *) jq -n --rawfile c "$f" '{content: $c}' ;;
+  esac
   exit 0
 fi
 f="$FIX/meta/$(printf %s "$*" | tr -c 'A-Za-z0-9' '_')"
@@ -191,8 +195,8 @@ case_ git-other-host      5 "UNREADABLE — devel:g is kept in https://example.o
 # plain ref is not read at all.
 case_ git-ref             0 "ELIGIBLE — package maintainer in gorg/_ObsPrj/_maintainership.json at devel" \
   "meta 'remote project-meta devel:g' \"\$GIT_PROJ_REF\"; gitea $M '{\"hw\": [\"other\"]}'; gitea $M?ref=devel '{\"hw\": [\"tester\"]}'; gitea $W?ref=devel '{}'" devel:g hw
-grep -qx 'geectl gitea raw-file gorg _ObsPrj _maintainership.json --ref devel' "$work/git-ref/calls" \
-  && grep -qx 'geectl gitea raw-file gorg _ObsPrj workflow.config --ref devel' "$work/git-ref/calls" \
+grep -qx 'geectl gitea raw-file gorg _ObsPrj _maintainership.json --ref devel --format text' "$work/git-ref/calls" \
+  && grep -qx 'geectl gitea raw-file gorg _ObsPrj workflow.config --ref devel --format text' "$work/git-ref/calls" \
   && pass "git-ref: both files read at the ref" || fail "git-ref: $(grep 'gitea raw-file' "$work/git-ref/calls")"
 case_ git-ref-reviewer    3 "BLOCKED — explicit reviewer role: qa" \
   "meta 'remote project-meta devel:g' \"\$GIT_PROJ_REF\"; gitea $M?ref=devel '{\"hw\": [\"tester\"]}'; gitea $W?ref=devel '{\"Reviewers\": [\"qa\"]}'" devel:g hw
@@ -232,7 +236,7 @@ case_ obs-reviewer        3 "BLOCKED — explicit reviewer role: qa" \
   "meta 'remote project-meta devel:g' \"\$GIT_PROJ_QA\"" devel:g hw
 case_ git-batch           4 $'devel:g/other\tNOT_YOURS' \
   "meta 'remote package-meta devel:g other' '{\"name\": \"other\", \"project\": \"devel:g\", \"persons\": [], \"groups\": []}'; printf 'devel:g\thw\ndevel:g\tother\n' > rows" --batch rows
-grep -qF $'devel:g/hw\tELIGIBLE' <<<"$LAST" && [ "$(grep -c 'gitea raw-file gorg _ObsPrj _maintainership.json$' "$work/git-batch/calls")" = 1 ] \
+grep -qF $'devel:g/hw\tELIGIBLE' <<<"$LAST" && [ "$(grep -c 'gitea raw-file gorg _ObsPrj _maintainership.json --format text$' "$work/git-batch/calls")" = 1 ] \
   && pass "--batch reads a project git's _maintainership.json once" || fail "git-batch: $(grep 'gitea raw-file' "$work/git-batch/calls")"
 # One --batch run, project gits whose names a flat key would merge (a_b/c and
 # a/b_c), and one project git at two refs: each read for itself.
