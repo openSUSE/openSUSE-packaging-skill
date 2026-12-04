@@ -87,6 +87,15 @@ if [ "$1" = gitea ]; then
   [ -z "${FAKE_FORK_OUT:-}" ] || echo "$FAKE_FORK_OUT" >&2
   exit "${FAKE_FORK_RC:-0}"
 fi
+# As geectl 0.3.2: submit opens the working copy first, and a plain clone
+# (no geectl.* keys in its git config) is refused before any request.
+case " $* " in *" pull-request submit "*)
+  "$REALGIT" config --get-regexp '^geectl\.' >/dev/null 2>&1 || {
+    echo '{"error":{"code":"working_copy_not_found","context":"the directory is not a geectl working copy","message":"the directory is not a geectl working copy","remediation":"run checkout PROJECT PACKAGE first; it creates the checkout under the current directory"}}' >&2
+    exit 25
+  }
+  printf 'submit %s\n' "$*" >> "$EV"; exit 0;;
+esac
 if [ "$1 $2 $3" = "--live pull-request edit" ]; then
   # The edit as JSON, title then body when given, for the payload checks.
   ref=$4; shift 4
@@ -438,6 +447,11 @@ grep -qF "pool-pr.sh $W" <<<"$out" && grep -qF "target-gate.sh $W --review FILE"
 pp sync-then-pool-pr 0 "PR opened" -- "$W"
 grep -qF '"base": "leap-16.0", "title": "Update to 2.0 (sync leap-16.0 with Factory)"' "$EV" \
   && pass "sync-then-pool-pr: PR opened from the synced worktree" || fail "sync-then-pool-pr: POST payload $(grep POST "$EV")"
+# That worktree is a plain clone, not a geectl working copy: geectl's submit cannot open a PR from it.
+sub=$(cd "$W" && geectl --format json pull-request submit --repo tester/foo --head h --base leap-16.0 --title t 2>&1); rc=$?
+[ "$rc" = 25 ] && [ "$sub" = '{"error":{"code":"working_copy_not_found","context":"the directory is not a geectl working copy","message":"the directory is not a geectl working copy","remediation":"run checkout PROJECT PACKAGE first; it creates the checkout under the current directory"}}' ] \
+  && pass "sync-worktree-no-geectl-submit: geectl pull-request submit refused there (rc=25)" \
+  || fail "sync-worktree-no-geectl-submit: rc=$rc, $sub"
 ls_ second-branch-reuses-clone 0 "target build GREEN" -- --dir "$D" foo leap-16.1
 [ "$("$REALGIT" -C "$D/pool/foo" worktree list | grep -c "$D/leap-16")" = 2 ] \
   && pass "second-branch-reuses-clone: one clone, a worktree per branch" || fail "second-branch-reuses-clone: worktrees $("$REALGIT" -C "$D/pool/foo" worktree list)"
