@@ -1975,9 +1975,9 @@ def oldentries(out, entries, baseout="", basedir="", guard=""):
     # base tree's run (BASEOUT, its files in BASEDIR) reports it too, at any
     # line, and that copy ends in no fewer blank lines. A V11 that an older
     # entry differs from the target is not judged when the base tree's copy
-    # differs from this one, below the new entries, only by blank lines
-    # removed at its very end, or only by malformed headers repaired there
-    # (and those blank lines), as changes-guard.sh (GUARD) proves it. One with no entry line
+    # differs from this one, below the new entries, only by malformed headers
+    # repaired there (and blank lines removed at its very end), as
+    # changes-guard.sh (GUARD) proves it. One with no entry line
     # (line 0, or a file other than a .changes) is not judged when the base
     # tree's run reports it too, but V2 (no entry differs from the target)
     # always is. Prints those. 1 otherwise, or when the findings cannot all
@@ -1994,18 +1994,6 @@ def oldentries(out, entries, baseout="", basedir="", guard=""):
         except OSError:
             return None
         return len(text) - len(text.rstrip("\n"))
-
-    def eoftrim(path, basepath):
-        # the base's copy, less blank lines at its very end, is the tail of PATH
-        try:
-            new, was = open(path, "rb").read(), open(basepath, "rb").read()
-        except OSError:
-            return False
-        body, ends = was.rstrip(b"\n"), len(new) - len(new.rstrip(b"\n"))
-        kept = body + b"\n" * ends
-        head = new[:-len(kept)]
-        return bool(body) and 1 <= ends < len(was) - len(body) and new.endswith(kept) \
-            and (not head or head.endswith(b"\n"))
 
     def repaired(path, basepath):
         # changes-guard.sh passes PATH over the base's copy by its header-repair rule
@@ -2037,9 +2025,6 @@ def oldentries(out, entries, baseout="", basedir="", guard=""):
             elif (name, rule, msg) in baseends and basedir and None not in (blanks(name), blanks(os.path.join(basedir, name))) \
                     and blanks(name) <= blanks(os.path.join(basedir, name)):
                 old.append(("also on the base", f))
-            elif rule == "V11" and msg.startswith("an older entry differs from the target") and basedir \
-                    and eoftrim(name, os.path.join(basedir, name)):
-                old.append(("end-of-file blank lines trimmed", f))
             elif rule == "V11" and msg.startswith("an older entry differs from the target") and basedir \
                     and repaired(name, os.path.join(basedir, name)):
                 old.append(("malformed header repaired", f))
