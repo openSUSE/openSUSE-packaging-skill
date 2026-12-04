@@ -2586,8 +2586,26 @@ npl openSUSE:Factory '["x"]'
 case_ rfile-new-package 0 - - "${npenv[@]}"
 npl "$NPD" '["other"]'
 npr '[{"id": 1, "actions": [{"type": "submit", "source_project": "someone:else:x", "source_package": "npkg", "target_project": "science:machinelearning", "target_package": "npkg"}]}]'
-case_ rfile-new-package 2 request-target-unknown "nor a new package there" "${npenv[@]}"
+case_ rfile-new-package 2 request-target-unknown "whether npkg is new to $NPD" "${npenv[@]}"
 npr '[]'
+# Listed under another spelling is never new, in Factory or in the target.
+npl "$NPD" '["NPkg"]'
+case_ rfile-new-package 2 request-target-unknown "whether npkg is new to $NPD" "${npenv[@]}"
+npl "$NPD" '["other"]'
+printf '{"requests": []}' > "$BL/api/$(blk request search --target-package python-authlib --type submit --state new --state review)"
+for fl in '["python-Authlib"]' '["python3-authlib"]'; do
+  npl openSUSE:Factory "$fl"
+  case_ rfile-new-python 2 request-target-unknown "openSUSE:Factory/python-authlib/_meta (a 404, yet Factory lists" "${npenv[@]}"
+done
+# Factory has it with no devel project: the target must hold it already.
+printf '{"name": "npkg", "project": "openSUSE:Factory", "devel": null}' > "$BL/api/$(blk remote package-meta openSUSE:Factory npkg)"
+npl openSUSE:Factory '["npkg"]'
+case_ rfile-new-package 2 request-target "openSUSE:Factory has npkg with no devel project, and $NPD does not hold it" "${npenv[@]}"
+rm "$BL/api/$(blk remote package-meta openSUSE:Factory npkg)"
+npl openSUSE:Factory '["x"]'; echo @ERR > "$BL/api/$(blk remote list-packages "$NPD")"
+case_ rfile-new-package 2 request-target-unknown "$NPD's package list" "${npenv[@]}"
+npl "$NPD" '["other"]'
+case_ rfile-new-package 0 - - "${npenv[@]}"
 # The same 404 keeps the forward's devel-project check: not eligible, so it asks.
 blf remote list-files devel:x fpkg -- fpkg.changes=22222222222222222222222222222222 fpkg.spec=33333333333333333333333333333333
 printf '{"target": null}' > "$BL/api/$(blk remote link-target devel:x fpkg)"

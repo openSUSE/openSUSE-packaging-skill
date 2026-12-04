@@ -2300,6 +2300,15 @@ def spellings(w, ctx, cwd, project=True):
     ]
 
 
+def listed(root, pkg):
+    """The names a package listing holds pkg under, spelled any way."""
+    return sorted(
+        n
+        for n in (e.get("name") or "" for e in root.findall("entry"))
+        if ":" not in n and spelling_key(n) == spelling_key(pkg)
+    )
+
+
 def new_package(dst, pkg, ctx):
     """Whether pkg is a new package for the project dst: in neither dst nor
     openSUSE:Factory by their authenticated listings (a package-meta read keeps
@@ -2312,7 +2321,7 @@ def new_package(dst, pkg, ctx):
     for prj in prjs:
         ok, text = obs_get(f"/source/{prj}", ctx)
         root = xml_root(text) if ok and text else None
-        if root is None or pkg in {e.get("name") for e in root.findall("entry")}:
+        if root is None or listed(root, pkg):
             return False
     ok, text = obs_get(f"/search/request?target={pkg}", ctx)
     root = xml_root(text) if ok and text else None
@@ -2338,20 +2347,32 @@ def target_rules(sub, dsts, pkgs, ctx, cwd):
             try:
                 devel = factory_devel(pkg, ctx)
             except Blocked as e:
-                if e.rule != "request-target-unknown" or not new_package(dst, pkg, ctx):
+                # only an unreadable _meta may be a new package, never a listed one
+                if (
+                    e.rule != "request-target-unknown"
+                    or ctx.devel.get(("listed", pkg))
+                    or not new_package(dst, pkg, ctx)
+                ):
                     raise
                 devel = ""
             if not devel:  # a package dst does not hold yet must be a new one
                 ok, text = obs_get(f"/source/{dst}", ctx)
                 root = xml_root(text) if ok and text else None
-                held = root is not None and pkg in {
-                    e.get("name") for e in root.findall("entry")
-                }
+                if root is None:
+                    block("request-target-unknown", f"{dst}'s package list")
+                held = pkg in {e.get("name") for e in root.findall("entry")}
                 if not held and not new_package(dst, pkg, ctx):
+                    if ctx.devel.get(("infactory", pkg)):
+                        block(
+                            "request-target",
+                            f"openSUSE:Factory has {pkg} with no devel project, "
+                            f"and {dst} does not hold it",
+                        )
                     block(
                         "request-target-unknown",
-                        f"openSUSE:Factory/{pkg}/_meta (Factory has no {pkg}, "
-                        f"and it is neither in {dst} nor a new package there)",
+                        f"whether {pkg} is new to {dst} ({dst} does not hold it, "
+                        "and a listing has it under another spelling, an open "
+                        "request creates it, or a list did not read)",
                     )
             if devel and devel != dst:
                 block(
@@ -5593,17 +5614,15 @@ def factory_devel(pkg, ctx):
             root = xml_root(listing) if ok and listing else None
             if root is None:
                 block("request-target-unknown", "openSUSE:Factory's package list")
-            same = sorted(
-                n
-                for n in (e.get("name") or "" for e in root.findall("entry"))
-                if ":" not in n and spelling_key(n) == spelling_key(pkg)
-            )
+            same = listed(root, pkg)
             if same:
+                ctx.devel["listed", pkg] = same
                 block(
                     "request-target-unknown",
                     f"{what} (a 404, yet Factory lists {', '.join(same)})",
                 )
     devel = ""
+    ctx.devel["infactory", pkg] = text is not None
     if text is not None:
         try:
             el = ET.fromstring(text).find("devel")
