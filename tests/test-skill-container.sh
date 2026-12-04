@@ -2,7 +2,7 @@
 # test-skill-container.sh — contrib/container/skill-container offline: a fake
 # `podman` keeps secrets as files, records every call and stands in for the
 # client's container; a fake `opencode` answers `secrets` alone; geectl reads
-# its login from the environment, tea from a made-up config. The launcher's own commands come
+# its login from the environment. The launcher's own commands come
 # from $tools/bin, where each real one is wrapped to check what it is given,
 # the caller's opencode from $tools/userbin on the caller's PATH, whose first
 # directory holds commands that must never run. Exit 0 = all assertions hold.
@@ -25,7 +25,7 @@ N=opensuse-packaging
 
 mkdir -p "$tools/bin" "$tools/userbin" "$tools/evilbin" "$FIX/secrets" "$FIX/store/volumes" "$work/home/.config" \
   "$work/ws/bin" "$work/a,b" "$work/a:b" \
-  "$work/planted/ruamel" "$work/config/tea" "$work/config/mcp-bugzilla" "$work/run/sub"
+  "$work/planted/ruamel" "$work/config/mcp-bugzilla" "$work/run/sub"
 ln -s home "$work/homelink"
 ln -s "$work/ws/bin" "$tools/wslink"
 # A link the agent could repoint: it lies in the work directory and leads out of it.
@@ -404,24 +404,6 @@ for m in ruamel/__init__ sitecustomize; do
   printf 'import os\nopen(os.environ["FIX"] + "/planted-ran", "w").close()\n' > "$work/planted/$m.py"
 done
 
-tea_config() {
-  cat > "$work/config/tea/config.yml" <<EOF
-logins:
-- name: elsewhere
-  url: https://src.opensuse.org.example.com
-  token: TEA-OTHER-3
-  default: true
-  user: other
-- name: src
-  url: https://$1
-  token: TEA-SECRET-4
-  default: false
-  user: packager
-preferences:
-  editor: false
-EOF
-}
-tea_config src.opensuse.org
 printf 'BZ-SECRET-5\n' > "$work/config/mcp-bugzilla/api-key"
 gh_config() { printf '%s\n' "$1" > "$FIX/gh-user"; printf '%s\n' "$2" > "$FIX/gh-token"; }
 gh_config packager gho_SECRET_9
@@ -504,14 +486,14 @@ pwfiles() {
 }
 # The files that hold a made-up login and are not the fixtures: those the
 # launcher left, in the temporary directories or beside what it reads.
-fixtures=("$work/config/tea/config.yml" "$work/config/mcp-bugzilla/api-key" "$work/gitea-token"
+fixtures=("$work/config/mcp-bugzilla/api-key" "$work/gitea-token"
   "$work/planted/key" "$work/mem-key/memory.json" "$work/mem-mixed/memory.json" "$tools/userbin/opencode")
 leakfiles() {
   {
     find /tmp /var/tmp /dev/shm "/run/user/$(id -u)" -maxdepth 3 \( -path "$work" -o -path "$tools" \) -prune \
       -o -type f -user "$(id -u)" -newer "$work/stamp" -print 2> /dev/null
     find "$work" "$tools" -path "$FIX" -prune -o -type f -print
-  } | xargs -r -d '\n' grep -lE -- 'SECRET[-_][0-9]|TEA-OTHER' 2> /dev/null | grep -vxF -f <(printf '%s\n' "${fixtures[@]}") | mine
+  } | xargs -r -d '\n' grep -lE -- 'SECRET[-_][0-9]' 2> /dev/null | grep -vxF -f <(printf '%s\n' "${fixtures[@]}") | mine
 }
 # Another launcher suite running at the same time keeps its fixtures in a
 # directory like ours, with fix/envcheck in it, and its commands in one like
@@ -536,7 +518,7 @@ stored() { cat "$FIX/secrets/"* | sha256sum; }
 # The container was removed after it last started.
 stopped() { grep -qx "stop $N-agent@obs.service" "$FIX/systemctl-calls"; }
 # No made-up secret may reach the terminal or a command line.
-leaks() { grep -E 'SECRET[-_][0-9]|TEA-OTHER' "$@" 2>/dev/null; }
+leaks() { grep -E 'SECRET[-_][0-9]' "$@" 2>/dev/null; }
 # What the launcher says when it tries again.
 again="skill-container: could not read or change what $N-obs-agent keeps; trying again for up to 5 minutes"
 # $1: what the fake podman counts, $2...: how its calls go in turn (see busy
@@ -591,8 +573,8 @@ out="$(GH_CONFIG_DIR="$FIX/ghalt" sc secrets --model-auth prov 2>&1)"; rc=$?
   || fail "secrets with GH_CONFIG_DIR: rc=$rc $(leaks <<<"$out" | wc -l) $(secret github | sed 's/token:.*/token: …/')"
 
 out="$(sc secrets --model-auth prov 2>&1)"; rc=$?
-[ "$rc" = 0 ] && [ "$out" = "$(printf '%s\n' $N-geectl-obs-username $N-geectl-obs-password $N-geectl-gitea-token $N-tea $N-github $N-model $N-bugzilla $N-ssh)" ] \
-  && pass "secrets prints the eight names only" || fail "secrets: rc=$rc $out"
+[ "$rc" = 0 ] && [ "$out" = "$(printf '%s\n' $N-geectl-obs-username $N-geectl-obs-password $N-geectl-gitea-token $N-github $N-model $N-bugzilla $N-ssh)" ] \
+  && pass "secrets prints the seven names only" || fail "secrets: rc=$rc $out"
 # The SSH key: made by the first run, with no file of it left behind.
 key1="$(secret ssh)"
 grep -q 'BEGIN OPENSSH PRIVATE KEY' <<<"$key1" && [ -z "$(find "$work/run" -name 'tmp.*')" ] \
@@ -645,9 +627,6 @@ out="$(GH_CONFIG_DIR="$FIX/ghalt" sc secrets --model-auth prov --ssh-key "$work/
   && pass "geectl reads its secret: the one login" || fail "the geectl secret"
 [ "$(secret geectl-gitea-token)" = GITEA-SECRET-2 ] && pass "geectl's src.opensuse.org token is stored, without a newline" \
   || fail "the geectl Gitea secret: $(secret geectl-gitea-token | wc -c) bytes"
-secret tea | grep -qF TEA-SECRET-4 && ! secret tea | grep -q 'TEA-OTHER\|example\.com\|preferences' \
-  && secret tea | grep -q 'default: true' && pass "the tea secret holds the one login, as default" \
-  || fail "the tea secret: $(secret tea | sed 's/token:.*/token: …/')"
 # gh's hosts file, as gh 2.x writes it for one login.
 [ "$(secret github)" = "$(printf '%s\n' "github.com:" "    users:" "        packager:" \
   "            oauth_token: gho_SECRET_9" "    git_protocol: https" "    user: packager" \
@@ -663,22 +642,6 @@ secret model | grep -qF MODEL-SECRET-6 && [ "$(secret bugzilla)" = BZ-SECRET-5 ]
 # A later run that fails must not have stored its first secret already.
 scenv+=(GEECTL_OBS_PASSWORD=OBS-SECRET-7)
 before="$(stored)"
-tea_config src.example.org
-out="$(sc secrets --model-auth prov 2>&1)"; rc=$?
-[ "$rc" != 0 ] && grep -qF "no src.opensuse.org login" <<<"$out" && [ "$(stored)" = "$before" ] \
-  && pass "no login for the forge: nothing replaced" || fail "no forge login: rc=$rc $out"
-printf '%s\n' "logins:" "- name: src" "  url: https://src.opensuse.org" "  user: packager" \
-  > "$work/config/tea/config.yml"
-out="$(sc secrets --model-auth prov 2>&1)"; rc=$?
-[ "$rc" != 0 ] && [ "$(stored)" = "$before" ] && pass "a forge login without a token: nothing replaced" \
-  || fail "forge login without a token: rc=$rc $out"
-# The parser's own message for a key given twice quotes its value.
-printf '%s\n' "logins:" "- url: https://src.opensuse.org" "  token: TEA-SECRET-4" \
-  "  token: TEA-SECRET-4" > "$work/config/tea/config.yml"
-out="$(sc secrets --model-auth prov 2>&1)"; rc=$?
-[ "$rc" != 0 ] && [ -z "$(leaks <<<"$out")" ] && [ "$(stored)" = "$before" ] \
-  && pass "a broken tea config: no line of it is quoted" || fail "broken tea config: rc=$rc $out"
-tea_config src.opensuse.org
 out="$("${scenv[@]}" OPENCODE=usr/bin/env HOME="$work/home" bash "$SC" secrets --model-auth prov 2>&1)"; rc=$?
 [ "$rc" != 0 ] && grep -qF "no opencode client at an absolute path" <<<"$out" && [ "$(stored)" = "$before" ] \
   && pass "secrets refuses a client named by a relative path" || fail "secrets with a relative OPENCODE: rc=$rc $out"
@@ -744,7 +707,7 @@ left="$(leakfiles)"
 # The agent gets the whole work directory: not the home directory, what holds
 # it, the logins, podman's storage, the runtime directory, someone else's
 # directory, or a path podman would split.
-refused=(/ "$work" "$work/home" "$work/home/.config" "$work/config" "$work/config/tea" "$FIX"
+refused=(/ "$work" "$work/home" "$work/home/.config" "$work/config" "$FIX"
   "$FIX/store/volumes" "$work/run" "$work/run/sub" "$work/a,b" "$work/a:b")
 [ "$(id -u)" = 0 ] || refused+=(/etc)
 for d in "${refused[@]}"; do
@@ -1124,7 +1087,6 @@ for line in "UserNS=keep-id" "ReadOnly=true" "DropCapability=all" "NoNewPrivileg
   "Environment=GEECTL_OBS_PASSWORD_FILE=/home/agent/.config/geectl/obs-password" \
   "Secret=opensuse-packaging-geectl-gitea-token,target=/home/agent/.config/geectl/gitea-token,uid=%U,gid=%G,mode=0400" \
   "Environment=GEECTL_GITEA_TOKEN_FILE=/home/agent/.config/geectl/gitea-token" \
-  "Secret=opensuse-packaging-tea,target=/home/agent/.config/tea/config.yml,uid=%U,gid=%G,mode=0400" \
   "Secret=opensuse-packaging-github,target=/home/agent/.config/gh/hosts.yml,uid=%U,gid=%G,mode=0400" \
   "Secret=opensuse-packaging-bugzilla,target=/home/agent/.config/mcp-bugzilla/api-key,uid=%U,gid=%G,mode=0400" \
   "Secret=opensuse-packaging-ssh,target=/home/agent/.ssh/id_ed25519,uid=%U,gid=%G,mode=0400" \
@@ -2533,7 +2495,7 @@ out="$(sc up imp 2>&1)"; rc=$?
 [ "$rc" = 0 ] || fail "up for the import test: rc=$rc $out"
 # --from names a project: the copy would hand the agent what holds the logins.
 mkdir -p "$work/home/.dotdir/p"
-for from in / "$work/home" "$work" "$work/home/.dotdir/p" "$work/config" "$work/config/tea" "$work/run"; do
+for from in / "$work/home" "$work" "$work/home/.dotdir/p" "$work/config" "$work/run"; do
   out="$(sc import imp --from "$from" 2>&1)"; rc=$?
   [ "$rc" != 0 ] && grep -qF "import copies a project" <<<"$out" && [ -z "$(ls -A "$work/impws")" ] \
     && pass "import refuses --from ${from/#"$work"/WORK}" || fail "import --from $from: rc=$rc $out"

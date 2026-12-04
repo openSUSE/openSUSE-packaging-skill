@@ -2,8 +2,8 @@
 # test-pool-pr.sh — proves scripts/pool-pr.sh creates or moves a pool PR only
 # behind a green target-gate.sh, and that leap-sync.sh syncs and builds but
 # never pushes. Copies of both scripts run next to a fake target-gate.sh, with
-# fake geectl (the open-PR listing and the PR edit), fake tea (the PR create),
-# a git-obs that must never run, and a git wrapper on
+# fake geectl (the open-PR listing, the PR edit and, as 0.3.3, the PR create),
+# a tea that must never run, a git-obs that must never run, and a git wrapper on
 # PATH that record every network write and stub push and git-lfs; leap-sync.sh
 # clones a local forge through url.insteadOf. HOME holds no credential file.
 # All offline. Each negative case trips exactly one branch and asserts its
@@ -87,14 +87,25 @@ if [ "$1" = gitea ]; then
   [ -z "${FAKE_FORK_OUT:-}" ] || echo "$FAKE_FORK_OUT" >&2
   exit "${FAKE_FORK_RC:-0}"
 fi
-# As geectl 0.3.2: submit opens the working copy first, and a plain clone
-# (no geectl.* keys in its git config) is refused before any request.
+# As geectl 0.3.3: submit from --repo/--head/--base opens the PR from a plain
+# clone — no working copy. The answer carries the filed handle, as the real
+# binary's submit payload does.
 case " $* " in *" pull-request submit "*)
-  "$REALGIT" config --get-regexp '^geectl\.' >/dev/null 2>&1 || {
-    echo '{"error":{"code":"working_copy_not_found","context":"the directory is not a geectl working copy","message":"the directory is not a geectl working copy","remediation":"run checkout PROJECT PACKAGE first; it creates the checkout under the current directory"}}' >&2
-    exit 25
-  }
-  printf 'submit %s\n' "$*" >> "$EV"; exit 0;;
+  # The repo is the caller's: pool/foo from the script, any owner/repo from a
+  # direct call. The reference answers with the repo it was asked for.
+  case " $* " in
+    *" --repo "*" --head tester:"*" --base leap-16.0 --title "*" --body "*) ;;
+    *) echo "fake geectl: unexpected submit args: $*" >&2; exit 99;;
+  esac
+  printf 'submit %s\n' "$*" >> "$EV"
+  [ "${FAKE_SUBMIT_FAIL:-}" = 1 ] && { echo "ERROR: 409 Conflict: refused" >&2; exit 1; }
+  [ "${FAKE_SUBMIT_FAIL:-}" = body ] && { echo '{"message": "refused by the forge"}'; exit 1; }
+  if [ -n "${FAKE_SUBMIT_RESP:-}" ]; then echo "$FAKE_SUBMIT_RESP"; else
+    repo=""; prev=""
+    for a in "$@"; do [ "$prev" = --repo ] && repo=$a; prev=$a; done
+    echo "{\"reference\": \"gitea:$repo#12\", \"superseded\": [], \"dry_run\": false, \"freshness\": null}"
+  fi
+  exit 0;;
 esac
 if [ "$1 $2 $3" = "--live pull-request edit" ]; then
   # The edit as JSON, title then body when given, for the payload checks.
@@ -126,27 +137,11 @@ shift 2
 [ -z "${FAKE_PRS_FAIL:-}" ] || { echo "ERROR: Failed to establish a new connection" >&2; exit 1; }
 cat "${FAKE_PRS:-$EMPTY}"
 EOF
-# tea opens the PR: geectl opens one only from a checkout of its own.
+# tea must never run: the PR create goes through geectl now.
 cat > "$work/bin/tea" <<'EOF'
 #!/bin/bash
-# Every call takes the login of the clone's origin, never tea's default one.
-[ "$1 $2 $3" = "api --remote origin" ] || { echo "fake tea: not pinned to the origin's login: $*" >&2; exit 99; }
-[ "$("$REALGIT" config --get remote.origin.url)" = https://src.opensuse.org/pool/foo.git ] \
-  || { echo "fake tea: not run in the pool clone: $PWD" >&2; exit 99; }
-shift 3; m=GET; data=""
-while [ $# -gt 1 ]; do
-  case "$1" in -X) m=$2; shift 2;; --data) data=$2; shift 2;; *) break;; esac
-done
-path=$1
-printf 'api %s %s %s\n' "$m" "$path" "$data" >> "$EV"
-# A failure tea reports: exit 1 and one ERROR line.
-[ "${FAKE_API_FAIL:-}" = "$m" ] && { echo "ERROR: 409 Conflict: b'{\"message\":\"refused\"}'" >&2; exit 1; }
-# Or exit 1 with the server's answer alone, on stdout.
-[ "${FAKE_API_FAIL:-}" = "$m-body" ] && { echo '{"message": "refused by the forge"}'; exit 1; }
-case "$m $path" in
-  POST*) if [ -n "${FAKE_RESP:-}" ]; then echo "$FAKE_RESP"
-         else echo '{"number": 12, "html_url": "https://src.opensuse.org/pool/foo/pulls/12"}'; fi;;
-esac
+printf 'tea %s\n' "$*" >> "$EV"
+exit 99
 EOF
 # A tripwire: git-obs left the container image, nothing may call it.
 cat > "$work/bin/git-obs" <<'EOF'
@@ -193,11 +188,11 @@ run_() {
 pp() { run_ pool-pr.sh "$@"; }
 ls_() { run_ leap-sync.sh "$@"; }
 nowrites() {  # nothing but the gate reached the network
-  [ "$(n_of '^(push|lfs-push|api|edit|fork|tea|git-obs|geectl) ')" = 0 ] && pass "$1: no network call after the gate" \
+  [ "$(n_of '^(push|lfs-push|submit|edit|fork|tea|git-obs|geectl) ')" = 0 ] && pass "$1: no network call after the gate" \
     || { fail "$1: network calls recorded"; sed 's/^/    event: /' "$EV"; }
 }
 nopush() {
-  [ "$(n_of '^(push|lfs-push) |^(api POST|edit) ')" = 0 ] && pass "$1: nothing pushed, no PR written" \
+  [ "$(n_of '^(push|lfs-push) |^(submit|edit) ')" = 0 ] && pass "$1: nothing pushed, no PR written" \
     || { fail "$1: push or PR write recorded"; sed 's/^/    event: /' "$EV"; }
 }
 
@@ -296,11 +291,13 @@ nopush pr-list-odd-entry
 
 # Write failures stop the flow and say so.
 pp push-fails 6 "push to tester/foo:$NEWHEAD failed" FAKE_PUSH_RC=1 -- "$C"
-[ "$(n_of '^(api POST|edit) ')" = 0 ] && pass "push-fails: no PR opened over a failed push" || fail "push-fails: PR written"
-pp post-rejected 6 "PR POST rejected" 'FAKE_RESP={"message": "pull request already exists"}' -- "$C"
-pp post-http-error 6 "PR POST failed: ERROR: 409 Conflict" FAKE_API_FAIL=POST -- "$C"
-# tea may report an HTTP error by its exit status, by its answer, or both.
-pp post-error-exit-body 6 'PR POST failed: {"message": "refused by the forge"}' FAKE_API_FAIL=POST-body -- "$C"
+[ "$(n_of '^(submit|edit) ')" = 0 ] && pass "push-fails: no PR opened over a failed push" || fail "push-fails: PR written"
+pp create-rejected 6 "PR create rejected: {\"message\": \"pull request already exists\"}" 'FAKE_SUBMIT_RESP={"message": "pull request already exists"}' -- "$C"
+pp create-reference-mismatch 6 "PR create rejected: {\"reference\": \"gitea:other/pkg#99\"}" 'FAKE_SUBMIT_RESP={"reference": "gitea:other/pkg#99"}' -- "$C"
+pp create-reference-multisegment 6 "PR create rejected: {\"reference\": \"gitea:pool/foo/bar#12\"}" 'FAKE_SUBMIT_RESP={"reference": "gitea:pool/foo/bar#12"}' -- "$C"
+pp create-http-error 6 "PR create failed: ERROR: 409 Conflict" FAKE_SUBMIT_FAIL=1 -- "$C"
+# geectl may report an HTTP error by its exit status, by its answer, or both.
+pp create-error-exit-body 6 'PR create failed: {"message": "refused by the forge"}' FAKE_SUBMIT_FAIL=body -- "$C"
 pp lfs-push-fails 6 "LFS object push to tester/foo failed" "FAKE_OID=$OID" "FAKE_GIT_FAIL=lfs push" -- "$C"
 nopush lfs-push-fails
 # A fork error is shown, then the push decides; geectl reuses an existing fork.
@@ -312,18 +309,18 @@ pp tmp-dir-removed 0 "PR opened" "TMPDIR=$work/scratch" -- "$C"
 [ -z "$(ls -A "$work/scratch")" ] && pass "tmp-dir-removed: no file outlives the run" || fail "tmp-dir-removed: left $(ls -A "$work/scratch")"
 pp credentials-unreadable 0 "PR opened" "HOME=$work/home-locked" -- "$C"
 
-# Happy path: gate, then exactly one push, then exactly one POST.
+# Happy path: gate, then exactly one push, then exactly one submit.
 pp open-new 0 "PR opened: https://src.opensuse.org/pool/foo/pulls/12" "FAKE_OID=$OID" -- "$C"
-g=$(at '^gate '); lp=$(at '^lfs-push '); pu=$(at '^push '); po=$(at '^api POST ')
-[ "$(n_of '^push ')" = 1 ] && [ "$(n_of '^api POST ')" = 1 ] && [ "$(n_of '^edit ')" = 0 ] \
-  && pass "open-new: exactly one push and one POST" || fail "open-new: push/POST counts wrong"
+g=$(at '^gate '); lp=$(at '^lfs-push '); pu=$(at '^push '); po=$(at '^submit ')
+[ "$(n_of '^push ')" = 1 ] && [ "$(n_of '^submit ')" = 1 ] && [ "$(n_of '^edit ')" = 0 ] \
+  && pass "open-new: exactly one push and one submit" || fail "open-new: push/submit counts wrong"
 [ -n "$g" ] && [ -n "$lp" ] && [ -n "$pu" ] && [ -n "$po" ] && [ "$g" -lt "$lp" ] && [ "$lp" -lt "$pu" ] && [ "$pu" -lt "$po" ] \
-  && pass "open-new: order is gate, LFS objects, ref, POST" || { fail "open-new: wrong order"; sed 's/^/    event: /' "$EV"; }
+  && pass "open-new: order is gate, LFS objects, ref, submit" || { fail "open-new: wrong order"; sed 's/^/    event: /' "$EV"; }
 grep -q "^push .* --no-verify fork $SHA:refs/heads/$NEWHEAD\$" "$EV" && ! grep -q '^push .*--force' "$EV" \
   && pass "open-new: HEAD's commit pushed to <base>-<sha12>, no force" || fail "open-new: push argv $(grep '^push' "$EV")"
 grep -q "^lfs-push .*--object-id fork $OID\$" "$EV" && pass "open-new: the tree's LFS objects pushed by id" || fail "open-new: lfs push argv"
-grep -qF "\"head\": \"tester:$NEWHEAD\", \"base\": \"leap-16.0\", \"title\": \"Update to 2.0\", \"body\": \"Synced body.\"" "$EV" \
-  && pass "open-new: POST names head, base, and HEAD's subject/body" || fail "open-new: POST payload $(grep POST "$EV")"
+grep -qF "submit --format json --live pull-request submit --repo pool/foo --head tester:$NEWHEAD --base leap-16.0 --title Update to 2.0 --body Synced body." "$EV" \
+  && pass "open-new: submit names repo, head, base, title, body" || fail "open-new: submit argv $(grep submit "$EV")"
 grep -qx "fork gitea repo-fork pool foo --live" "$EV" && pass "open-new: fork ensured through geectl" || fail "open-new: no geectl fork"
 [ "$(n_of '^git-obs ')" = 0 ] && pass "open-new: no git-obs, which the container image lacks" \
   || fail "open-new: git-obs called: $(grep '^git-obs' "$EV")"
@@ -336,8 +333,8 @@ grep -qF "sr-status.py --pr pool/foo#12" <<<"$out" && pass "open-new: next step 
 # head, PATCH the title only.
 prs "$P" "$(prj 5 leap-16.0 leap-16.0-sync-1.0 tester "" "$PREV")" "$(prj 6 leap-16.1 other-head tester)"
 pp update-existing 0 "PR updated: https://src.opensuse.org/pool/foo/pulls/5" "FAKE_PRS=$P" -- --title "Update to 2.0 (refresh)" "$C"
-[ "$(n_of '^push ')" = 1 ] && [ "$(n_of '^edit gitea:pool/foo#5 ')" = 1 ] && [ "$(n_of '^api POST ')" = 0 ] && [ "$(n_of '^(git-obs|fork) ')" = 0 ] \
-  && pass "update-existing: one push, one PATCH, no POST, no fork" || { fail "update-existing: wrong calls"; sed 's/^/    event: /' "$EV"; }
+[ "$(n_of '^push ')" = 1 ] && [ "$(n_of '^edit gitea:pool/foo#5 ')" = 1 ] && [ "$(n_of '^submit ')" = 0 ] && [ "$(n_of '^(git-obs|fork) ')" = 0 ] \
+  && pass "update-existing: one push, one PATCH, no submit, no fork" || { fail "update-existing: wrong calls"; sed 's/^/    event: /' "$EV"; }
 grep -q "^push .* --force fork $SHA:refs/heads/leap-16.0-sync-1.0\$" "$EV" && [ "$(at '^push ')" -lt "$(at '^edit ')" ] \
   && pass "update-existing: force-pushed onto the PR's own head, before the PATCH" || fail "update-existing: push argv $(grep '^push' "$EV")"
 grep -qF '{"title": "Update to 2.0 (refresh)"}' "$EV" && pass "update-existing: the edit carries the title, keeps the body" || fail "update-existing: edit $(grep '^edit' "$EV")"
@@ -398,6 +395,9 @@ awk '!/^[[:space:]]*#/ {
      } END { exit !(g && w && g < w) }' "$SK/pool-pr.sh" \
   && pass "static: pool-pr.sh calls target-gate.sh before any push, geectl, git-obs, curl or tea" \
   || fail "static: pool-pr.sh has a push/geectl/git-obs/curl/tea before (or without) the target-gate.sh call"
+! grep -v '^[[:space:]]*#' "$SK/pool-pr.sh" | grep -qw 'tea' \
+  && pass "static: pool-pr.sh runs no tea: the create goes through geectl" \
+  || fail "static: pool-pr.sh still names tea: $(grep -nw 'tea' "$SK/pool-pr.sh")"
 ! grep -v '^[[:space:]]*#' "$SK/pool-pr.sh" | grep -q 'git-obs' \
   && pass "static: pool-pr.sh runs no git-obs, which the container image lacks" \
   || fail "static: pool-pr.sh runs git-obs: $(grep -n 'git-obs' "$SK/pool-pr.sh")"
@@ -433,7 +433,7 @@ D=$(d ls1); W="$D/leap-16.0/foo"
 ls_ sync-build-green 0 "target build GREEN" -- --dir "$D" foo
 grep -qx "gate $W --build" "$EV" && pass "sync-build-green: native build of the worktree" || fail "sync-build-green: gate argv $(grep '^gate' "$EV")"
 nopush sync-build-green
-[ "$(n_of '^(api|fork) ')" = 0 ] && pass "sync-build-green: no fork, no PR write" || fail "sync-build-green: PR write or fork"
+[ "$(n_of '^(submit|fork) ')" = 0 ] && pass "sync-build-green: no fork, no PR write" || fail "sync-build-green: PR write or fork"
 [ "$("$REALGIT" -C "$W" rev-parse 'HEAD^{tree}')" = "$FTREE" ] && pass "sync-build-green: worktree tree == factory tree" || fail "sync-build-green: tree differs from factory"
 [ "$("$REALGIT" -C "$W" rev-parse --abbrev-ref '@{upstream}')" = origin/leap-16.0 ] && pass "sync-build-green: tracks origin/leap-16.0" || fail "sync-build-green: wrong upstream"
 [ -z "$("$REALGIT" -C "$W" status --porcelain --ignored --untracked-files=all)" ] && pass "sync-build-green: worktree clean" || fail "sync-build-green: worktree dirty"
@@ -445,13 +445,14 @@ grep -qF "pool-pr.sh $W" <<<"$out" && grep -qF "target-gate.sh $W --review FILE"
   && pass "sync-build-green: prints the review and pool-pr.sh steps" || fail "sync-build-green: next steps missing"
 # The two halves meet: the worktree leap-sync.sh leaves is what pool-pr.sh takes.
 pp sync-then-pool-pr 0 "PR opened" -- "$W"
-grep -qF '"base": "leap-16.0", "title": "Update to 2.0 (sync leap-16.0 with Factory)"' "$EV" \
-  && pass "sync-then-pool-pr: PR opened from the synced worktree" || fail "sync-then-pool-pr: POST payload $(grep POST "$EV")"
-# That worktree is a plain clone, not a geectl working copy: geectl's submit cannot open a PR from it.
-sub=$(cd "$W" && geectl --format json pull-request submit --repo tester/foo --head h --base leap-16.0 --title t 2>&1); rc=$?
-[ "$rc" = 25 ] && [ "$sub" = '{"error":{"code":"working_copy_not_found","context":"the directory is not a geectl working copy","message":"the directory is not a geectl working copy","remediation":"run checkout PROJECT PACKAGE first; it creates the checkout under the current directory"}}' ] \
-  && pass "sync-worktree-no-geectl-submit: geectl pull-request submit refused there (rc=25)" \
-  || fail "sync-worktree-no-geectl-submit: rc=$rc, $sub"
+grep -qF -- '--base leap-16.0 --title Update to 2.0 (sync leap-16.0 with Factory)' "$EV" \
+  && pass "sync-then-pool-pr: PR opened from the synced worktree" || fail "sync-then-pool-pr: submit argv $(grep submit "$EV")"
+# That worktree is a plain clone, not a geectl working copy: as geectl 0.3.3,
+# submit from --repo/--head/--base opens the PR from it anyway.
+sub=$(cd "$W" && geectl --format json --live pull-request submit --repo tester/foo --head "tester:$NEWHEAD" --base leap-16.0 --title t --body b 2>&1); rc=$?
+[ "$rc" = 0 ] && grep -qF '"reference": "gitea:tester/foo#12"' <<<"$sub" \
+  && pass "sync-worktree-geectl-submit: geectl pull-request submit files from a plain clone" \
+  || fail "sync-worktree-geectl-submit: rc=$rc, $sub"
 ls_ second-branch-reuses-clone 0 "target build GREEN" -- --dir "$D" foo leap-16.1
 [ "$("$REALGIT" -C "$D/pool/foo" worktree list | grep -c "$D/leap-16")" = 2 ] \
   && pass "second-branch-reuses-clone: one clone, a worktree per branch" || fail "second-branch-reuses-clone: worktrees $("$REALGIT" -C "$D/pool/foo" worktree list)"
