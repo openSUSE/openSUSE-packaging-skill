@@ -191,13 +191,13 @@ CI runs exactly these, so the two cannot drift:
 ```
 # geectl for check-geectl.py: install the released CLI from crates.io.
 cargo install geectl --version 0.3.2
-(rc=0; for t in tests/test-*.sh; do bash "$t" || rc=1; done; exit $rc)
+bash tests/run-suites.sh   # the suites in parallel; one log per suite, one PASS/FAIL line each
 python3 tests/test-update-checkers.py
 python3 tests/repo/check-skills.py
 python3 tests/repo/check-flags.py
 python3 tests/repo/check-geectl.py
 ruff check . && ruff format --check .
-shellcheck tests/test-*.sh
+shellcheck tests/test-*.sh tests/run-suites.sh
 shellcheck skills/opensuse-packaging/scripts/{leap-sync,pool-pr,target-gate}.sh
 QUILT_TESTS=require bash tests/test-quilt-scripts.sh   # in a Tumbleweed container, with quilt and rpm-build
 ```
