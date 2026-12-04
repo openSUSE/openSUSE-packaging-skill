@@ -53,7 +53,7 @@ A new or review SR whose source changed after the revision it pins is STALE
 revision): geectl request refile does not follow the branch, so a fix committed after filing
 reaches nobody until it is filed again with --supersede. Equal files at another
 srcmd5 (a link, or an scmsync package's _scmsync.obsinfo) are not stale. A
-devel-project source gets forward-check.py instead of the refile, a request
+devel-project source gets `geectl request forward-check` instead of the refile, a request
 targeting openSUSE:Factory gets no refile command yet (geectl cannot file
 a request targeting it), and a request with several actions is not checked.
 
@@ -915,13 +915,13 @@ def listing(prj, pkg, rev=None, errors=None):
 
 def refile(row, prj, pkg):
     """What files the source's current state over the request: the geectl
-    request refile for a home: branch; for a devel project forward-check.py
+    request refile for a home: branch; for a devel project `geectl request forward-check`
     first, since a refile would also forward other people's commits there.
     A request targeting openSUSE:Factory has no refile path yet: geectl
     cannot file a request targeting it. Cleanup is the refile's default,
     so no flag names it."""
     if not prj.startswith("home:"):
-        return f"run forward-check.py {prj}/{pkg} before any refile"
+        return f"run geectl request forward-check {prj}/{pkg} before any refile"
     if row["target"] == "openSUSE:Factory":
         return (
             "the refile has no geectl path yet: geectl cannot file a request "
