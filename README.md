@@ -60,7 +60,7 @@ standard library. Get `geectl` as, in order of preference:
 1. a distribution package where one exists (openSUSE Tumbleweed: `geectl`);
 2. the GitHub release tarball — prebuilt x86_64 and aarch64 Linux binaries, no Rust
    needed (the route for Leap); verify its checksum and signature;
-3. `cargo install geectl --version 0.3.1 --locked`, which needs rustc >= 1.99.1.
+3. `cargo install geectl --version 0.3.2 --locked`, which needs rustc >= 1.99.1.
 
 On a host without `geectl`, use the `v3-osc` branch: the last osc-based release line
 (v3.28.x).
@@ -190,7 +190,7 @@ CI runs exactly these, so the two cannot drift:
 
 ```
 # geectl for check-geectl.py: install the released CLI from crates.io.
-cargo install geectl --version 0.3.1
+cargo install geectl --version 0.3.2
 (rc=0; for t in tests/test-*.sh; do bash "$t" || rc=1; done; exit $rc)
 python3 tests/test-update-checkers.py
 python3 tests/repo/check-skills.py
