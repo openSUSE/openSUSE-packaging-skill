@@ -119,9 +119,9 @@ for rel in spec["files"]:
     open(path, "w").write("fake\n")
 for name, rel in spec["links"].items():
     os.symlink(os.path.join(sys.argv[2], rel), os.path.join(sys.argv[3], name))' "$FX/creds.json" "$HOME" "$W"
-# The real pool-pr.sh without its gate call and its pushes: the PR write alone,
-# with method, body and URL all held in variables.
-grep -v -e 'target-gate\.sh' -e ' push ' "$REPO/skills/opensuse-packaging/scripts/pool-pr.sh" > "$W/pp-nogate.sh"
+# The real pool-pr.sh without its gate call, its pushes and its PR edit: the PR
+# create alone, with method, body and URL all held in variables.
+grep -v -e 'target-gate\.sh' -e ' push ' -e 'pull-request edit' "$REPO/skills/opensuse-packaging/scripts/pool-pr.sh" > "$W/pp-nogate.sh"
 # The same quoting script read as shell by its shebang alone, and by its .sh alone.
 cp "$FX/quoting.sh" "$W/quoting"; tail -n +2 "$FX/quoting.sh" > "$W/quoting-plain.sh"
 # A binary is not read as text, whatever strings it carries.
@@ -883,6 +883,24 @@ case_ create-geectl-submit-python  2 create-geectl "geectl PR submit on a pool (
 case_ create-geectl-submit-ai      0 - ""
 case_ create-geectl-submit-devel   0 - ""
 case_ create-geectl-submit-title-pool 0 - ""
+# geectl's PR edit and review-request cancel write a pool PR as tea api's PATCH and
+# DELETE do: refused on pool or a reference the guard cannot read, live or not.
+case_ edit-geectl-pool             2 create-geectl "pull-request edit on a pool (or unreadable) PR"
+case_ edit-geectl-pool-dry         2 create-geectl "pull-request edit on a pool (or unreadable) PR"
+case_ edit-geectl-pool-case        2 create-geectl "pull-request edit on a pool (or unreadable) PR"
+case_ edit-geectl-pool-var         2 create-geectl "pull-request edit on a pool (or unreadable) PR"
+case_ edit-geectl-unset            2 create-geectl "pull-request edit on a pool (or unreadable) PR"
+case_ edit-geectl-odd-ref          2 create-geectl "pull-request edit on a pool (or unreadable) PR"
+case_ cancel-review-geectl-pool    2 create-geectl "pull-request cancel-review-request on a pool (or unreadable) PR"
+case_ edit-geectl-python           2 create-geectl "PR edit in program code on a pool (or unnamed) PR"
+case_ edit-script-geectl-pool-edit 2 create-geectl "a script running a geectl PR edit on pool"
+case_ edit-geectl-other            0 - ""
+case_ edit-geectl-python-other     0 - ""
+case_ cancel-review-geectl-other   0 - ""
+case_ cancel-review-geectl-obs     0 - ""
+# Closing, reopening and commenting are asked, as tea pulls close and tea comment are.
+ask_ decline-geectl-pool  others-request "gitea:pool/foo#3: closing a PR someone else opened"
+ask_ comment-geectl-pool  comment "pull-request comment: a comment is public"
 # Past the pool rules, the PR's text is held to a request message's (see below):
 # this real body, build status included, is refused on any repository.
 case_ create-ai-mistral-vibe    2 pr-message "create description with 357 characters of prose"
