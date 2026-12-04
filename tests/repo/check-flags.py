@@ -52,7 +52,6 @@ EXIT_LINE = re.compile(r"^exit (\d+)\b")
 FOREIGN = {
     "build-summary.sh": {"--live"},
     "changes-guard.sh": {"--format"},
-    "forward-check.py": {"--supersede"},
     "gpg-verify.sh": {"--keyring", "--verify"},
     "incoming-requests.py": {"--backend", "--reviewer"},
     "my-requests.sh": {"--brief", "--creator", "--no-prs"},
