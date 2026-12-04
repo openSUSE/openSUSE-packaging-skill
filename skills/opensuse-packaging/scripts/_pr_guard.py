@@ -1134,7 +1134,7 @@ MESSAGES = {
     "the wrong interpreter fails on its first lines, and a pipe hides that. Run "
     "bash X.sh or python3 X.py, or the script by its path.",
     "sleep": "{0}: a fixed wait holds the session while nothing is checked. Wait on "
-    "the event: {s}/obs-wait.py build PRJ PKG (or request ID), "
+    "the event: geectl build verdict PRJ PKG, "
     "{s}/build-wait.sh PGID LOG for a local build (--no-summary: any other local "
     "job, such as geectl local-build build DIR --live, a vendor or cargo run), or check back in a later call.",
     "rdelete-pending": "{0}: OBS revokes every request that still comes from what "
