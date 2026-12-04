@@ -2341,6 +2341,18 @@ def target_rules(sub, dsts, pkgs, ctx, cwd):
                 if e.rule != "request-target-unknown" or not new_package(dst, pkg, ctx):
                     raise
                 devel = ""
+            if not devel:  # a package dst does not hold yet must be a new one
+                ok, text = obs_get(f"/source/{dst}", ctx)
+                root = xml_root(text) if ok and text else None
+                held = root is not None and pkg in {
+                    e.get("name") for e in root.findall("entry")
+                }
+                if not held and not new_package(dst, pkg, ctx):
+                    block(
+                        "request-target-unknown",
+                        f"openSUSE:Factory/{pkg}/_meta (Factory has no {pkg}, "
+                        f"and it is neither in {dst} nor a new package there)",
+                    )
             if devel and devel != dst:
                 block(
                     "request-target",
@@ -5552,6 +5564,13 @@ def incoming_record(word, args, ctx, cwd, via="", label=""):
     block("incoming-self", f"{what}{how} from {who}")
 
 
+def spelling_key(name):
+    """name as devel-of.sh compares package names: case, -/_/. and a
+    python3-/python3XX- flavour prefix folded."""
+    n = re.sub(r"^python3(?:\.?\d+)?(?=[-_.])", "python", name.lower())
+    return re.sub(r"[-_.]+", "-", n)
+
+
 def factory_devel(pkg, ctx):
     """The devel project openSUSE:Factory's _meta names for pkg; "" when it
     names none or Factory has no such package. A failed, slow or unreadable
@@ -5569,6 +5588,21 @@ def factory_devel(pkg, ctx):
         ok, text = obs_get(f"/source/openSUSE:Factory/{pkg}/_meta", ctx)
         if not ok:
             block("request-target-unknown", text)
+        if text is None:  # package-meta can 404 for a package Factory has
+            ok, listing = obs_get("/source/openSUSE:Factory", ctx)
+            root = xml_root(listing) if ok and listing else None
+            if root is None:
+                block("request-target-unknown", "openSUSE:Factory's package list")
+            same = sorted(
+                n
+                for n in (e.get("name") or "" for e in root.findall("entry"))
+                if ":" not in n and spelling_key(n) == spelling_key(pkg)
+            )
+            if same:
+                block(
+                    "request-target-unknown",
+                    f"{what} (a 404, yet Factory lists {', '.join(same)})",
+                )
     devel = ""
     if text is not None:
         try:
