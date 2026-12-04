@@ -175,6 +175,37 @@ def geectl_pool_create(ln, ctx, cwd):
     )
 
 
+# geectl's writes to an open PR's text or reviewers, as tea api's PATCH and DELETE.
+GEETL_PR_WRITE = Rx(
+    rf"\bgeectl[\"']?{WOPTS}{WSEP}pull-request[\"']?{WOPTS}{WSEP}"
+    r"(edit|cancel-review-request)(?![-\w])"
+)
+GITEA_REF_OWNER = Rx(r"gitea:([^/\s\"'`]+)/")
+
+
+def pool_ref(ref):
+    """A gitea:<owner>/<repo>#<n> reference on pool, or one not read as a
+    Gitea or OBS reference."""
+    if re.fullmatch(r"obs:\d+", ref):
+        return False
+    m = re.fullmatch(r"gitea:([^/]+)/[^#]+#\d+", ref)
+    return not m or m.group(1).lower() == "pool" or not LITERAL.fullmatch(m.group(1))
+
+
+def geectl_pool_write(ln):
+    """The verb of a geectl PR edit or review-request cancel in program text
+    on pool, or naming no literal Gitea owner; None otherwise."""
+    m = GEETL_PR_WRITE.search(ln)
+    if not m:
+        return None
+    owners = GITEA_REF_OWNER.findall(ln)
+    if not owners or any(
+        o.lower() == "pool" or not LITERAL.fullmatch(o) for o in owners
+    ):
+        return m.group(1)
+    return None
+
+
 def geectl_act(m):
     """(noun, verb) of a GEETL_PR_ACT match."""
     return (m.group(1), m.group(2)) if m.group(1) else (m.group(3), m.group(4))
@@ -1459,6 +1490,12 @@ def tool_rules(ln, ctx, cwd, argv=False):
             block(
                 "create-geectl", "a geectl PR submit on a pool (or unnamed) repository"
             )
+        verb = geectl_pool_write(ln)
+        if verb:
+            block(
+                "create-geectl",
+                f"a geectl PR {verb} in program code on a pool (or unnamed) PR",
+            )
     if TEA_API.search(ln) and "pulls" in ln and TEA_WRITE.search(ln):
         if pool_or_unknown(ln, ctx, cwd, cmd=True):
             block("create-tea-api", "a tea api write to pool pulls")
@@ -2174,6 +2211,18 @@ def geectl_pool_submit(run, ctx, cwd):
         return
     if pool_or_unknown(" ".join(geectl_without_message(run)), ctx, cwd, cmd=True):
         block("create-geectl", "a geectl PR submit on a pool (or unnamed) repository")
+
+
+def geectl_pool_pr_write(run, ctx, cwd):
+    """pull-request edit or cancel-review-request, live or not, on a pool PR or
+    a reference the guard cannot read: tea api's PATCH or DELETE on pool pulls."""
+    leaf, args = geectl_sub(run)
+    if leaf not in ("pull-request edit", "pull-request cancel-review-request"):
+        return
+    pos = geectl_args(leaf, args)[1]
+    refs = [r for w in pos for r in spellings(w, ctx, cwd, False) or [""]]
+    if any(pool_ref(r) for r in refs or [""]):
+        block("create-geectl", f"a geectl {leaf} on a pool (or unreadable) PR")
 
 
 def geectl_submit_as_file(run, ctx, cwd):
@@ -8619,6 +8668,7 @@ def one_command(argv, redirs, stdin, ctx, cwd, depth, lit=(None, None)):
     elif name == "geectl":
         geectl_push(run, ctx, here)
         geectl_pool_submit(run, ctx, here)
+        geectl_pool_pr_write(run, ctx, here)
         filed = geectl_submit_as_file(run, ctx, here)
         for one, lone in [(run, lrun)] + ([(filed, None)] if filed else []):
             geectl_prefetch(one, ctx, here)
@@ -9402,6 +9452,9 @@ def check_write(path, content, ctx):
                 block("create-tea", "a script running a tea PR create on pool")
             if geectl_pool_create(ln, ctx, ctx.cwd):
                 block("create-geectl", "a script running a geectl PR submit on pool")
+            verb = geectl_pool_write(ln)
+            if verb:
+                block("create-geectl", f"a script running a geectl PR {verb} on pool")
         lines = norm_urls(lines)
         if (
             DO_MERGE.search(lines)

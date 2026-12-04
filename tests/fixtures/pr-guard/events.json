@@ -13886,5 +13886,112 @@
       "command": "bash @SKILL2@/scripts/pool-pr.sh @CLONE@ --title \"Update to 2.0\""
     },
     "cwd": "@CLONE@"
+  },
+  "edit-geectl-pool": {
+    "tool_name": "Bash",
+    "tool_input": {
+      "command": "geectl --live pull-request edit gitea:pool/foo#3 --title t"
+    },
+    "cwd": "@PLAIN@"
+  },
+  "edit-geectl-pool-dry": {
+    "tool_name": "Bash",
+    "tool_input": {
+      "command": "geectl pull-request edit gitea:pool/foo#3 --body b"
+    },
+    "cwd": "@PLAIN@"
+  },
+  "edit-geectl-pool-case": {
+    "tool_name": "Bash",
+    "tool_input": {
+      "command": "geectl pull-request --live edit gitea:Pool/foo#3 --title t"
+    },
+    "cwd": "@PLAIN@"
+  },
+  "edit-geectl-pool-var": {
+    "tool_name": "Bash",
+    "tool_input": {
+      "command": "r='gitea:pool/foo#3'; geectl --live pull-request edit \"$r\" --title t"
+    },
+    "cwd": "@PLAIN@"
+  },
+  "edit-geectl-unset": {
+    "tool_name": "Bash",
+    "tool_input": {
+      "command": "geectl --live pull-request edit \"$r\" --title t"
+    },
+    "cwd": "@PLAIN@"
+  },
+  "edit-geectl-odd-ref": {
+    "tool_name": "Bash",
+    "tool_input": {
+      "command": "geectl --live pull-request edit pool/foo#3 --title t"
+    },
+    "cwd": "@PLAIN@"
+  },
+  "edit-geectl-other": {
+    "tool_name": "Bash",
+    "tool_input": {
+      "command": "geectl --live pull-request edit gitea:AI/mistral-vibe#3 --title \"Sync with pool/foo\""
+    },
+    "cwd": "@PLAIN@"
+  },
+  "cancel-review-geectl-pool": {
+    "tool_name": "Bash",
+    "tool_input": {
+      "command": "geectl --live pull-request cancel-review-request gitea:pool/foo#3 --all"
+    },
+    "cwd": "@PLAIN@"
+  },
+  "cancel-review-geectl-other": {
+    "tool_name": "Bash",
+    "tool_input": {
+      "command": "geectl --live pull-request cancel-review-request gitea:AI/mistral-vibe#3 --all"
+    },
+    "cwd": "@PLAIN@"
+  },
+  "cancel-review-geectl-obs": {
+    "tool_name": "Bash",
+    "tool_input": {
+      "command": "geectl --live pull-request cancel-review-request obs:1390101 --all"
+    },
+    "cwd": "@PLAIN@"
+  },
+  "edit-geectl-python": {
+    "tool_name": "Bash",
+    "tool_input": {
+      "command": "python3 -c 'import subprocess; subprocess.run([\"geectl\", \"--live\", \"pull-request\", \"edit\", \"gitea:pool/foo#3\", \"--title\", \"t\"])'"
+    },
+    "cwd": "@PLAIN@"
+  },
+  "edit-geectl-python-other": {
+    "tool_name": "Bash",
+    "tool_input": {
+      "command": "python3 -c 'import subprocess; subprocess.run([\"geectl\", \"--live\", \"pull-request\", \"edit\", \"gitea:AI/mistral-vibe#3\", \"--title\", \"t\"])'"
+    },
+    "cwd": "@PLAIN@"
+  },
+  "edit-script-geectl-pool-edit": {
+    "tool_name": "Edit",
+    "tool_input": {
+      "file_path": "@WORK@/land.sh",
+      "old_string": "true",
+      "new_string": "geectl --live pull-request edit \"gitea:pool/$pkg#$n\" --title \"$t\""
+    },
+    "cwd": "@PLAIN@"
+  },
+  "decline-geectl-pool": {
+    "tool_name": "Bash",
+    "tool_input": {
+      "command": "geectl --live pull-request decline gitea:pool/foo#3"
+    },
+    "cwd": "@PLAIN@"
+  },
+  "comment-geectl-pool": {
+    "tool_name": "Bash",
+    "tool_input": {
+      "command": "geectl --live pull-request comment gitea:pool/foo#3 --comment hello"
+    },
+    "cwd": "@PLAIN@"
   }
 }
