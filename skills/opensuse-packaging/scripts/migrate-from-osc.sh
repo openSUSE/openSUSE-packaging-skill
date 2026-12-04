@@ -11,8 +11,8 @@
 #      cargo named unusable when rustc is absent or below the floor named there
 #   b. instances: with none in `geectl config show` and an oscrc file
 #      present (tested for existence only, never opened by this script),
-#      `geectl config import-oscrc` copies the alias -> API URL mapping, one
-#      run per URL when the file holds several logins; dry run unless --live
+#      `geectl config import-oscrc` copies the alias -> API URL mapping of
+#      every login the file holds, in one run; dry run unless --live
 #   c. logins: per instance, the exact GEECTL_* variables to set when
 #      `config show` reports no OBS or Gitea login (secrets are the user's)
 #   d. identity: the author geectl puts on .changes entries, and its override
@@ -22,22 +22,25 @@
 #   f. the old client still installed: a note
 #
 # --checkout DIR runs none of the above: it migrates ONE .osc/ package checkout
-# (a directory with .osc/_package), offline. geectl has no leaf that adopts an
-# .osc/ checkout, so a clean one is moved aside and checked out afresh:
+# (a directory with .osc/_package). The verdict is offline; --live converts a
+# clean checkout in place with `geectl adopt DIR --live`, which reads the
+# package meta, keeps every file, sets up the geectl working copy at the same
+# base revision and removes .osc/ only once that copy is verified (a failed
+# adopt leaves the checkout as it was):
 #   CLEAN    every file .osc/_files lists equals its pristine copy in .osc/sources/,
 #            nothing added or removed against .osc/_files, no pending
-#            add/delete/conflict marker; --live moves DIR to
-#            <area>/.osc-old/<project>/<package> (never deleted; refused when
-#            that exists) and runs `geectl checkout PRJ PKG --live` from <area>
-#            (DIR's grandparent when DIR's parent is named after the project,
-#            else its parent)
+#            add/delete/conflict marker; --live adopts it
 #   CHANGED  anything else: the changed, added and removed files and a diff
-#            against the pristine copies (200 lines at most); nothing moves.
-#            Carrying the changes over happens only on the user's word.
+#            against the pristine copies (200 lines at most); nothing is
+#            converted. Adopting keeps the changes as the working copy's diff
+#            (modified and removed files unstaged against the base, the files
+#            in .osc/_to_be_added and .osc/_to_be_deleted staged, other new
+#            files untracked) and refuses a conflicted or mid-operation
+#            checkout; it happens only on the user's word.
 #   UNKNOWN  no pristine store (an older .osc/ format): handled as CHANGED
 #
 # Usage: migrate-from-osc.sh [--live] [--checkouts DIR] | --checkout DIR [--live]
-#   --live          perform the import or the move (default: report only)
+#   --live          perform the import or the adopt (default: report only)
 #   --checkouts     report the .osc/ checkouts under DIR (default: none)
 #   --checkout      migrate the one .osc/ package checkout DIR
 #
@@ -46,7 +49,7 @@
 #   1  VERDICT: ACTION  — something was done, would be done with --live, or is
 #                         left for the user (listed); re-run after it
 #      VERDICT: CHANGED — (--checkout) local changes: show them to the user
-#   2  VERDICT: CANNOT-PROCEED — usage, a missing tool, a move it refuses, or
+#   2  VERDICT: CANNOT-PROCEED — usage, a missing tool, an adopt geectl refuses, or
 #                         geectl failed or answered something unreadable
 #                         (never read as ready)
 set -uo pipefail
@@ -162,30 +165,22 @@ if [ -n "$one" ]; then
       printf '%s\n' "$patch" | head -n 200
       [ "$total" -gt 200 ] && echo "      ... $((total - 200)) more diff lines"
     fi
-    echo "      nothing was moved; carrying these changes into a fresh geectl checkout happens only on the user's word"
+    echo "      nothing was converted; geectl adopt $d --live would keep these changes as the working copy's diff, and runs only on the user's word"
     echo "VERDICT: CHANGED - $prj/$pkg has local changes: show them to the user"
     exit 1
   fi
-  parent="$(dirname "$d")"
-  area="$parent"
-  [ "$(basename "$parent")" = "$prj" ] && area="$(dirname "$parent")"
-  dest="$area/.osc-old/$prj/$pkg"
-  [ -e "$dest" ] && cannot "$dest already exists: move it out of the way yourself, then re-run"
   if [ "$live" != 1 ]; then
-    echo "      --live moves it to $dest, then runs from $area: geectl checkout $prj $pkg --live"
+    echo "      --live adopts it in place: geectl adopt $d --live"
     echo "VERDICT: ACTION - $prj/$pkg is clean; re-run with --live to migrate it"
     exit 1
   fi
   command -v geectl >/dev/null 2>&1 || cannot "geectl is not on PATH: run migrate-from-osc.sh without --checkout first"
-  if ! { mkdir -p "$(dirname "$dest")" && mv -n "$d" "$dest" && [ ! -e "$d" ]; }; then
-    cannot "could not move $d to $dest"
+  if ! out="$(geectl adopt "$d" --live 2>&1)"; then
+    cannot "geectl adopt $d --live failed ($(printf '%s' "$out" | head -n 2 | tr '\n' ' ')); the checkout is left as it was"
   fi
-  echo "      DONE - moved to $dest"
-  if ! out="$(cd "$area" && geectl checkout "$prj" "$pkg" --live 2>&1)"; then
-    cannot "geectl checkout $prj $pkg --live failed in $area ($(printf '%s' "$out" | head -n 2 | tr '\n' ' ')); the old checkout is at $dest, re-run that command from $area"
-  fi
-  echo "      DONE - geectl checkout $prj $pkg --live, from $area"
-  echo "VERDICT: ACTION - $prj/$pkg migrated; re-run with --checkout $area/$prj/$pkg to confirm"
+  [ -e "$d/.osc" ] && cannot "geectl adopt $d --live answered success but left $d/.osc in place"
+  echo "      DONE - geectl adopt $d --live"
+  echo "VERDICT: ACTION - $prj/$pkg migrated; re-run with --checkout $d to confirm"
   exit 1
 fi
 command -v jq >/dev/null 2>&1 || cannot "jq is not installed"
@@ -271,53 +266,33 @@ else
       imp="$(geectl config import-oscrc "${src[@]}" "$@" 2>/dev/null)"
       irc=$?
     }
-    report() { # report <dry|live>: one import's outcome line
-      local alias url set_user outcome
-      alias="$(jq -r '.alias // empty' <<<"$imp")"
-      url="$(jq -r '.apiurl // empty' <<<"$imp")"
-      outcome="$(jq -r '.outcome // empty' <<<"$imp")"
-      set_user="$(jq -r '.set_username // empty' <<<"$imp")"
-      if [ -z "$alias" ] || [ -z "$url" ]; then
-        cannot "geectl config import-oscrc answered no alias or URL"
-      fi
-      if [ "$1" = live ]; then
-        echo "b. instances:  DONE - imported $alias = $url ($outcome); the username stays in the environment: $set_user"
-      elif [ "$outcome" = already_present ]; then
-        echo "b. instances:  OK - $alias = $url already present"
-      else
-        echo "b. instances:  WOULD - import $alias = $url ($outcome); re-run with --live"
-        todo+=("import $alias with --live")
-      fi
+    report() { # report <dry|live>: one line per instance the import names
+      local alias url outcome set_user n=0
+      while IFS=$'\x1f' read -r alias url outcome set_user; do
+        if [ -z "$alias" ] || [ -z "$url" ]; then
+          cannot "geectl config import-oscrc answered no alias or URL"
+        fi
+        n=$((n + 1))
+        if [ "$1" = live ]; then
+          echo "b. instances:  DONE - imported $alias = $url ($outcome); the username stays in the environment: $set_user"
+        elif [ "$outcome" = already_present ]; then
+          echo "b. instances:  OK - $alias = $url already present"
+        else
+          echo "b. instances:  WOULD - import $alias = $url ($outcome); re-run with --live"
+          todo+=("import $alias with --live")
+        fi
+      done < <(jq -r '.imports[]? | [.alias // "", .apiurl // "", .outcome // "", .set_username // ""] | join("\u001f")' <<<"$imp" 2>/dev/null)
+      [ "$n" -gt 0 ] || cannot "geectl config import-oscrc answered no import"
     }
-    why() { jq -r '.error.context // .error.message // empty' <<<"$imp" 2>/dev/null; }
-    finish() { # finish [--apiurl URL]: after a good dry run, --live when asked
-      if [ "$live" = 1 ]; then
-        import "$@" --live
-        [ "$irc" = 0 ] || cannot "geectl config import-oscrc $* --live failed: $(why)"
-        report live
-      else
-        report dry
-      fi
-    }
+    why() { jq -r '.error.context // .error.message // .error.code // empty' <<<"$imp" 2>/dev/null; }
     import
-    if [ "$irc" = 0 ]; then
-      finish
+    [ "$irc" = 0 ] || cannot "geectl config import-oscrc failed: $(why)"
+    if [ "$live" = 1 ]; then
+      import --live
+      [ "$irc" = 0 ] || cannot "geectl config import-oscrc --live failed: $(why)"
+      report live
     else
-      ctx="$(jq -r '.error.context // empty' <<<"$imp" 2>/dev/null)"
-      code="$(jq -r '.error.code // empty' <<<"$imp" 2>/dev/null)"
-      if [ "$code" != config_error ] || [[ $ctx != *"pass --apiurl to pick one: "* ]]; then
-        cannot "geectl config import-oscrc failed: ${ctx:-${code:-rc $irc}}"
-      fi
-      urls="${ctx##*pick one: }"
-      echo "b. instances:  several logins in the oscrc, importing each: $urls"
-      # geectl joins the URLs with ", "; one per line, read on fd 3 so the
-      # imports cannot eat the list.
-      while IFS= read -r u <&3; do
-        [ -n "$u" ] || continue
-        import --apiurl "$u"
-        [ "$irc" = 0 ] || cannot "geectl config import-oscrc --apiurl $u failed: $(why)"
-        finish --apiurl "$u"
-      done 3< <(printf '%s\n' "${urls//, /$'\n'}")
+      report dry
     fi
     [ "$live" = 1 ] && show
   else
