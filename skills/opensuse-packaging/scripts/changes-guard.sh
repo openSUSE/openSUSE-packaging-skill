@@ -59,8 +59,8 @@
 # on top to carry the edit; the same references without a new entry fail.
 #
 # A malformed header of an OLDER entry may be repaired, and each repair is
-# printed (old -> new): `geectl commit` validates the whole file and refuses
-# one. The rule is geectl's (changelog/changes.rs parse_header), implemented
+# printed (old -> new): `geectl commit` refuses an old one with no time, no
+# " - " or a zone other than UTC, CET or CEST. The rule is geectl's (changelog/changes.rs parse_header), implemented
 # here, as no geectl leaf judges a single header:
 #   Day Mon DD HH:MM:SS UTC YYYY - author   (a real calendar date)
 # It passes only when the committed header fails that rule, the new one meets

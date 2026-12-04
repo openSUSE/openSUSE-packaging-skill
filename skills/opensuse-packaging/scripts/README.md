@@ -203,8 +203,9 @@ line(s) at end of file"), so trimming them is the only repair. A whitespace-only
 line anywhere else and the last line's own newline are content: removing one is red.
 
 **A malformed header of an older entry repaired** passes and is reported (`header repaired: <old>
--> <new>`): `geectl commit` validates the whole file and refuses it on one (geckonia/geectl#813).
-The rule is geectl's `parse_header`, implemented in the script, as no geectl leaf judges one header:
+-> <new>`). It is permitted, and required only where `geectl commit` refuses the old header: one
+with no time, no ` - ` or a zone other than `UTC`, `CET` or `CEST`; a `CET`/`CEST` one it commits
+as is. The rule is geectl's `parse_header`, implemented in the script, as no geectl leaf judges one header:
 `Day Mon DD HH:MM:SS UTC YYYY - author` with a real calendar date. It passes only when the committed
 header fails that rule, the new one meets it and the entry stays the same one: the new author text
 is the end of the old header byte for byte, with only date words before it; the old header holds

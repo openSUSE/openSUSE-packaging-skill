@@ -442,8 +442,8 @@ def haspkg(pkg):
     return 0 if pkg in names else 1
 
 def pkgmeta(prj, pkg, url, other):
-    # The current meta arrives as the meta JSON a geectl meta write
-    # prints; the new meta goes out as XML (geectl remote
+    # The current meta arrives as the package-meta JSON (geectl remote
+    # package-meta, or what a meta write prints); the new meta goes out as XML (geectl remote
     # set-package-meta --from-file reads the meta document). The
     # no-change check reads the name, the scmsync URL and the
     # build/disable flag for the other base: a matching scmsync with the
@@ -769,14 +769,13 @@ if [ "$mode" = remote ]; then
     4) ;;
     *) refuse "unparseable $gprj meta" ;;
   esac
-  # geectl remote package-meta is never asked about this package: its route
-  # keeps answering 404 for minutes once it has for a package not yet there.
-  # The listing says whether it exists, a meta write prints the meta it left.
+  # The listing says whether the package exists, and a meta write prints the
+  # meta it left; set-package-meta cannot create a package.
   title="$pkg at the tree under review"
   pkgs=$(geectl remote list-packages "$gprj" 2>&1) || refuse "cannot list the packages of $gprj: $(tail -1 <<<"$pkgs")"
   py haspkg "$pkg" <<<"$pkgs"; rc=$?
   case $rc in
-    0) cur=$(geectl remote set-package-meta --title "$title" "$gprj" "$pkg" --live 2>"$tmpd/err") \
+    0) cur=$(geectl remote package-meta "$gprj" "$pkg" 2>"$tmpd/err") \
          || refuse "cannot read the $gprj/$pkg meta: $(tail -1 "$tmpd/err")" ;;
     1) # set-package-meta rewrites an existing meta only
        geectl remote create-package --title "$title" --description "$title" --scmsync "$url" "$gprj" "$pkg" --live >/dev/null 2>"$tmpd/err" \

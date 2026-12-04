@@ -110,10 +110,10 @@ print(json.dumps({"name":sys.argv[2],"title":None,"description":None,"persons":[
 pre = sys.argv[1] + "/meta-pkg-" + sys.argv[2].replace(":", "_") + "-"
 print(json.dumps({"project": sys.argv[2], "packages": sorted(f[len(pre):] for f in glob.glob(pre + "*"))}))' "$FAKE" "$1" ;;
       package-meta)
-        # As live: once this read has answered 404 for a package, it keeps
-        # answering 404 for it after the package was created.
+        # As live with credentials: the authenticated route answers the
+        # package as it is now, even after an earlier 404 for it.
         f="$FAKE/meta-pkg-${1//:/_}-$2"
-        [ -f "$f" ] && [ ! -e "$FAKE/meta-404-${1//:/_}-$2" ] || { : > "$FAKE/meta-404-${1//:/_}-$2"; echo "not_found: package $1/$2 does not exist"; exit 3; }
+        [ -f "$f" ] || { echo "not_found: package $1/$2 does not exist"; exit 3; }
         python3 "$(dirname "$0")/meta2json.py" pkg "$f" ;;
       create-package)
         title=""; desc=""; scm=""; prj=""; pkg=""; live=""
@@ -878,6 +878,7 @@ check_ remote-pkg-meta "grep -qF '<scmsync>https://src.opensuse.org/$U/foo?track
 check_ remote-prj-meta "python3 -c 'import sys,xml.etree.ElementTree as E; r=E.parse(sys.argv[1]).getroot(); g={x.get(\"name\"):([(p.get(\"project\"),p.get(\"repository\")) for p in x.findall(\"path\")],[a.text for a in x.findall(\"arch\")]) for x in r.findall(\"repository\")}; a=[\"i586\",\"x86_64\",\"aarch64\"]; sys.exit(g!={\"leap-16.0\":([(\"openSUSE:Backports:SLE-16.0\",\"standard\")],a+[\"ppc64le\",\"s390x\"]),\"leap-16.1\":([(\"openSUSE:Backports:SLE-16.1\",\"standard\")],a)})' $PRJMETA"
 case_ remote-not-synced 3 "has no _scmsync.obsinfo yet" "bash $TG $C --remote"
 check_ remote-meta-not-rewritten "[ \"\$(calls '^geectl remote set-.*-meta --from-file')\" = 0 ] && [ \"\$(calls '^geectl remote create-package')\" = 0 ]"
+check_ remote-existing-meta-read-not-written "[ \"\$(calls '^geectl remote package-meta $GPRJ foo\$')\" = 1 ] && [ \"\$(calls '^geectl remote set-package-meta')\" = 0 ]"
 case_ remote-pr-meta-failed 2 "cannot read the openSUSE:Backports:SLE-16.0:PullRequest meta: Server returned an error: HTTP Error 503" \
   "FAKE_META_FAIL=1 bash $TG $C --remote"
 C2=$(fresh pushfail); (cd "$C2" && printf -- '- push\n' >> foo.changes && git commit -qam push)
@@ -912,11 +913,11 @@ case_ remote-pkg-write-noop 2 "VERDICT: REFUSED — $GPRJ/foo is not what was wr
   "FAKE_METAWRITE_NOOP=1 bash $TG $C --remote"
 cp "$work/pkgmeta.bak" "$PKGMETA"
 case_ remote-pkg-list-garbage 2 "unparseable package list of $GPRJ" "FAKE_LIST_GARBAGE=1 bash $TG $C --remote"
-# The public meta read answers 404 for minutes after it did once for a package
-# not yet there: a package created after such a read is still set up.
+# A package-meta read that answered 404 before the package existed does not
+# stop its creation.
 rm -f "$PKGMETA"; PATH="$work/bin:$PATH" geectl remote package-meta "$GPRJ" foo >/dev/null 2>&1
 case_ remote-pkg-created-after-404-read 3 "pointed $GPRJ/foo at $BR#${H:0:12}" "bash $TG $C --remote"
-check_ remote-pkg-created-after-404-read-meta "grep -qF '<scmsync>https://src.opensuse.org/$U/foo?trackingbranch=$BR#$H</scmsync>' $PKGMETA && grep -qF '<disable repository=\"leap-16.1\" />' $PKGMETA && ! PATH=$work/bin:\$PATH geectl remote package-meta $GPRJ foo >/dev/null 2>&1"
+check_ remote-pkg-created-after-404-read-meta "grep -qF '<scmsync>https://src.opensuse.org/$U/foo?trackingbranch=$BR#$H</scmsync>' $PKGMETA && grep -qF '<disable repository=\"leap-16.1\" />' $PKGMETA"
 # An existing meta that drifted is put back.
 sed -i 's/openSUSE:Backports:SLE-16.0/openSUSE:Leap:16.0/' "$PRJMETA"
 case_ remote-prj-path-repaired 3 "set up $GPRJ (leap-16.0, leap-16.1)" "bash $TG $C --remote"

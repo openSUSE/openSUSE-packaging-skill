@@ -157,8 +157,8 @@ something the others structurally cannot:
    committed `.changes` is still an exact byte-suffix of the new file (insertion-only). This is not
    hypothetical — a fan-out agent folded a standalone prior entry into its own new entry, deleting
    that entry's separator+date header.
-   **A malformed header in an old entry is repaired when met** (`geectl commit` refuses the whole
-   file on it): the guard passes a change of that header line alone and prints it — see
+   **A malformed header in an old entry may be repaired when met** (`geectl commit` still refuses
+   an old one with no time or no ` - `): the guard passes a change of that header line alone and prints it — see
    `references/changelog-rules.md` "Sanctioned exception 2" for what may change. An order finding
    is not repaired this way. Every red guard is a real defect, not a case for overriding.
 5. **`scripts/changes-patches.sh`** — factory-auto's patch-mention rule, ported: every patch added or
