@@ -160,6 +160,21 @@ GEETL_PR_ACT = Rx(
 )
 
 
+# geectl's PR create in program text; its OBS arm (--target-project) files a request.
+GEETL_SUBMIT = Rx(
+    rf"\bgeectl[\"']?{WOPTS}{WSEP}pull-request[\"']?{WOPTS}{WSEP}submit(?![-\w])"
+)
+
+
+def geectl_pool_create(ln, ctx, cwd):
+    """A geectl pull-request submit in program text on pool or an unnamed repo."""
+    return bool(
+        GEETL_SUBMIT.search(ln)
+        and "--target-project" not in ln
+        and pool_or_unknown(ln, ctx, cwd, cmd=True)
+    )
+
+
 def geectl_act(m):
     """(noun, verb) of a GEETL_PR_ACT match."""
     return (m.group(1), m.group(2)) if m.group(1) else (m.group(3), m.group(4))
@@ -1440,6 +1455,10 @@ def tool_rules(ln, ctx, cwd, argv=False):
                 f"a geectl {noun} {verb} in program code",
                 "merge" if verb in ("merge", "approve") else "act-geectl",
             )
+        if geectl_pool_create(ln, ctx, cwd):
+            block(
+                "create-geectl", "a geectl PR submit on a pool (or unnamed) repository"
+            )
     if TEA_API.search(ln) and "pulls" in ln and TEA_WRITE.search(ln):
         if pool_or_unknown(ln, ctx, cwd, cmd=True):
             block("create-tea-api", "a tea api write to pool pulls")
@@ -2142,6 +2161,19 @@ def geectl_push(run, ctx, cwd):
     if leaf != "push" or "--live" not in {k for k, _ in geectl_args(leaf, args)[0]}:
         return
     git_command(["git", "push", "--force-with-lease", "origin", "HEAD"], ctx, cwd)
+
+
+def geectl_pool_submit(run, ctx, cwd):
+    """pull-request submit on its Gitea arm, live or not, on pool or a repo the
+    guard cannot read: --repo, else the clone's remotes, as a tea PR create."""
+    leaf, args = geectl_sub(run)
+    if leaf != "pull-request submit":
+        return
+    keys = {k for k, _ in geectl_args(leaf, args)[0]}
+    if "--target-project" in keys and "--repo" not in keys:
+        return
+    if pool_or_unknown(" ".join(geectl_without_message(run)), ctx, cwd, cmd=True):
+        block("create-geectl", "a geectl PR submit on a pool (or unnamed) repository")
 
 
 def geectl_submit_as_file(run, ctx, cwd):
@@ -8586,6 +8618,7 @@ def one_command(argv, redirs, stdin, ctx, cwd, depth, lit=(None, None)):
         gparts = git_command(run, ctx, here, lrun, before)
     elif name == "geectl":
         geectl_push(run, ctx, here)
+        geectl_pool_submit(run, ctx, here)
         filed = geectl_submit_as_file(run, ctx, here)
         for one, lone in [(run, lrun)] + ([(filed, None)] if filed else []):
             geectl_prefetch(one, ctx, here)
@@ -9367,6 +9400,8 @@ def check_write(path, content, ctx):
                 )
             if TEA_CREATE.search(ln) and pool_or_unknown(ln, ctx, ctx.cwd, cmd=True):
                 block("create-tea", "a script running a tea PR create on pool")
+            if geectl_pool_create(ln, ctx, ctx.cwd):
+                block("create-geectl", "a script running a geectl PR submit on pool")
         lines = norm_urls(lines)
         if (
             DO_MERGE.search(lines)
