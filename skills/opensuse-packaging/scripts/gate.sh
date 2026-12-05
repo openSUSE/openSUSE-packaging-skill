@@ -18,7 +18,7 @@
 #                [--git-base REF] [--build-log FILE] [--cleaner-deviation REASON]
 #                [--no-entry REASON] [--full]
 #        gate.sh [DIR] --review FILE
-#        gate.sh [DIR] --obs-build [--repos REGEX] [--arches REGEX]
+#        gate.sh [DIR] --obs-build [--repos REGEX] [--arches REGEX] [--target PRJ[/PKG]]
 #   DIR          package checkout (default .)
 #   --entries N  entries the submission adds vs the target (`geectl changelog
 #                validate` and changes-patches, default 1); a header or order
@@ -86,7 +86,17 @@
 #                and this re-reads each PRE-EXISTING one: only the origin's
 #                same code is (unresolvable: the same missing capability names,
 #                version tokens and wording aside; the same detail on a
-#                repo/arch --repos or --arches names), else red; it records its
+#                repo/arch --repos or --arches names), else red. A red geectl
+#                leaves is compared too, with the link origin, else the stamp's
+#                target when another package, else --target: the same code
+#                there is PRE-EXISTING, so is a red on a repo/arch the
+#                reference has never built on (no succeeded job in its history;
+#                an unreadable history stays red), and one on a repo it lacks
+#                (Factory has no Leap 16) when the stamp names a devel project
+#                that has it too; one the reference disables is not judged.
+#                Never excused: a repo/arch the reference builds green, one
+#                --repos or --arches names, a name the change adds. With every
+#                red excused, the build results are judged whole. It records a
 #                GREEN verdict in the stamp, after build-summary.sh reads each
 #                green log GREEN. A red build drops the tree's recorded build.
 #                The stamp records the repos judged, the green ones --repos
@@ -95,6 +105,10 @@
 #   --repos REGEX  with --obs-build: also judge the repos whose name matches
 #                (re.search), when the user says another target matters
 #   --arches REGEX  with --obs-build: also judge the arches that match
+#   --target PRJ[/PKG]  with --obs-build: the package a red is compared with when
+#                the checkout has no link and its stamp names no other
+#                package (a branch whose _link was removed); another
+#                project than the checkout's
 # Parsing a spec runs its %(...), Lua and the files it includes as you, and %prep
 # runs the package's code. Both run in a sandbox of /usr/bin/bwrap: no network,
 # only /usr and /etc of the host, HOME=/tmp/home, the checkout read-only, a
@@ -735,6 +749,9 @@ def geectl_run(args, out=None):
     if p.returncode:
         return None, (p.stderr.strip().splitlines() or ["geectl exited %d" % p.returncode])[-1][:160]
     return ("" if out else p.stdout), None
+# OBS build results codes: what is not built here, and what is still on its way
+SKIPPED = {"disabled", "excluded"}
+WAITING = {"scheduled", "building", "blocked", "finished", "signing", "dispatching"}
 REDS = {"failed", "unresolvable", "broken"}
 MISSING = re.compile(r"nothing provides\s+(\S+?)(?:,|\s|$)")
 
@@ -752,6 +769,35 @@ def same_red(code, mine, there, theirs, named):
     names, or the same detail where the user named the repo/arch."""
     return code in REDS and there == code and (
         code != "unresolvable" or (mine or "") == (theirs or "") or not named and same_missing(mine, theirs))
+
+
+class Unreadable(Exception):
+    """A read the verdict cannot do without: never a verdict of its own."""
+
+
+def link_bound(prj, pkg, origin):
+    """The newest commit time a linked package's expanded sources can depend
+    on: the link's own last commit, or the target's too when the link follows
+    it (no rev pin in its _link). None when it cannot be told."""
+    def log_time(p, k):
+        text, _ = geectl_run(["remote", "package-log", p, k, "--limit", "1"])
+        try:
+            entries = json.loads(text).get("entries", []) if text else []
+            return int(entries[0].get("time") or 0) if entries else 0
+        except (ValueError, TypeError, AttributeError):
+            return 0
+    link_time = log_time(prj, pkg)
+    text, _ = geectl_run(["remote", "cat", prj, pkg, "_link", "--format", "text"])
+    pin = None
+    if text:
+        m = re.search(r"<link\b[^>]*>", text)
+        if m:
+            mm = re.search(r'\brev="([^"]*)"', m.group(0))
+            pin = mm.group(1) if mm else None
+    if pin:
+        return link_time or None
+    bound = max(link_time, log_time(origin[0], origin[1]))
+    return bound or None
 
 
 def cell(label):
@@ -782,12 +828,12 @@ def details(res, pkg):
     return out
 
 
-def obsbuild(path, d, prj, pkg, tmp, outdir, summary, repos="", arches=""):
-    # a thin recorder over `geectl build verdict`: the leaf judges the build
-    # (the judged scope, PRE-EXISTING against the link origin, PENDING, the
-    # event-bus wake-up); this records its GREEN verdict in the stamp, after
-    # build-summary.sh reads each green log GREEN, and nothing else.
-    # _obs_scope.py still describes the judged scope, for the stamp's
+def obsbuild(path, d, prj, pkg, tmp, outdir, summary, repos="", arches="", given=""):
+    # a recorder over `geectl build verdict`: the leaf judges the build (the
+    # judged scope, PENDING, the event-bus wake-up); this re-reads each red it
+    # excused or left against the references below, and records a GREEN verdict
+    # in the stamp after build-summary.sh reads each green log GREEN.
+    # _obs_scope.py describes the judged scope, for the stamp's
     # factory/others/added and the link origin.
     sys.path.insert(0, os.path.dirname(os.path.abspath(summary)))
     import _obs_scope as scope
@@ -831,7 +877,8 @@ def obsbuild(path, d, prj, pkg, tmp, outdir, summary, repos="", arches=""):
         print("VERDICT: UNKNOWN — cannot read the link of %s: %s" % (who, err or "unparseable"))
         return 1
     origin = scope.origin(target, pkg)
-    if origin:
+    linked = bool(origin)
+    if linked:
         srcmd5 = None
     tprj = (st.get("target") or "").split("/")[0]
     leap = not (tprj == "openSUSE:Factory" or tprj.startswith("openSUSE:Factory:"))
@@ -885,42 +932,294 @@ def obsbuild(path, d, prj, pkg, tmp, outdir, summary, repos="", arches=""):
     green = [g for g in payload.get("green") or [] if isinstance(g, str)]
     pre = ["%s %s" % (e.get("label"), e.get("code"))
            for e in payload.get("pre_existing") or [] if isinstance(e, dict)]
-    if verdict == "FAILED":
-        reds = ", ".join("%s %s" % (e.get("label"), e.get("code"))
-                         for e in payload.get("red") or [] if isinstance(e, dict))
-        return red(reds + ("; PRE-EXISTING: " + ", ".join(pre) if pre else ""))
-    # geectl calls any red the link origin has at that repo/arch pre-existing;
-    # only the same code is (unresolvable: the same missing names, the same
-    # detail on a repo/arch --repos or --arches names)
-    pre_cells = [e for e in payload.get("pre_existing") or [] if isinstance(e, dict)]
-    if pre_cells:
-        if not origin:
-            return red("PRE-EXISTING with no link origin to compare with: " + ", ".join(pre))
-        mres, err = results_of(prj, pkg)
-        if mres is None:
+    if verdict in ("QUEUED-STUCK", "BLOCKED-UPSTREAM"):
+        print("VERDICT: %s — %s: %s; never file, the recorded build stays" % (verdict, who, line))
+        return 1
+    if verdict not in ("GREEN", "PENDING", "FAILED"):
+        return unknown("the build verdict of %s is %s: %s" % (who, verdict, line))
+
+    # A red is compared with the link origin, else with the stamp's target when
+    # that is another package, else with --target; one on a repo the reference
+    # lacks (Factory has no Leap 16 repos) with the devel project the stamp names.
+    ref = origin
+    if not ref:
+        tp, _, tk = (st.get("target") or "").partition("/")
+        if tp and (tp, tk or pkg) != (prj, pkg):
+            ref = (tp, tk or pkg)
+    if given and ref:
+        print("note: --target %s is not consulted: the reds are compared with %s/%s, the %s"
+              % (given, ref[0], ref[1], "link origin" if origin else "stamp's target"))
+    elif given:
+        tp, _, tk = given.partition("/")
+        ref = (tp, tk or pkg)
+    dtp, _, dtk = (st.get("target") or "").partition("/")
+    devel = (dtp, dtk or pkg) if ref and dtp and not re.match(r"(openSUSE|SUSE):", dtp) \
+        and (dtp, dtk or pkg) not in (ref, (prj, pkg)) else None
+    reads, jobs = {}, {}
+
+    def read(rprj, rpkg, what):
+        """(codes, details) of rprj/rpkg: a failed read of this package or of
+        the link origin is Unreadable, of another reference excuses nothing."""
+        if (rprj, rpkg) not in reads:
+            res, err = results_of(rprj, rpkg)
+            if res is None:
+                if what is None:
+                    raise Unreadable("cannot read the build results of %s: %s" % (who, err))
+                if what == "link origin":
+                    raise Unreadable("cannot read the build results of %s/%s, the link origin: %s" % (rprj, rpkg, err))
+                print("note: cannot read the build results of %s/%s, the %s: %s; no red is excused%s"
+                      % (rprj, rpkg, what, err, " by it" if what == "devel project" else ""))
+                res = {}
+            reads[(rprj, rpkg)] = (scope.codes(res, rpkg), details(res, rpkg))
+        return reads[(rprj, rpkg)]
+
+    def reference_for(k):
+        """(project, package, codes, details) the red at k is judged against."""
+        rcodes, rdet = read(ref[0], ref[1], "link origin" if origin else "target")
+        if k in rcodes or not devel:
+            return ref[0], ref[1], rcodes, rdet
+        return (devel[0], devel[1]) + read(devel[0], devel[1], "devel project")
+
+    def never_built(rprj, rpkg, repo, arch, flavor):
+        """True when rprj's job history of rpkg on repo/arch holds no succeeded
+        build, False when it holds one, None when it cannot be read."""
+        key = (rprj, rpkg + flavor, repo, arch)
+        if key not in jobs:
+            text, err = geectl_run(["build", "job-history", rprj, repo, arch, "--package", rpkg + flavor,
+                                    "--code", "succeeded", "--limit", "1"])
+            try:
+                got = json.loads(text).get("entries", []) if text else None
+            except (ValueError, AttributeError):
+                got = None
+            if got is None:
+                print("note: cannot read the job history of %s/%s on %s/%s: %s; no red is excused by it"
+                      % (rprj, rpkg + flavor, repo, arch, err or "unparseable"))
+            jobs[key] = None if got is None else not got
+        return jobs[key]
+
+    def excuse(label, code):
+        """Why the red at label is not this change's: ("off", project, code) where
+        the reference does not build it, ("pre", project, "") for the reference's
+        same red, ("pre", project, label) where it never built; None: red."""
+        if not ref or code not in REDS:
+            return None
+        k = cell(label)
+        rprj, rpkg, rcodes, rdet = reference_for(k)
+        there = rcodes.get(k)
+        named = bool(extra and extra.search(k[0]) or wide and wide.search(k[1]))
+        if there in scope.OFF:
+            return "off", rprj, there
+        if there == code and (code != "unresolvable"
+                              or same_red(code, read(prj, pkg, None)[1].get(k), there, rdet.get(k), named)):
+            return "pre", rprj, ""
+        if not named and there not in (None, "succeeded") and never_built(rprj, rpkg, k[0], k[1], k[2]):
+            return "pre", rprj, label
+        return None
+
+    def pre_notes(pre, src_of):
+        for rprj in dict.fromkeys(p for p, w in src_of.values() if not w):
+            print("note: PRE-EXISTING, red in %s too (reported, not red): %s"
+                  % (rprj, ", ".join(e for e in pre if src_of[e] == (rprj, ""))))
+        for e in pre:
+            if src_of[e][1]:
+                print("note: PRE-EXISTING, never built in %s on %s" % src_of[e])
+
+    def record(done, judged, factory, others, added, pre, built_srcmd5):
+        cur = load(path)  # as it is now: a review recorded meanwhile stays
+        if not cur or cur.get("verdict") != "GREEN" or cur.get("tree") != t:
+            print("VERDICT: UNKNOWN — the stamp of %s changed during the run: rerun --obs-build" % who)
+            return 1
+        cur["build"] = {"verdict": "GREEN", "kind": "obs", "srcmd5": srcmd5 or built_srcmd5, "builds": done,
+                        "repos": sorted(judged), "factory": factory, "others": sorted(others),
+                        "added": sorted(added), "preexisting": pre, "time": now()}
+        save(path, cur)
+        shown = ", ".join(done[:6]) + (" +%d more" % (len(done) - 6) if len(done) > 6 else "")
+        pe = "; PRE-EXISTING: %s" % ", ".join(pre) if pre else ""
+        print("VERDICT: GREEN — OBS build of tree %s recorded: sources %s, %s%s (summaries: %s)"
+              % (t[:12], (srcmd5 or built_srcmd5 or "?")[:12], shown, pe, outdir))
+        return 0
+
+    def rejudge():
+        """The verdict over the build results, every judged repo/arch/flavor
+        green from the current sources, or excused as above."""
+        res, err = results_of(prj, pkg)
+        if res is None:
             return unknown("cannot read the build results of %s: %s" % (who, err))
-        ores, err = results_of(*origin)
-        if ores is None:
-            return unknown("cannot read the build results of %s/%s, the link origin: %s" % (origin[0], origin[1], err))
-        mdet, theirs, tdet = details(mres, pkg), scope.codes(ores, origin[1]), details(ores, origin[1])
-        bad = []
-        for e in pre_cells:
-            k = cell(e.get("label") or "")
-            named = bool(extra and extra.search(k[0]) or wide and wide.search(k[1]))
-            if not same_red(e.get("code"), mdet.get(k), theirs.get(k), tdet.get(k), named):
-                bad.append("%s %s" % (e.get("label"), e.get("code")))
+        theirs = read(ref[0], ref[1], "link origin" if origin else "target")[0]
+        entries, notes = [], []
+        for r in res.get("results", []):
+            repo, arch = r.get("repository") or "", r.get("arch") or ""
+            fac = scope.factory(prj, repo)
+            inside = scope.judged(prj, repo, arch, leap, extra, wide)
+            for s in r.get("statuses", []):
+                name = s.get("package") or ""
+                if name != pkg and not name.startswith(pkg + ":"):
+                    continue
+                label = "%s/%s%s" % (repo, arch, name[len(pkg):])
+                code = s.get("code") or ""
+                state = "dirty" if r.get("dirty") is True else code or "no code"
+                if code in SKIPPED:
+                    continue
+                if not inside:
+                    notes.append("%s %s" % (label, state))
+                    continue
+                entries.append((repo, arch, name, label, code, state, fac))
+        rows, bad, odd, waiting, pre, judged = [], [], [], [], [], set()
+        src_of = {}   # a PRE-EXISTING entry: the project that has it too, and where it never built
+        for repo, arch, name, label, code, state, fac in entries:
+            how = excuse(label, code) if code in REDS else None
+            there = theirs.get((repo, arch, name[len(pkg):]))
+            if how and how[0] == "off" or not how and there in scope.OFF:
+                notes.append("%s %s (%s in %s)" % (label, state, how[2] if how else there, how[1] if how else ref[0]))
+                continue
+            judged.add(repo)
+            if state == "dirty" or code in WAITING:
+                waiting.append("%s %s" % (label, state))
+            elif how and code == "failed":
+                rows.append((repo, arch, name, label, fac, how[1:]))
+            elif how:
+                pre.append("%s %s" % (label, code))
+                src_of[pre[-1]] = how[1:]
+            elif code in ("succeeded", "failed"):
+                rows.append((repo, arch, name, label, fac, None))
+            elif code in REDS:
+                bad.append("%s %s" % (label, code))
+            else:
+                odd.append("%s %s" % (label, state))
+        if notes:
+            print("note: not judged (--repos/--arches REGEX judges one): %s"
+                  % (", ".join(notes[:8]) + (" +%d more" % (len(notes) - 8) if len(notes) > 8 else "")))
+        if not judged:
+            return unknown("no Tumbleweed or Leap 16 repo builds it on x86_64 or aarch64; pass --repos/--arches REGEX for the ones that matter")
         if bad:
             return red(", ".join(bad))
-        print("note: PRE-EXISTING, red in %s too (reported, not red): %s" % (origin[0], ", ".join(pre)))
+        if odd:
+            return unknown("states the gate cannot judge: " + ", ".join(odd[:6]))
+        os.makedirs(outdir, exist_ok=True)
+        # factory: a Tumbleweed build succeeded; added: a green repo only --repos brought in
+        reds, older, done, others, added, factory = [], [], [], set(), set(), False
+        bound = link_bound(prj, pkg, origin) if linked else None
+        built_srcmd5 = None
+        for repo, arch, name, label, fac, red_there in rows:
+            logf = os.path.join(tmp, "%s-%s-%s.log" % (repo, arch, name.replace(":", "_")))
+            with open(logf, "w", encoding="utf-8") as fh:
+                _, err = geectl_run(["build", "build-log", prj, name, repo, arch, "--format", "text"], out=fh)
+            if err:
+                return unknown("cannot read the build log of %s: %s" % (label, err))
+            with open(logf, encoding="utf-8", errors="replace") as fh:
+                m = next((m for m in (SRCMD5.search(ln) for _, ln in zip(range(400), fh)) if m), None)
+            if not m:
+                older.append("%s on unknown sources" % label)
+                continue
+            if not linked:
+                if m.group(1) != srcmd5:
+                    older.append("%s on %s" % (label, m.group(1)[:12]))
+                    continue
+            else:
+                # the log's srcmd5 is the expanded one: the job counts as current
+                # when it started after the newest commit the link's sources can
+                # depend on (see link_bound)
+                if bound is None:
+                    return unknown("cannot tell the newest commit the link's sources depend on")
+                jtext, jerr = geectl_run(["build", "job-history", prj, repo, arch, "--package", name, "--limit", "1"])
+                try:
+                    jentries = json.loads(jtext).get("entries", []) if jtext else []
+                except ValueError:
+                    jentries = []
+                job = jentries[0] if jentries else None
+                if jerr or job is None:
+                    return unknown("cannot read the build job of %s: %s" % (label, jerr or "no job recorded"))
+                if (job.get("srcmd5") or "") != m.group(1):
+                    older.append("%s on %s" % (label, m.group(1)[:12]))
+                    continue
+                try:
+                    started = int(job.get("starttime") or 0)
+                except (TypeError, ValueError):
+                    started = 0
+                if not started:
+                    return unknown("the build job of %s has no start time" % label)
+                if started <= bound:
+                    older.append("%s on older sources" % label)
+                    continue
+            if built_srcmd5 is None:
+                built_srcmd5 = m.group(1)
+            if red_there:
+                pre.append("%s failed" % label)
+                src_of[pre[-1]] = red_there
+                continue
+            p = subprocess.run([summary, logf], capture_output=True, text=True, cwd=d)
+            with open(os.path.join(outdir, label.replace("/", "-").replace(":", "_") + ".txt"), "w", encoding="utf-8") as fh:
+                fh.write(p.stdout + p.stderr)
+            if p.returncode:
+                v = next((ln[len("### VERDICT: "):] for ln in p.stdout.splitlines() if ln.startswith("### VERDICT: ")), "no verdict")
+                reds.append("%s %s" % (label, v))
+            else:
+                done.append(label)
+                if fac:
+                    factory = True
+                else:
+                    others.add(repo)
+                    if not (leap and scope.LEAP16_REPO.fullmatch(repo)):
+                        added.add(repo)
+        pre_notes(pre, src_of)
+        if reds:
+            return red("build-summary.sh: %s (summaries: %s)" % ("; ".join(reds), outdir))
+        # Every judged repo/arch/flavor must be green from the current sources:
+        # one green build with the rest still building is not the evidence.
+        if waiting or older:
+            why = []
+            if waiting:
+                why.append(", ".join(waiting[:6]) + (" +%d more" % (len(waiting) - 6) if len(waiting) > 6 else ""))
+            if older:
+                why.append("built from older sources: " + ", ".join(older[:6]) + (" +%d more" % (len(older) - 6) if len(older) > 6 else ""))
+            if done:
+                why.append("green so far: " + ", ".join(done[:6]) + (" +%d more" % (len(done) - 6) if len(done) > 6 else ""))
+            return pending("; ".join(why))
+        if not done:
+            return unknown("no judged build succeeded, only reds %s has too" % ref[0])
+        return record(done, judged, factory, others, added, pre, built_srcmd5)
+
+    try:
+        if verdict == "FAILED":
+            # a red geectl left may be one the references above excuse; the
+            # payload then lists no green build, and leaves a failed build beside
+            # an unresolvable one unjudged: the build results are judged whole
+            reds = ["%s %s" % (e.get("label"), e.get("code"))
+                    for e in payload.get("red") or [] if isinstance(e, dict)
+                    if not excuse(e.get("label") or "", e.get("code"))]
+            if reds or not ref:
+                return red(", ".join(reds or ["%s %s" % (e.get("label"), e.get("code"))
+                                              for e in payload.get("red") or [] if isinstance(e, dict)])
+                           + ("; PRE-EXISTING: " + ", ".join(pre) if pre else ""))
+            return rejudge()
+        # geectl calls any red the link origin has at that repo/arch
+        # pre-existing: only the same code is (unresolvable: the same missing
+        # names, the same detail on a repo/arch --repos or --arches names), or
+        # one where the reference never built
+        bad, src_of, off = [], {}, []
+        for e in payload.get("pre_existing") or []:
+            if not isinstance(e, dict):
+                continue
+            how = excuse(e.get("label") or "", e.get("code"))
+            entry = "%s %s" % (e.get("label"), e.get("code"))
+            if how is None:
+                bad.append(entry)
+            elif how[0] == "off":
+                off.append("%s (%s in %s)" % (entry, how[2], how[1]))
+            else:
+                src_of[entry] = how[1:]
+    except Unreadable as e:
+        return unknown(str(e))
+    if bad:
+        return red(", ".join(bad))
+    pre = [e for e in pre if e in src_of]
+    if off:
+        print("note: not judged: %s" % ", ".join(off))
+    pre_notes(pre, src_of)
     if verdict == "PENDING":
         why = "; ".join("%s %s" % (e.get("label"), e.get("state"))
                         for e in payload.get("pending") or [] if isinstance(e, dict))
         return pending(why or line)
-    if verdict in ("QUEUED-STUCK", "BLOCKED-UPSTREAM"):
-        print("VERDICT: %s — %s: %s; never file, the recorded build stays" % (verdict, who, line))
-        return 1
-    if verdict != "GREEN":
-        return unknown("the build verdict of %s is %s: %s" % (who, verdict, line))
     # geectl calls one green build GREEN with the rest still building or built
     # from older sources: every judged build must be green from the current ones
     waits = ["%s %s" % (e.get("label"), e.get("state"))
@@ -968,23 +1267,11 @@ def obsbuild(path, d, prj, pkg, tmp, outdir, summary, repos="", arches=""):
         for e in payload.get(kind) or []:
             if isinstance(e, dict) and e.get("label"):
                 judged.add(e["label"].partition("/")[0])
-    cur = load(path)  # as it is now: a review recorded meanwhile stays
-    if not cur or cur.get("verdict") != "GREEN" or cur.get("tree") != t:
-        print("VERDICT: UNKNOWN — the stamp of %s changed during the run: rerun --obs-build" % who)
-        return 1
-    cur["build"] = {"verdict": "GREEN", "kind": "obs", "srcmd5": srcmd5 or built_srcmd5, "builds": done,
-                    "repos": sorted(judged), "factory": factory, "others": sorted(others),
-                    "added": sorted(added), "preexisting": pre, "time": now()}
-    save(path, cur)
-    shown = ", ".join(done[:6]) + (" +%d more" % (len(done) - 6) if len(done) > 6 else "")
-    pe = "; PRE-EXISTING: %s" % ", ".join(pre) if pre else ""
     not_judged = ["%s %s" % (e.get("label"), e.get("code"))
                   for e in payload.get("not_judged") or [] if isinstance(e, dict)]
     if not_judged:
         print("note: not judged: %s" % ", ".join(not_judged[:8]))
-    print("VERDICT: GREEN — OBS build of tree %s recorded: sources %s, %s%s (summaries: %s)"
-          % (t[:12], (srcmd5 or built_srcmd5 or "?")[:12], shown, pe, outdir))
-    return 0
+    return record(done, judged, factory, others, added, pre, built_srcmd5)
 
 
 COPY = re.compile(r"^#\s*Copyright\b(.*)$", re.I)
@@ -2011,8 +2298,8 @@ while [ $# -gt 0 ]; do
   esac
 done
 [ -z "$review" ] || { [ "$nopts" = 0 ] && [ -z "$target" ]; } || { echo "gate.sh: --review records a verdict and runs no gate: it takes DIR only" >&2; exit 2; }
-[ "$obsbuild" = 0 ] || { [ -z "$review" ] && [ "$nopts" = 0 ] && [ -z "$target" ]; } \
-  || { echo "gate.sh: --obs-build records OBS's build and runs no gate: it takes DIR, --repos and --arches only" >&2; exit 2; }
+[ "$obsbuild" = 0 ] || { [ -z "$review" ] && [ "$nopts" = 0 ]; } \
+  || { echo "gate.sh: --obs-build records OBS's build and runs no gate: it takes DIR, --repos, --arches and --target only" >&2; exit 2; }
 [ -z "$repos$arches" ] || [ "$obsbuild" = 1 ] || { echo "gate.sh: --repos and --arches go with --obs-build" >&2; exit 2; }
 cd -P -- "$dir" || exit 2
 # Anywhere else source_validator reports rc=0 over nothing: a green piece of a
@@ -2040,10 +2327,11 @@ if [ -n "$review" ]; then
 fi
 if [ "$obsbuild" = 1 ]; then
   [ -n "$stampf" ] || { echo "gate.sh: --obs-build needs a geectl working copy" >&2; exit 2; }
+  [ "${target%%/*}" != "$own" ] || { echo "gate.sh: --obs-build --target names the project being judged: a red is compared with another project's build" >&2; exit 2; }
   # the logs go under /var/tmp, not the /tmp tmpfs; the summaries stay with the gate's output
   dl=$(mktemp -d -p /var/tmp "gate-obs-$pkg.XXXXXX") || { echo "VERDICT: UNKNOWN — no scratch directory under /var/tmp"; exit 1; }
   sums="${TMPDIR:-/tmp}/gate-$pkg/obs-build"; rm -rf "$sums"
-  py obsbuild "$stampf" . "$own" "$pkg" "$dl" "$sums" "$HERE/build-summary.sh" "$repos" "$arches"; rc=$?
+  py obsbuild "$stampf" . "$own" "$pkg" "$dl" "$sums" "$HERE/build-summary.sh" "$repos" "$arches" "$target"; rc=$?
   rm -rf "$dl"; exit $rc
 fi
 log="${TMPDIR:-/tmp}/gate-$pkg"; rm -rf "$log"; mkdir -p "$log"
