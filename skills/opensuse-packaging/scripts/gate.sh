@@ -846,6 +846,13 @@ def obsbuild(path, d, prj, pkg, tmp, outdir, summary, repos="", arches=""):
         return 1
     if verdict != "GREEN":
         return unknown("the build verdict of %s is %s: %s" % (who, verdict, line))
+    # geectl calls one green build GREEN with the rest still building or built
+    # from older sources: every judged build must be green from the current ones
+    waits = ["%s %s" % (e.get("label"), e.get("state"))
+             for e in payload.get("pending") or [] if isinstance(e, dict)]
+    if waits:
+        return pending(", ".join(waits[:6]) + (" +%d more" % (len(waits) - 6) if len(waits) > 6 else "")
+                       + ("; green so far: " + ", ".join(green[:6]) if green else ""))
     if not green:
         return unknown("no judged build succeeded")
     os.makedirs(outdir, exist_ok=True)
