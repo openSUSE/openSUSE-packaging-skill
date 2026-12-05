@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Upstream releases a new .changes entry skips, or describes a second time.
+"""Versions the new .changes entries describe again, or a checkout older than its target.
 
   changes-range.py [DIR] [--target PRJ[/PKG] | --base DIR] [--git-base REF]
   DIR         package checkout (default .)
@@ -11,21 +11,10 @@
               upstream tracking branch)
 
 The old version is the target's spec Version, the new one the checkout's. The
-releases strictly between them come from the source the spec names: Source0's
-registry (PyPI, npm, crates.io) or forge, else URL:'s forge, else the
-_service obs_scm url. GitHub counts its releases and the version tags that
-have no release object, GitLab its tags. Not counted: drafts, yanked versions,
-pre-releases (rc, alpha, beta, dev; on npm and crates.io any semver "-" part,
-15.0.0-canary.1; on GitHub and GitLab a version that is not a plain number,
-v2.0.0rc1), tags outside the Source0 or obs_scm revision tag scheme, a release
-published after the new one (another branch; a bare GitHub tag has no date),
-and one GitHub flags as a pre-release unless the old or new version is flagged
-too (the package is on that track). A packaged pre-release sorts before its
-release: 1.3.0~rc1 -> 1.3.0 crosses nothing.
+upstream releases the bump crosses are `geectl changelog validate` (V13),
+not this script: this one checks only the headings the new entries carry
+against the target's .changes.
 
-  MISSING: V   a release between them that no version heading of the new
-               entries names (a line starting with V or "Update to", wrapped
-               lines included: "- Update to 1.3 (with 1.2.4):", "  * 1.2.4: ...")
   REPEATED: V  a version the new entries describe (a line that starts with it,
                or with "Update to V") and the target's .changes already does
   OLDER: V     the checkout's version is older than the target's (a stale
@@ -34,17 +23,14 @@ release: 1.3.0~rc1 -> 1.3.0 crosses nothing.
 The new entries are the checkout's entries above the first one whose header
 line (date and author) the target's .changes has; when the version moved and
 none is new, the top entry was amended in place and is the new one. A lookup
-that fails is UNKNOWN, never clean; findings that need no lookup are printed
-all the same.
+that fails is UNKNOWN, never clean.
 
 Exit: 0 clean, or nothing to compare (no version change, a new package) ·
-1 findings · 2 usage, or no verdict (a lookup failed, no upstream to ask, the
-new version is no upstream release, a snapshot version)
+1 findings · 2 usage, or no verdict (a lookup failed)
 """
 
 import argparse
 import builtins
-import http.client
 import json
 import os
 import re
@@ -82,19 +68,10 @@ HEADING = re.compile(
     + r"\]?(?=[ \t]*(?::|\(|,|$|[ \t]-[ \t]|[ \t]\u2014[ \t]))",
     re.I | re.M,
 )
-# a version: 0.9.98 or v0.9.98, not inside 10.9.98, 0.9.981, x0.9.98, 0.9.98rc1
-# or a date (2026-02-01 names neither 2 nor 1)
-MENTION = re.compile(r"(?<![\w.-])v?(\d+(?:\.\d+)*)(?!\w|\.\d|-\d)")
 # what follows the numbers of a pre-release: 1.3.0~rc1, 15.0.0-canary.1, 2.0rc1
 PRE = re.compile(
     r"[-~]|[._]?(?:a|b|c|rc|alpha|beta|pre|preview|dev)\d*(?:$|[.+])", re.I
 )
-# a line that starts with a version, at any indentation (pasted NEWS headings
-# such as "  4.0.7 (released ...)"): the versions it names, wrapped lines
-# included, are the ones the entry covers ("stop a running 0.8.6 daemon"
-# covers nothing)
-LEAD = re.compile(r"^[ \t]*(?:[-*+][ \t]*)?" + _BODY, re.I)
-BULLET = re.compile(r"^[ \t]*[-*+][ \t]")
 
 
 class NoVerdict(Exception):
@@ -120,17 +97,6 @@ def vkey(v):
 
 def entries(text):
     return [e.strip("\n") for e in SEPARATOR.split(text or "") if e.strip()]
-
-
-def named(text):
-    """Keys of the versions the version headings of text name."""
-    items = []
-    for line in text.splitlines():
-        if BULLET.match(line) or LEAD.match(line) or not items:
-            items.append(line)
-        elif line.strip():
-            items[-1] += "\n" + line
-    return {vkey(m) for it in items if LEAD.match(it) for m in MENTION.findall(it)}
 
 
 def headings(text):
@@ -262,75 +228,6 @@ def target_files(d, names, a):
     raise NoVerdict(f"{d} is no geectl working copy or git checkout: pass --base DIR")
 
 
-def upstream(d, spec_text, version):
-    """((kind, host, name), tag prefix) of the source to ask, or None."""
-    _name, _ver, url, src = _forges.spec_facts(spec_text)
-    service = read(os.path.join(d, "_service"))
-    scm_url, rev = _forges.service_scm_url(service)
-    # a name still carrying a macro is no identity (_forges.source_registry)
-    forges = [_forges.parse_forge(c) for c in (src, url, scm_url)]
-    forge = next((f for f in forges if f and "%" not in f"{f[1]}{f[2]}"), None)
-    if forge is None:
-        return None
-    prefix = _forges.tag_prefix(src)
-    if prefix is None:
-        prefix = _forges.tag_prefix(url)
-    if prefix is None and rev:
-        rev = rev.removeprefix("refs/tags/")
-        if version and rev.endswith(version):
-            prefix = rev[: -len(version)]
-    return forge, prefix
-
-
-def label(src):
-    kind, host, name = src
-    return f"{kind}:{host}/{name}" if kind == "github" else f"{kind}:{name}"
-
-
-def in_scheme(rels, new):
-    """With no tag scheme known, the one of the tag that carries new: brotli's
-    go/cbrotli/v1.1.0.bcr.1 is another stream than its v1.2.0."""
-
-    def lead(r):
-        return r["tag"][: len(r["tag"]) - len(r["version"])]
-
-    own = sorted(
-        (not r["object"], len(lead(r)), lead(r))
-        for r in rels
-        if vkey(r["version"]) == vkey(new)
-    )
-    if not own:
-        return rels
-    return [r for r in rels if lead(r) == own[0][2]]
-
-
-def between(rels, old, new):
-    """The releases strictly between old and new that the update crosses."""
-    by_key = {}
-    for r in rels:
-        k = vkey(r["version"])
-        if k[0] and (k not in by_key or (r["object"] and not by_key[k]["object"])):
-            by_key[k] = r
-    lo, hi = vkey(old), vkey(new)
-    top = by_key.get(hi)
-    if top is None:
-        raise NoVerdict(
-            f"{new} is not an upstream release there (a pre-release, a draft, or a "
-            "tag outside the Source0 tag scheme): no range to check"
-        )
-    flagged_track = top["flagged"] or by_key.get(lo, {}).get("flagged", False)
-    out = []
-    for k, r in sorted(by_key.items()):
-        if not lo < k < hi:
-            continue
-        if r["flagged"] and not flagged_track:
-            continue
-        if r["date"] and top["date"] and r["date"] > top["date"]:
-            continue
-        out.append(r)
-    return out
-
-
 def main():
     ap = argparse.ArgumentParser(
         prog="changes-range.py",
@@ -412,50 +309,12 @@ def check(d, a):
         return 1
     for line in found:
         print(line)
-    try:
-        if _forges.SNAPSHOT.search(old) or _forges.SNAPSHOT.search(new):
-            raise NoVerdict("a snapshot version: no upstream release range to check")
-        src = upstream(d, new_spec, new)
-        if src is None:
-            raise NoVerdict(
-                "no upstream to ask: neither Source0, URL nor a _service obs_scm url "
-                "names GitHub, GitLab, PyPI, npm or crates.io"
-            )
-        (kind, host, name), prefix = src
-        try:
-            rels = _forges.list_releases(kind, host, name, prefix)
-        except (OSError, RuntimeError, ValueError, http.client.HTTPException) as e:
-            raise NoVerdict(f"{label(src[0])} did not answer: {e}") from e
-        crossed = between(
-            rels if prefix is not None else in_scheme(rels, new), old, new
-        )
-    except NoVerdict as e:
-        print(f"UNKNOWN: {e}")
-        return 2
-    covered = named(fresh)
-    for r in crossed:
-        if vkey(r["version"]) in covered:
-            continue
-        when = r["date"].date() if r["date"] else None
-        how = f"tag {r['tag']}, no release object" if not r["object"] else when
-        found.append(
-            f"MISSING: {r['version']} ({how}): crossed, and the new entries never name it"
-        )
-        print(found[-1])
-    span = (
-        f"{len(crossed)} release(s) between {old} and {new}"
-        if crossed
-        else f"no upstream release between {old} and {new}"
-    )
     if found:
         print(
-            f"VERDICT: {len(found)} finding(s) — {label(src[0])}, {span}: name each "
-            "crossed release in the new entry, and drop what the target already documents"
+            f"VERDICT: {len(found)} finding(s) — drop what the target already documents"
         )
         return 1
-    print(
-        f"VERDICT: CLEAN — {label(src[0])}, {span}{', each named' if crossed else ''}"
-    )
+    print("VERDICT: CLEAN — no version the target already documents is described again")
     return 0
 
 

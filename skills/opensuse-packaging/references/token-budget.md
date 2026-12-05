@@ -135,8 +135,8 @@ without it and say so in the report: neither ever blocks, and no gate fails on a
   first; open the detail only for the non-clean case.
 - Third-party text (build logs, geectl/Gitea/Bugzilla output) goes through `scripts/_sanitize.py`
   (`references/untrusted-content.md`); size discipline and injection defence are the same habit.
-- **Waiting is one bounded call, never a loop.** A local build: `scripts/build-wait.sh`; an OBS build or request:
-  `scripts/obs-wait.py`. Each `sleep N; geectl build results` or `tail` round rereads the whole context — one
+- **Waiting is one bounded call, never a loop.** A local build: `scripts/build-wait.sh`; an OBS build:
+  `geectl build verdict`. Each `sleep N; geectl build results` or `tail` round rereads the whole context — one
   10-day session spent ~430 M tokens on ~900 such rounds.
 - **Batch independent probes** into one tool call (or parallel calls) instead of one per step.
 - **Long lines slip past `head -n`** (a linker command line, `ps aux`): add `cut -c1-300`. Never run a

@@ -1134,7 +1134,7 @@ MESSAGES = {
     "the wrong interpreter fails on its first lines, and a pipe hides that. Run "
     "bash X.sh or python3 X.py, or the script by its path.",
     "sleep": "{0}: a fixed wait holds the session while nothing is checked. Wait on "
-    "the event: {s}/obs-wait.py build PRJ PKG (or request ID), "
+    "the event: geectl build verdict PRJ PKG, "
     "{s}/build-wait.sh PGID LOG for a local build (--no-summary: any other local "
     "job, such as geectl local-build build DIR --live, a vendor or cargo run), or check back in a later call.",
     "rdelete-pending": "{0}: OBS revokes every request that still comes from what "
@@ -1248,7 +1248,7 @@ ASKS = {
     "user's go (they may decide no follow-up is needed); else commit the fix to "
     "devel, gate it, then forward.",
     "accept-forwards": "{0}: an accept never forwards; the forward is a request of "
-    "its own, judged after {s}/forward-check.py, and an accepted FIXABLE review holds "
+    "its own, judged after `geectl request forward-check`, and an accepted FIXABLE review holds "
     "it. Accept with geectl request accept ID --no-forward (pull-request merge "
     "refuses --no-forward on an obs: reference) and file the forward separately.",
     "build-arch": "{0}: the guard cannot tell which architecture this builds for, "

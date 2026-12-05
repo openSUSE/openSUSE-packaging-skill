@@ -49,13 +49,14 @@ call times out after 60s and then counts as a failed lookup (a network
 failure for --pr), never as an empty answer.
 
 A new or review SR whose source changed after the revision it pins is STALE
-(outside --brief: one call per request when the source is still at that
-revision): geectl request refile does not follow the branch, so a fix committed after filing
+(outside --brief: one `geectl request show` call per request): geectl request refile does not follow the branch, so a fix committed after filing
 reaches nobody until it is filed again with --supersede. Equal files at another
-srcmd5 (a link, or an scmsync package's _scmsync.obsinfo) are not stale. A
-devel-project source gets forward-check.py instead of the refile, a request
-targeting openSUSE:Factory gets no refile command yet (geectl cannot file
-a request targeting it), and a request with several actions is not checked.
+srcmd5 (a link, or an scmsync package's _scmsync.obsinfo) are not stale. The
+show's staleness names the refile when there is one; a devel-project source
+has none (a refile would also forward other people's commits there — run
+`geectl request forward-check` first), and neither does a request targeting
+openSUSE:Factory (its forward is filed from the recorded devel project, not by refile). A request
+with several actions is checked action by action.
 
 A declined SR that a later accepted one for the same package and target
 replaced is annotated with the revoke that clears it and stays at the top:
@@ -827,148 +828,50 @@ def comments_for(rows, fn):
 
 # ---------- stale requests ----------
 
-LOOKUP_FAILED = object()
 # An scmsync package's obsinfo names its tracking branch: it changes (main ->
 # factory) while the sources stay the same commit.
 SCMSYNC_INFO = "_scmsync.obsinfo"
 
 
-def _raw_files(prj, pkg, rev=None, errors=None):
-    """(files, link_tag) of prj/pkg at rev: files as (name, md5) pairs, and
-    the _link element's text when the listing carries one, else None. None
-    on a 404, LOOKUP_FAILED on any other failure, its text appended to
-    errors."""
-    cmd = ["remote", "list-files", prj, pkg]
-    if rev is not None:
-        cmd += ["--rev", str(rev)]
-    errors = [] if errors is None else errors
-    payload = geectl(cmd, hard=False, errors=errors)
-    if payload is None:
-        return None if any("not_found" in e for e in errors) else LOOKUP_FAILED
-    entries = payload.get("files", [])
-    tag = None
-    if any(f.get("name") == "_link" for f in entries):
-        text = geectl(
-            ["remote", "cat", prj, pkg, "_link", "--format", "text"],
-            hard=False,
-            errors=errors,
-            text=True,
-        )
-        if text is None:
-            return LOOKUP_FAILED
-        m = re.search(r"<link\b[^>]*>", text or "")
-        tag = m.group(0) if m else ""
-    return (
-        frozenset((f.get("name"), f.get("md5")) for f in entries),
-        tag,
-    )
-
-
-def listing(prj, pkg, rev=None, errors=None):
-    """The expanded files of prj/pkg (at revision rev) with its srcmd5:
-    {rev, srcmd5, files}. None on a 404, LOOKUP_FAILED on any other failure.
-    list-files never expands a link, so a link is resolved by hand: its _link
-    names the target (and pin), the target's listing at that revision is the
-    expanded one, and local files overlay it. A link with its own _service is
-    the exception: its service results are in neither listing. The
-    _scmsync.obsinfo file is left out: it changes (main -> factory) while the
-    sources stay the same commit. A failure's text is appended to errors."""
-    errors = [] if errors is None else errors
-    raw = _raw_files(prj, pkg, rev, errors)
-    if raw is None or raw is LOOKUP_FAILED:
-        return raw
-    files, tag = raw
-    srcmd5 = None
-    if rev is None:
-        log = geectl(["remote", "package-log", prj, pkg, "--limit", "1"], hard=False)
-        if log:
-            entries = log.get("entries", [])
-            if entries:
-                srcmd5 = entries[0].get("srcmd5")
-                rev = entries[0].get("rev")
-                if rev is not None:
-                    rev = str(rev)
-    depth, cprj, cpkg = 0, prj, pkg
-    while tag is not None and depth < 5:
-        depth += 1
-
-        def attr(name, _tag=tag):
-            mm = re.search(rf'\b{name}="([^"]*)"', _tag)
-            return mm.group(1) if mm else ""
-
-        # a _link that names no project or package keeps the linking one's
-        tprj, tpkg, trev = attr("project") or cprj, attr("package") or cpkg, attr("rev")
-        traw = _raw_files(tprj, tpkg, trev or None, errors)
-        if traw is None or traw is LOOKUP_FAILED:
-            return traw
-        tfiles, tag = traw
-        cprj, cpkg = tprj, tpkg
-        merged = {n: m for n, m in tfiles if n != "_link"}
-        merged.update({n: m for n, m in files if n != "_link"})
-        files = frozenset(merged.items())
-    if tag is not None:
-        errors.append(f"{prj}/{pkg}: a chain of over 5 links")
-        return LOOKUP_FAILED
-    files = frozenset((n, m) for n, m in files if n != SCMSYNC_INFO)
-    return {"rev": rev, "srcmd5": srcmd5, "files": files}
-
-
-def refile(row, prj, pkg):
-    """What files the source's current state over the request: the geectl
-    request refile for a home: branch; for a devel project forward-check.py
-    first, since a refile would also forward other people's commits there.
-    A request targeting openSUSE:Factory has no refile path yet: geectl
-    cannot file a request targeting it. Cleanup is the refile's default,
-    so no flag names it."""
-    if not prj.startswith("home:"):
-        return f"run forward-check.py {prj}/{pkg} before any refile"
-    if row["target"] == "openSUSE:Factory":
-        return (
-            "the refile has no geectl path yet: geectl cannot file a request "
-            "targeting openSUSE:Factory — report the request as ready to "
-            "forward and stop"
-        )
-    return (
-        f"geectl request refile --source-project {prj} --source-package {pkg} "
-        f"--target-project {row['target']} --target-package {row['pkg']} "
-        f"--description MSG --changes-entry MSG --supersede {row['id']} --live"
-    )
-
-
 def staleness(row):
-    """What to say about an open request whose source moved on; empty when
-    it still carries its source's current files or pins no revision. The
-    pinned rev (most are revision numbers, some a link's or a service's
-    expanded srcmd5) is compared with the source's current revision first:
-    one call when nothing changed."""
-    acts = [a for a in row["el"].get("actions", []) if a.get("type") == "submit"]
-    if len(acts) > 1:
-        return f"STALE not checked ({len(acts)} actions)"
-    act = acts[0] if acts else {}
-    rev = act.get("source_rev")
-    prj, pkg = act.get("source_project"), act.get("source_package")
-    if not (rev and prj and pkg):
+    """What `geectl request show` says about an open request's source: one
+    call per request. The leaf judges the pinned revision against the
+    source's current one — link-expanded, server-side service results, the
+    scmsync obsinfo left out — and names the refile when there is one.
+    Empty when the source is still current, the leaf does not check it, or
+    the request pins no revision (no `source_rev` on any submit action)."""
+    el = row.get("el") or row
+    actions = [a for a in el.get("actions") or [] if a.get("type") == "submit"]
+    if not any(a.get("source_rev") for a in actions):
         return ""
     errors = []
     SOURCE_TRIED.add(row["id"])
-    head = listing(prj, pkg, errors=errors)
-    if head is LOOKUP_FAILED:
+    payload = geectl(["request", "show", str(row["id"])], hard=False, errors=errors)
+    if payload is None:
         SOURCE_ERRORS[row["id"]] = errors[-1] if errors else "no usable answer"
         return "STALE UNKNOWN (source lookup failed)"
-    if head is None:
-        return f"source gone: {prj}/{pkg}"
-    current = {head.get("rev"), head.get("srcmd5")}
-    # a link pins its expanded srcmd5, a server-side _service its result's:
-    # neither is in the current set (no typed leaf reports it), so such a
-    # pin falls through to the files comparison
-    if rev in current - {None}:
+    st = payload.get("staleness") or {}
+    verdict = st.get("verdict")
+    acts = [a for a in st.get("actions") or [] if isinstance(a, dict)]
+    if verdict in ("fresh", "not_checked"):
         return ""
-    pinned = listing(prj, pkg, rev)
-    if pinned in (None, LOOKUP_FAILED):
-        return "STALE UNKNOWN (pinned revision lookup failed)"
-    if pinned["files"] == head["files"]:
-        return ""
-    return f"STALE — source changed after the pinned revision: {refile(row, prj, pkg)}"
+    if verdict == "stale":
+        stale = [a for a in acts if a.get("verdict") == "stale"]
+        a = stale[0] if stale else (acts[0] if acts else {})
+        if a.get("refile"):
+            return f"STALE — source changed after the pinned revision: {a['refile']}"
+        reason = a.get("reason") or st.get("reason") or "no refile"
+        return f"STALE — source changed after the pinned revision: {reason}"
+    if verdict == "unknown":
+        unknown = [a for a in acts if a.get("verdict") == "unknown"]
+        a = unknown[0] if unknown else (acts[0] if acts else {})
+        reason = a.get("reason") or st.get("reason") or "lookup failed"
+        if reason.startswith("source gone:"):
+            return reason
+        if reason == "source lookup failed":
+            SOURCE_ERRORS[row["id"]] = reason
+        return f"STALE UNKNOWN ({reason})"
+    return f"STALE UNKNOWN ({st.get('reason') or 'no staleness verdict'})"
 
 
 # Why a request's source lookup failed, by request id: when every one fails
