@@ -29,12 +29,14 @@ mkdir -p "$work/empty"
 case_ empty-dir 2 "no *.spec and no geectl working copy" "$work/empty"
 ! grep -q '^## ' <<<"$LAST" && pass "empty-dir: no gate ran" || fail "empty-dir: gates ran: $LAST"
 # Control: a spec is enough to get past the refusal; the gates then run (and
-# are red here: no .changes, and not a checkout changes-patches can read).
+# are red here: no .changes).
 mkdir -p "$work/pkg" && printf 'Name: p\n' > "$work/pkg/p.spec"
 case_ spec-only 1 "VERDICT: RED" "$work/pkg"
 
-# --entries N is "entries the submission adds vs the target": changes-patches
+# --entries N is "entries the submission adds vs the target": validate
 # counts them too. A git clone whose upstream holds one entry, two added.
+export GEECTL_OBS_USERNAME=jpackager
+mk_bin
 mkdir -p "$work/seed" && printf 'Name: p\n' > "$work/seed/p.spec"
 printf '%s\nMon Jan  5 10:00:00 UTC 2026 - Jane Packager <jane@example.com>\n\n- initial package\n' "$SEP" > "$work/seed/p.changes"
 { g -C "$work/seed" init -q && g -C "$work/seed" add . && g -C "$work/seed" commit -qm base \
@@ -44,31 +46,70 @@ printf '%s\nMon Jan  5 10:00:00 UTC 2026 - Jane Packager <jane@example.com>\n\n-
        cat "$work/seed/p.changes"; } > "$work/clone/p.changes.new" \
   && mv "$work/clone/p.changes.new" "$work/clone/p.changes" && g -C "$work/clone" commit -qam two; } \
   || fail "could not build the git fixture"
-case_ two-entries-default 1 "p.changes: 2 new entries vs" "$work/clone"
-grep -qF "## changes-patches: rc=1" <<<"$LAST" && pass "two-entries-default: changes-patches is red" \
-  || fail "two-entries-default: changes-patches not red: $LAST"
-out="$(bash "$GATE" "$work/clone" --entries 2 2>&1)"
-grep -qF "## changes-patches: rc=0" <<<"$out" && pass "two-entries --entries 2: changes-patches green" \
-  || { fail "two-entries --entries 2: changes-patches not green"; printf '%s\n' "$out" | sed 's/^/    /'; }
+PATH="$work/bin:$PATH" case_ two-entries-default 1 "2 new entries vs the target, expected at most 1" "$work/clone"
+grep -qF "## changelog-validate: rc=24" <<<"$LAST" && pass "two-entries-default: changelog-validate is red" \
+  || fail "two-entries-default: changelog-validate not red: $LAST"
+out="$(PATH="$work/bin:$PATH" bash "$GATE" "$work/clone" --entries 2 2>&1)"
+grep -qF "## changelog-validate: rc=0" <<<"$out" && pass "two-entries --entries 2: changelog-validate green" \
+  || { fail "two-entries --entries 2: changelog-validate not green"; printf '%s\n' "$out" | sed 's/^/    /'; }
 
 # A non-link working copy of a devel project is a direct commit there: its new
 # entries count against the committed copy, not against Factory, which the
 # devel project may legitimately be several entries ahead of. An explicit
 # --target still counts against that target. A fake geectl serves Factory.
-export GEECTL_OBS_USERNAME=jpackager
-mk_bin
 devel "$work/devel-one" 1; devel "$work/devel-two" 2
 out="$(FACTORY="$work/factory" PATH="$work/bin:$PATH" bash "$GATE" "$work/devel-one" 2>&1)"
-grep -qF "## changes-patches: rc=0" <<<"$out" && pass "non-link checkout, one new entry: changes-patches green" \
-  || { fail "non-link checkout, one new entry: changes-patches not green"; printf '%s\n' "$out" | sed 's/^/    /'; }
+grep -qF "## changelog-validate: rc=0" <<<"$out" && pass "non-link checkout, one new entry: changelog-validate green" \
+  || { fail "non-link checkout, one new entry: changelog-validate not green"; printf '%s\n' "$out" | sed 's/^/    /'; }
 out="$(FACTORY="$work/factory" PATH="$work/bin:$PATH" bash "$GATE" "$work/devel-two" 2>&1)"
-grep -qF "## changes-patches: rc=1" <<<"$out" && grep -qF "foo.changes: 2 new entries vs the committed copy" <<<"$out" \
+grep -qF "## changelog-validate: rc=24" <<<"$out" && grep -qF "2 new entries vs the target, expected at most 1" <<<"$out" \
   && pass "non-link checkout, two new entries: red, counted against the committed copy" \
   || { fail "non-link checkout, two new entries"; printf '%s\n' "$out" | sed 's/^/    /'; }
 out="$(FACTORY="$work/factory" PATH="$work/bin:$PATH" bash "$GATE" "$work/devel-one" --target openSUSE:Factory 2>&1)"
-grep -qF "foo.changes: 3 new entries vs openSUSE:Factory/foo" <<<"$out" \
+grep -qF "3 new entries vs the target, expected at most 1" <<<"$out" \
   && pass "non-link checkout, explicit --target: counted against the target" \
   || { fail "non-link checkout, explicit --target"; printf '%s\n' "$out" | sed 's/^/    /'; }
+
+# A branched .osc checkout compares against its link origin, not the committed
+# copy: the branch's renames are already committed, so the committed copy is
+# no evidence. The fake link-target names devel:example as the origin; the
+# local copy is one entry ahead of the committed copy but three ahead of
+# Factory's, so a count against the committed copy would go green.
+devel "$work/devel-branch" 1
+printf 'home:<you>:branches:devel:example\n' > "$work/devel-branch/.osc/_project"
+out="$(LINK_TARGET_JSON='{"project": "home:<you>:branches:devel:example", "package": "foo", "target": {"project": "devel:example", "package": "foo"}}' FACTORY="$work/factory" PATH="$work/bin:$PATH" bash "$GATE" "$work/devel-branch" 2>&1)"
+grep -qF "## changelog-validate: rc=24" <<<"$out" && grep -qF "3 new entries vs the target, expected at most 1" <<<"$out" \
+  && pass "branched checkout: counted against the link origin, not the committed copy" \
+  || { fail "branched checkout: not counted against the link origin"; printf '%s\n' "$out" | sed 's/^/    /'; }
+
+# A git-backed working copy (geectl.backend "git") takes no geectl commit: a
+# change goes by git PR, so it compares against the upstream ref, not its
+# first commit — against the root, the package's whole history would count as
+# new. Seed one entry, push a second, leave a third uncommitted: one new vs
+# the upstream, two vs the root.
+mkdir -p "$work/scm-seed" && printf 'Name: scmpkg\n' > "$work/scm-seed/scmpkg.spec"
+entry "Mon Jan  5 10:00:00 UTC 2026" "Initial package" > "$work/scm-seed/scmpkg.changes"
+{ g -C "$work/scm-seed" init -q -b main && g -C "$work/scm-seed" add . && g -C "$work/scm-seed" commit -qm base \
+  && g clone -q "$work/scm-seed" "$work/scm-wc"; } || fail "could not build the git-backed fixture"
+( cd "$work/scm-wc" && git config geectl.project devel:example && git config geectl.package scmpkg && git config geectl.backend git \
+  && { entry "Tue Sep 15 10:00:00 UTC 2026" "Update to 1.1"; cat scmpkg.changes; } > scmpkg.changes.new && mv scmpkg.changes.new scmpkg.changes \
+  && g commit -qam second && git update-ref refs/remotes/origin/main HEAD ) || fail "could not build the git-backed fixture"
+# The seed is a checked-out non-bare repo, so a push to it is refused; the
+# remote-tracking ref is moved by hand instead, as a push would move it.
+{ entry "Wed Sep 16 10:00:00 UTC 2026" "Fix the build"; cat "$work/scm-wc/scmpkg.changes"; } > "$work/scm-wc/scmpkg.changes.new"
+mv "$work/scm-wc/scmpkg.changes.new" "$work/scm-wc/scmpkg.changes"
+mkdir -p "$work/home"
+out="$(FACTORY="$work/factory" HOME="$work/home" PATH="$work/bin:$PATH" bash "$GATE" "$work/scm-wc" 2>&1)"
+grep -qF "## changelog-validate: rc=0" <<<"$out" && pass "git-backed working copy: one new entry vs the upstream, green" \
+  || { fail "git-backed working copy: not green vs the upstream"; printf '%s\n' "$out" | sed 's/^/    /'; }
+
+# changes-range takes --target even when --git-base is set: on a non-git
+# checkout --git-base is ignored, so dropping --target would compare against
+# the committed copy instead of the target.
+out="$(FACTORY="$work/factory" PATH="$work/bin:$PATH" bash "$GATE" "$work/devel-one" --target openSUSE:Factory --git-base HEAD 2>&1)"
+grep -qF "OK: openSUSE:Factory/foo has no foo.spec: a new package, no range to check" <<<"$out" \
+  && pass "changes-range: --target survives --git-base" \
+  || { fail "changes-range: --target lost with --git-base"; printf '%s\n' "$out" | sed 's/^/    /'; }
 
 # changes-range.py is a note: what it finds is printed and never red. This
 # checkout is behind its committed copy (1.2 < 1.3), which it finds without a lookup.

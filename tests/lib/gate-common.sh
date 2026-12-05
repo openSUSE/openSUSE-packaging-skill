@@ -62,7 +62,7 @@ set -- "${_a[@]}"
 # TARGET_SPEC=v<version>: the target's spec carries that Version
 tspec() { printf 'Name: foo\n'; case ${TARGET_SPEC:-} in v*) printf 'Version: %s\n' "${TARGET_SPEC#v}" ;; esac; }
 case "$1 $2" in
-  "remote link-target") echo '{"project": "devel:example", "package": "foo", "target": null}'; exit 0 ;;
+  "remote link-target") [ -n "${LINK_TARGET_JSON:-}" ] && { printf '%s\n' "$LINK_TARGET_JSON"; exit 0; }; echo '{"project": "devel:example", "package": "foo", "target": null}'; exit 0 ;;
   "remote package-meta") echo '{"name": "foo", "project": "openSUSE:Factory", "title": "", "description": "", "devel": {"project": "devel:example", "package": "foo"}, "persons": [], "groups": []}'; exit 0 ;;
   "remote list-packages") echo '{"project": "openSUSE:Factory", "packages": ["foo"]}'; exit 0 ;;
   "remote list-files") [ -n "${TARGET_ABSENT:-}" ] && { echo '{"error":{"code":"not_found","context":"no such thing"}}' >&2; exit 3; }
@@ -86,6 +86,43 @@ sys.exit(0 if f else 1)' "$3" && exit 24
       exit 0; }
     [ -n "${VALIDATE_FAIL:-}" ] && { echo "foo.changes:2: V11: author must be 'Name <email>'" >&2; exit 24; }
     [ -n "${VALIDATE_ERR:-}" ] && { printf '%s\n' "$VALIDATE_ERR" >&2; exit 24; }
+    # The entries count vs the target validate was given: --target-git-ref
+    # reads the target's .changes from git, --target-dir from the directory,
+    # --target-project from Factory's copy. No target, or no target copy, is
+    # no finding: a new package, or a target the fake cannot read.
+    maxe=1; tref=""; tdir=""; tprj=""; found=0; ftext=""
+    while [ $# -gt 0 ]; do case "$1" in
+      --entries) maxe="$2"; shift 2 ;;
+      --target-git-ref) tref="$2"; shift 2 ;;
+      --target-dir) tdir="$2"; shift 2 ;;
+      --target-project) tprj="$2"; shift 2 ;;
+      --target-package) shift 2 ;;
+      *) shift ;;
+    esac; done
+    # One finding per .changes file that adds too many entries vs the target.
+    # A target copy with no entry separator counts as zero entries, not as
+    # unreadable.
+    for tchg in *.changes; do
+      [ -e "$tchg" ] || continue
+      tn=""
+      if [ -n "$tref" ]; then
+        if tgt=$(git show "$tref:$tchg" 2>/dev/null); then tn=$(printf '%s' "$tgt" | grep -c '^---' || true); fi
+      elif [ -n "$tdir" ]; then
+        [ -f "$tdir/$tchg" ] && tn=$(grep -c '^---' "$tdir/$tchg" || true)
+      elif [ -n "$tprj" ]; then
+        [ -n "${FACTORY:-}" ] && [ -f "$FACTORY/$tchg" ] && tn=$(grep -c '^---' "$FACTORY/$tchg" || true)
+      fi
+      [ -n "$tn" ] || continue
+      nn=$(grep -c '^---' "$tchg" || true); newn=$((nn - tn))
+      if [ "$newn" -gt "$maxe" ]; then
+        ftext="${ftext}${ftext:+\n}$tchg:0: V11: $newn new entries vs the target, expected at most $maxe — fold a fix-up into the top entry (one entry per SR); pass --entries $newn for deliberate per-version entries"
+        found=$((found + 1))
+      fi
+    done
+    if [ "$found" -gt 0 ]; then
+      printf '%s\n' '{"error":{"code":"validation_failed","context":"'"$found"' finding(s):\n'"$ftext"'"}}' >&2
+      exit 24
+    fi
     exit 0 ;;
   "changelog identity") [ -n "${IDENTITY_FAIL:-}" ] && { echo "geectl changelog identity: no identity resolves" >&2; exit 1; }
     echo 'Jane Packager <jane@example.com>'; exit 0 ;;
