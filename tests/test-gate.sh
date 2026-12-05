@@ -1115,6 +1115,9 @@ case "$1" in
     esac ;;
   build)
     case "$2" in
+      results)
+        [ "$3" = "$P" ] && [ -f "$OB/results.json" ] && { cat "$OB/results.json"; exit 0; }
+        [ "$3" = devel:example ] && [ -f "$OB/origin.json" ] && { cat "$OB/origin.json"; exit 0; } ;;
       verdict)
         printf '%s\n' "$*" > "$OB/verdict-argv"
         [ -f "$OB/verdict.json" ] && { cat "$OB/verdict.json"; exit "${VERDICT_RC:-0}"; }
@@ -1174,6 +1177,11 @@ vd() {   # <verdict> <green> <red> <pending> <pre_existing> <not_judged> [line]:
   local green=${2:-} red=${3:-} pending=${4:-} pre=${5:-} nj=${6:-} line=${7:-}
   printf '{"verdict": "%s", "line": "%s", "green": [%s], "red": [%s], "pending": [%s], "pre_existing": [%s], "not_judged": [%s]}\n' \
     "$1" "$line" "${green%,}" "${red%,}" "${pending%,}" "${pre%,}" "${nj%,}" > "$work/ob/verdict.json"; }
+rx() { printf '{"results": [%s]}\n' "${1%,}" > "$work/ob/results.json"; }    # this package's build results
+orx() { printf '{"results": [%s]}\n' "${1%,}" > "$work/ob/origin.json"; }  # the link origin's
+st_() { printf '{"repository": "openSUSE_Tumbleweed", "arch": "%s", "code": "%s", "dirty": false, "statuses": [{"package": "foo", "code": "%s"}]},' "$1" "$2" "$2"; }
+lpd() { printf '{"repository": "16.1", "arch": "x86_64", "code": "%s", "dirty": false, "statuses": [{"package": "foo", "code": "%s", "details": "%s"}]},' "$1" "$1" "$2"; }
+lpa() { printf '{"repository": "16.1", "arch": "aarch64", "code": "%s", "dirty": false, "statuses": [{"package": "foo", "code": "%s"}]},' "$1" "$1"; }
 vdgreen() { vd GREEN "$(gl openSUSE_Tumbleweed/x86_64)$(gl openSUSE_Tumbleweed/aarch64)"; }
 blog() {   # <arch> <srcmd5> <finished|failed> [extra line]
   { printf "[    0s] Building foo for project '%s' repository 'openSUSE_Tumbleweed' arch '%s' srcmd5 '%s'\n" "$P" "$1" "$2"
@@ -1262,11 +1270,6 @@ printf 'not json\n' > "$work/ob/verdict.json"; ob
   && [ "$(sv "$SO" build.kind)" = obs ] \
   && pass "--obs-build: an unparseable verdict is UNKNOWN and keeps the recorded build" \
   || { fail "--obs-build verdict unparseable: rc=$rc"; printf '%s\n' "$out" | sed 's/^/    /'; }
-vd GREEN "" "" "" "$(ej 16.1/x86_64 failed)"; ob
-[ "$rc" = 1 ] && grep -qF "VERDICT: UNKNOWN" <<<"$out" && grep -qF "no judged build succeeded" <<<"$out" \
-  && [ "$(sv "$SO" build.kind)" = obs ] \
-  && pass "--obs-build: GREEN with nothing green, only PRE-EXISTING reds, is UNKNOWN and keeps the recorded build" \
-  || { fail "--obs-build only pre-existing: rc=$rc"; printf '%s\n' "$out" | sed 's/^/    /'; }
 vd QUEUED-STUCK "" "" "" "" "" "only scheduled arches left"; ob
 [ "$rc" = 1 ] && grep -qF "VERDICT: QUEUED-STUCK" <<<"$out" && grep -qF "never file, the recorded build stays" <<<"$out" \
   && [ "$(sv "$SO" build.kind)" = obs ] \
@@ -1355,6 +1358,8 @@ ob --entries 2
 # A red the link origin has at the same repo/arch is PRE-EXISTING, not red.
 LI='<linkinfo project="devel:example" package="foo" srcmd5="1"/>'
 listing "$(md5_ "$work/t-ob/foo.spec")" "$LI"
+orx "$(st_ x86_64 succeeded)$(lpd failed "")$(lpa unresolvable)"
+rx "$(st_ x86_64 succeeded)$(st_ aarch64 succeeded)$(lpd failed "")$(lpa unresolvable)"
 vd GREEN "$(gl openSUSE_Tumbleweed/x86_64)$(gl openSUSE_Tumbleweed/aarch64)" "" "" "$(ej 16.1/aarch64 unresolvable)$(ej 16.1/x86_64 failed)"; ob
 [ "$rc" = 0 ] && grep -qF "PRE-EXISTING" <<<"$out" && grep -qF "VERDICT: GREEN" <<<"$out" \
   && [ "$(sv "$SO" build.preexisting)" = "['16.1/aarch64 unresolvable', '16.1/x86_64 failed']" ] && [ "$(sv "$SO" build.factory)" = True ] \
@@ -1365,6 +1370,51 @@ printf '<link project="devel:example"/>\n' > "$work/ob/_link"; ob
 [ "$rc" = 0 ] && grep -qF "VERDICT: GREEN" <<<"$out" \
   && pass "--obs-build: a _link naming no package resolves to this package's name in its project" \
   || { fail "--obs-build package-less _link: rc=$rc"; printf '%s\n' "$out" | sed 's/^/    /'; }
+printf '<link project="devel:example" package="foo"/>\n' > "$work/ob/_link"
+# geectl calls any red the origin has at that repo/arch PRE-EXISTING: only the
+# same code is, an unresolvable only for the same missing names, and on a
+# repo/arch --repos or --arches names only for the same detail.
+V1="nothing provides python3dist(foo) >= 1.0 needed by foo"; V2="nothing provides python3dist(foo) >= 2.0 needed by foo"
+vd GREEN "$(gl openSUSE_Tumbleweed/x86_64)$(gl openSUSE_Tumbleweed/aarch64)" "" "" "$(ej 16.1/x86_64 unresolvable)"
+rx "$(st_ x86_64 succeeded)$(st_ aarch64 succeeded)$(lpd unresolvable "$V2")"
+orx "$(st_ x86_64 succeeded)$(lpd unresolvable "$V1")"; ob
+[ "$rc" = 0 ] && grep -qF "VERDICT: GREEN" <<<"$out" && grep -qF "PRE-EXISTING, red in devel:example too (reported, not red): 16.1/x86_64 unresolvable" <<<"$out" \
+  && pass "--obs-build: unresolvable with the same missing names, another version token, is PRE-EXISTING" \
+  || { fail "--obs-build same names: rc=$rc"; printf '%s\n' "$out" | sed 's/^/    /'; }
+for o in "--repos 16\.1" "--arches x86_64"; do
+  # shellcheck disable=SC2086  # $o is an option and its value
+  ob $o
+  [ "$rc" = 1 ] && grep -qF "VERDICT: RED" <<<"$out" && grep -qF "16.1/x86_64 unresolvable" <<<"$out" \
+    && pass "--obs-build $o: a repo/arch the user named is not excused by equal names" \
+    || { fail "--obs-build $o named: rc=$rc"; printf '%s\n' "$out" | sed 's/^/    /'; }
+done
+rx "$(st_ x86_64 succeeded)$(st_ aarch64 succeeded)$(lpd unresolvable "$V1")"; ob --arches x86_64
+[ "$rc" = 0 ] && grep -qF "VERDICT: GREEN" <<<"$out" \
+  && pass "--obs-build --arches x86_64: the same detail on a named repo/arch is PRE-EXISTING" \
+  || { fail "--obs-build named, same detail: rc=$rc"; printf '%s\n' "$out" | sed 's/^/    /'; }
+orx "$(st_ x86_64 succeeded)$(lpd unresolvable "nothing provides python3-bar")"; ob
+[ "$rc" = 1 ] && grep -qF "VERDICT: RED" <<<"$out" && grep -qF "16.1/x86_64 unresolvable" <<<"$out" \
+  && pass "--obs-build: unresolvable in the link origin for other missing names is red" \
+  || { fail "--obs-build origin other names: rc=$rc"; printf '%s\n' "$out" | sed 's/^/    /'; }
+orx "$(st_ x86_64 succeeded)$(lpd broken "")"; ob
+[ "$rc" = 1 ] && grep -qF "VERDICT: RED" <<<"$out" && grep -qF "16.1/x86_64 unresolvable" <<<"$out" \
+  && pass "--obs-build: a red the link origin has with another code is red" \
+  || { fail "--obs-build origin other code: rc=$rc"; printf '%s\n' "$out" | sed 's/^/    /'; }
+rx "$(st_ x86_64 succeeded)$(st_ aarch64 succeeded)$(lpd failed "")"; vd PENDING "" "" "$(pe openSUSE_Tumbleweed/aarch64 building)" "$(ej 16.1/x86_64 failed)"
+orx "$(st_ x86_64 succeeded)$(lpd unresolvable "$V1")"; ob
+[ "$rc" = 1 ] && grep -qF "VERDICT: RED" <<<"$out" && grep -qF "16.1/x86_64 failed" <<<"$out" \
+  && pass "--obs-build: a failed build the link origin has unresolvable is red, the rest still building or not" \
+  || { fail "--obs-build origin unresolvable, mine failed: rc=$rc"; printf '%s\n' "$out" | sed 's/^/    /'; }
+vdgreen; ob; rm -f "$work/ob/origin.json"; vd GREEN "$(gl openSUSE_Tumbleweed/x86_64)$(gl openSUSE_Tumbleweed/aarch64)" "" "" "$(ej 16.1/x86_64 failed)"; ob
+[ "$rc" = 1 ] && grep -qF "VERDICT: UNKNOWN" <<<"$out" && grep -qF "the link origin" <<<"$out" \
+  && pass "--obs-build: a failed lookup of the link origin's results is UNKNOWN" \
+  || { fail "--obs-build origin lookup failed: rc=$rc"; printf '%s\n' "$out" | sed 's/^/    /'; }
+orx "$(st_ x86_64 failed)$(st_ aarch64 unresolvable)"; rx "$(st_ x86_64 failed)$(st_ aarch64 unresolvable)"
+vd GREEN "" "" "" "$(ej openSUSE_Tumbleweed/x86_64 failed)$(ej openSUSE_Tumbleweed/aarch64 unresolvable)"; ob
+[ "$rc" = 1 ] && grep -qF "VERDICT: UNKNOWN" <<<"$out" && grep -qF "no judged build succeeded" <<<"$out" \
+  && [ "$(sv "$SO" build.kind)" = obs ] \
+  && pass "--obs-build: GREEN with nothing green, only PRE-EXISTING reds, is UNKNOWN and keeps the recorded build" \
+  || { fail "--obs-build only pre-existing: rc=$rc"; printf '%s\n' "$out" | sed 's/^/    /'; }
 # A home branch holds a full copy of the files and a _link with a <branch/>
 # patch and the baserev it was made at: OBS merges it three ways, so a file the
 # branch replaced or removed is not the target's any more, and one the target
@@ -1461,6 +1511,7 @@ vd FAILED "" "$(ej openSUSE_Tumbleweed/aarch64 failed)"; blog aarch64 "$SRC" fai
   || { fail "--obs-build failed verdict with failed log: rc=$rc"; printf '%s\n' "$out" | sed 's/^/    /'; }
 blog aarch64 "$SRC" finished
 blogr 16.0 x86_64 finished
+orx "$(st_ x86_64 failed)$(st_ aarch64 unresolvable)"; rx "$(st_ x86_64 failed)$(st_ aarch64 unresolvable)"
 vd GREEN "$(gl 16.0/x86_64)" "" "" "$(ej openSUSE_Tumbleweed/x86_64 failed)$(ej openSUSE_Tumbleweed/aarch64 unresolvable)"; ob
 [ "$rc" = 0 ] && [ "$(sv "$SO" build.factory)" = False ] && [ "$(sv "$SO" build.others)" = "['16.0']" ] && [ "$(sv "$SO" build.added)" = "[]" ] \
   && pass "--obs-build: Tumbleweed only PRE-EXISTING, 16.0 green: GREEN, but no Tumbleweed build recorded for Factory" \
