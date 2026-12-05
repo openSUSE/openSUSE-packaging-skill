@@ -86,7 +86,10 @@
 #                and this re-reads each PRE-EXISTING one: only the origin's
 #                same code is (unresolvable: the same missing capability names,
 #                version tokens and wording aside; the same detail on a
-#                repo/arch --repos or --arches names), else red. A red geectl
+#                repo/arch --repos or --arches names), else red; a failed one,
+#                like each green build, counts only once its log and job show the
+#                current sources (unknown or older sources: PENDING; no job of a
+#                link: UNKNOWN), and a payload of another shape is UNKNOWN. A red geectl
 #                leaves is compared too, with the link origin, else the stamp's
 #                target when another package, else --target: the same code
 #                there is PRE-EXISTING, so is a red on a repo/arch the
@@ -929,6 +932,15 @@ def obsbuild(path, d, prj, pkg, tmp, outdir, summary, repos="", arches="", given
         return unknown("cannot read the build verdict of %s: %s" % (who, err or "unparseable"))
     verdict = payload.get("verdict")
     line = payload.get("line") or ""
+    # a payload of another shape than geectl's is not read as a verdict
+    shape = {"green": str, "red": dict, "pending": dict, "pre_existing": dict}
+    if any(not isinstance(payload.get(f, []), list)
+           or any(not isinstance(e, kind) or kind is dict and not isinstance(e.get("label"), str)
+                  for e in payload.get(f, []))
+           for f, kind in shape.items()):
+        return unknown("the build verdict of %s is not of the shape geectl gives: %s" % (who, line or "no line"))
+    if verdict == "GREEN" and payload.get("red"):
+        return unknown("the build verdict of %s is GREEN but lists a red: %s" % (who, line or "no line"))
     green = [g for g in payload.get("green") or [] if isinstance(g, str)]
     pre = ["%s %s" % (e.get("label"), e.get("code"))
            for e in payload.get("pre_existing") or [] if isinstance(e, dict)]
@@ -1039,6 +1051,52 @@ def obsbuild(path, d, prj, pkg, tmp, outdir, summary, repos="", arches="", given
               % (t[:12], (srcmd5 or built_srcmd5 or "?")[:12], shown, pe, outdir))
         return 0
 
+    bounds = []
+
+    def current(repo, arch, name, label):
+        """(log file, its srcmd5, None) when the build of label is from the
+        current sources, else (None, None, why it is older); Unreadable when
+        that cannot be told."""
+        logf = os.path.join(tmp, "%s-%s-%s.log" % (repo, arch, name.replace(":", "_")))
+        with open(logf, "w", encoding="utf-8") as fh:
+            _, err = geectl_run(["build", "build-log", prj, name, repo, arch, "--format", "text"], out=fh)
+        if err:
+            raise Unreadable("cannot read the build log of %s: %s" % (label, err))
+        with open(logf, encoding="utf-8", errors="replace") as fh:
+            m = next((m for m in (SRCMD5.search(ln) for _, ln in zip(range(400), fh)) if m), None)
+        if not m:
+            return None, None, "%s on unknown sources" % label
+        if not linked:
+            if m.group(1) != srcmd5:
+                return None, None, "%s on %s" % (label, m.group(1)[:12])
+            return logf, m.group(1), None
+        # the log's srcmd5 is the expanded one: the job counts as current when
+        # it started after the newest commit the link's sources can depend on
+        # (see link_bound)
+        if not bounds:
+            bounds.append(link_bound(prj, pkg, origin))
+        if bounds[0] is None:
+            raise Unreadable("cannot tell the newest commit the link's sources depend on")
+        jtext, jerr = geectl_run(["build", "job-history", prj, repo, arch, "--package", name, "--limit", "1"])
+        try:
+            jentries = json.loads(jtext).get("entries", []) if jtext else []
+        except (ValueError, AttributeError):
+            jentries = []
+        job = jentries[0] if jentries and isinstance(jentries[0], dict) else None
+        if jerr or job is None:
+            raise Unreadable("cannot read the build job of %s: %s" % (label, jerr or "no job recorded"))
+        if (job.get("srcmd5") or "") != m.group(1):
+            return None, None, "%s on %s" % (label, m.group(1)[:12])
+        try:
+            started = int(job.get("starttime") or 0)
+        except (TypeError, ValueError):
+            started = 0
+        if not started:
+            raise Unreadable("the build job of %s has no start time" % label)
+        if started <= bounds[0]:
+            return None, None, "%s on older sources" % label
+        return logf, m.group(1), None
+
     def rejudge():
         """The verdict over the build results, every judged repo/arch/flavor
         green from the current sources, or excused as above."""
@@ -1098,51 +1156,14 @@ def obsbuild(path, d, prj, pkg, tmp, outdir, summary, repos="", arches="", given
         os.makedirs(outdir, exist_ok=True)
         # factory: a Tumbleweed build succeeded; added: a green repo only --repos brought in
         reds, older, done, others, added, factory = [], [], [], set(), set(), False
-        bound = link_bound(prj, pkg, origin) if linked else None
         built_srcmd5 = None
         for repo, arch, name, label, fac, red_there in rows:
-            logf = os.path.join(tmp, "%s-%s-%s.log" % (repo, arch, name.replace(":", "_")))
-            with open(logf, "w", encoding="utf-8") as fh:
-                _, err = geectl_run(["build", "build-log", prj, name, repo, arch, "--format", "text"], out=fh)
-            if err:
-                return unknown("cannot read the build log of %s: %s" % (label, err))
-            with open(logf, encoding="utf-8", errors="replace") as fh:
-                m = next((m for m in (SRCMD5.search(ln) for _, ln in zip(range(400), fh)) if m), None)
-            if not m:
-                older.append("%s on unknown sources" % label)
+            logf, built, why = current(repo, arch, name, label)
+            if why:
+                older.append(why)
                 continue
-            if not linked:
-                if m.group(1) != srcmd5:
-                    older.append("%s on %s" % (label, m.group(1)[:12]))
-                    continue
-            else:
-                # the log's srcmd5 is the expanded one: the job counts as current
-                # when it started after the newest commit the link's sources can
-                # depend on (see link_bound)
-                if bound is None:
-                    return unknown("cannot tell the newest commit the link's sources depend on")
-                jtext, jerr = geectl_run(["build", "job-history", prj, repo, arch, "--package", name, "--limit", "1"])
-                try:
-                    jentries = json.loads(jtext).get("entries", []) if jtext else []
-                except ValueError:
-                    jentries = []
-                job = jentries[0] if jentries else None
-                if jerr or job is None:
-                    return unknown("cannot read the build job of %s: %s" % (label, jerr or "no job recorded"))
-                if (job.get("srcmd5") or "") != m.group(1):
-                    older.append("%s on %s" % (label, m.group(1)[:12]))
-                    continue
-                try:
-                    started = int(job.get("starttime") or 0)
-                except (TypeError, ValueError):
-                    started = 0
-                if not started:
-                    return unknown("the build job of %s has no start time" % label)
-                if started <= bound:
-                    older.append("%s on older sources" % label)
-                    continue
             if built_srcmd5 is None:
-                built_srcmd5 = m.group(1)
+                built_srcmd5 = built
             if red_there:
                 pre.append("%s failed" % label)
                 src_of[pre[-1]] = red_there
@@ -1208,22 +1229,32 @@ def obsbuild(path, d, prj, pkg, tmp, outdir, summary, repos="", arches="", given
                 off.append("%s (%s in %s)" % (entry, how[2], how[1]))
             else:
                 src_of[entry] = how[1:]
+        if bad:
+            return red(", ".join(bad))
+        # geectl calls a failed build pre-existing with no job recorded for
+        # it: it counts only when built from the current sources
+        stale = []
+        for e in payload.get("pre_existing") or []:
+            entry = "%s %s" % (e.get("label"), e.get("code"))
+            if e.get("code") == "failed" and entry in src_of:
+                repo, arch, flavor = cell(e["label"])
+                why = current(repo, arch, pkg + flavor, e["label"])[2]
+                if why:
+                    stale.append(why)
     except Unreadable as e:
         return unknown(str(e))
-    if bad:
-        return red(", ".join(bad))
     pre = [e for e in pre if e in src_of]
     if off:
         print("note: not judged: %s" % ", ".join(off))
     pre_notes(pre, src_of)
     if verdict == "PENDING":
-        why = "; ".join("%s %s" % (e.get("label"), e.get("state"))
-                        for e in payload.get("pending") or [] if isinstance(e, dict))
+        why = "; ".join(["%s %s" % (e.get("label"), e.get("state"))
+                         for e in payload.get("pending") or [] if isinstance(e, dict)] + stale)
         return pending(why or line)
     # geectl calls one green build GREEN with the rest still building or built
     # from older sources: every judged build must be green from the current ones
     waits = ["%s %s" % (e.get("label"), e.get("state"))
-             for e in payload.get("pending") or [] if isinstance(e, dict)]
+             for e in payload.get("pending") or [] if isinstance(e, dict)] + stale
     if waits:
         return pending(", ".join(waits[:6]) + (" +%d more" % (len(waits) - 6) if len(waits) > 6 else "")
                        + ("; green so far: " + ", ".join(green[:6]) if green else ""))
@@ -1239,17 +1270,14 @@ def obsbuild(path, d, prj, pkg, tmp, outdir, summary, repos="", arches="", given
         arch, _, flavor = rest.partition(":")
         name = pkg + (":" + flavor if flavor else "")
         judged.add(repo)
-        logf = os.path.join(tmp, "%s-%s-%s.log" % (repo, arch, name.replace(":", "_")))
-        with open(logf, "w", encoding="utf-8") as fh:
-            _, err = geectl_run(["build", "build-log", prj, name, repo, arch, "--format", "text"], out=fh)
-        if err:
-            return unknown("cannot read the build log of %s: %s" % (label, err))
-        with open(logf, encoding="utf-8", errors="replace") as fh:
-            m = next((m for m in (SRCMD5.search(ln) for _, ln in zip(range(400), fh)) if m), None)
-        if m and built_srcmd5 is None:
-            built_srcmd5 = m.group(1)
-        if m and srcmd5 and m.group(1) != srcmd5:
-            return pending("build log %s is from older sources %s" % (label, m.group(1)[:12]))
+        try:
+            logf, built, why = current(repo, arch, name, label)
+        except Unreadable as e:
+            return unknown(str(e))
+        if why:
+            return pending("built from older sources: " + why)
+        if built_srcmd5 is None:
+            built_srcmd5 = built
         r = subprocess.run([summary, logf], capture_output=True, text=True, cwd=d)
         with open(os.path.join(outdir, label.replace("/", "-").replace(":", "_") + ".txt"), "w", encoding="utf-8") as fh:
             fh.write(r.stdout + r.stderr)

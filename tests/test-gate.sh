@@ -1120,6 +1120,7 @@ case "$1" in
         [ "$3" = devel:example ] && [ -f "$OB/origin.json" ] && { cat "$OB/origin.json"; exit 0; }
         [ "$3" = other:devel ] && [ -f "$OB/devel.json" ] && { cat "$OB/devel.json"; exit 0; } ;;
       job-history)
+        [ -e "$OB/nojob-$4-$5" ] && [ "$3" = "$P" ] && { printf '{"entries": []}'; exit 0; }
         case "$*" in *"--code succeeded"*)
           [ -e "$OB/jobs-err" ] && { echo "geectl: api.opensuse.org returned 500" >&2; exit 1; }
           [ -e "$OB/never-$3-$4-$5" ] && { printf '{"entries": []}'; exit 0; } ;;
@@ -1226,6 +1227,20 @@ vdgreen; blog x86_64 "$SRC" finished; blog aarch64 "aaaaaaaaaaaaaaaaaaaaaaaaaaaa
   && [ "$(sv "$SO" build.verdict)" = GREEN ] && [ "$(sv "$SO" build.srcmd5)" = "$SRC" ] \
   && pass "--obs-build: a green log from older sources is PENDING, not recorded" \
   || { fail "--obs-build stale green log: rc=$rc"; printf '%s\n' "$out" | sed 's/^/    /'; }
+printf '[  100s] ... finished "build foo.spec" at Mon Nov  2 2026.\n' > "$work/ob/log-openSUSE_Tumbleweed-aarch64-foo"; vdgreen; ob
+[ "$rc" = 4 ] && grep -qF "VERDICT: PENDING" <<<"$out" && grep -qF "openSUSE_Tumbleweed/aarch64 on unknown sources" <<<"$out" \
+  && pass "--obs-build: a green log naming no sources is PENDING, not recorded" \
+  || { fail "--obs-build green log, unknown sources: rc=$rc"; printf '%s\n' "$out" | sed 's/^/    /'; }
+# A verdict of another shape than geectl gives is not read: UNKNOWN.
+for bad in '{"verdict": "GREEN", "green": ["openSUSE_Tumbleweed/x86_64"], "red": [{"label": "openSUSE_Tumbleweed/aarch64", "code": "failed"}], "pending": [], "pre_existing": []}' \
+           '{"verdict": "GREEN", "green": "openSUSE_Tumbleweed/x86_64", "red": [], "pending": [], "pre_existing": []}' \
+           '{"verdict": "GREEN", "green": ["openSUSE_Tumbleweed/x86_64"], "red": [], "pending": ["openSUSE_Tumbleweed/aarch64"], "pre_existing": []}' \
+           '{"verdict": "GREEN", "green": ["openSUSE_Tumbleweed/x86_64"], "red": [], "pending": [], "pre_existing": {"16.1/x86_64": "failed"}}'; do
+  printf '%s\n' "$bad" > "$work/ob/verdict.json"; ob
+  [ "$rc" = 1 ] && grep -qF "VERDICT: UNKNOWN" <<<"$out" && grep -qF "the build verdict of" <<<"$out" \
+    && pass "--obs-build: an inconsistent GREEN payload is UNKNOWN: ${bad:0:90}" \
+    || { fail "--obs-build inconsistent payload: rc=$rc ${bad:0:90}"; printf '%s\n' "$out" | sed 's/^/    /'; }
+done
 # OBS's build is the evidence after the commit: nothing is parsed or unpacked here
 ! grep -qE '^## (rpmspec|prep)|%prep' <<<"$out" && pass "--obs-build: no spec parse and no %prep run" \
   || { fail "--obs-build ran the parse or %prep"; grep -E '^## (rpmspec|prep)|%prep' <<<"$out" | sed 's/^/    /'; }
@@ -1533,6 +1548,28 @@ vd GREEN "" "" "" "$(ej openSUSE_Tumbleweed/x86_64 failed)$(ej openSUSE_Tumblewe
   && [ "$(sv "$SO" build.kind)" = obs ] \
   && pass "--obs-build: GREEN with nothing green, only PRE-EXISTING reds, is UNKNOWN and keeps the recorded build" \
   || { fail "--obs-build only pre-existing: rc=$rc"; printf '%s\n' "$out" | sed 's/^/    /'; }
+# geectl calls a linked package's failed build PRE-EXISTING when no job is
+# recorded for it: it counts only once its job built the current sources.
+blog x86_64 "$SRC" finished; blog aarch64 "$SRC" finished
+rx "$(st_ x86_64 succeeded)$(st_ aarch64 succeeded)$(lpd failed "")"; orx "$(st_ x86_64 succeeded)$(st_ aarch64 succeeded)$(lpd failed "")"
+vd GREEN "$(gl openSUSE_Tumbleweed/x86_64)$(gl openSUSE_Tumbleweed/aarch64)" "" "" "$(ej 16.1/x86_64 failed)"
+: > "$work/ob/nojob-16.1-x86_64"
+for lg in older current; do
+  blogr 16.1 x86_64 failed; [ "$lg" = current ] || sed -i "s/$SRC/bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb/" "$work/ob/log-16.1-x86_64-foo"
+  ob
+  [ "$rc" = 1 ] && grep -qF "VERDICT: UNKNOWN" <<<"$out" && grep -qF "cannot read the build job of 16.1/x86_64: no job recorded" <<<"$out" \
+    && pass "--obs-build: a PRE-EXISTING failed build with no job recorded is UNKNOWN (log $lg sources)" \
+    || { fail "--obs-build pre-existing failed, no job, log $lg: rc=$rc"; printf '%s\n' "$out" | sed 's/^/    /'; }
+done
+rm -f "$work/ob/nojob-16.1-x86_64"
+sed -i "s/$SRC/bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb/" "$work/ob/log-16.1-x86_64-foo"; ob
+[ "$rc" = 4 ] && grep -qF "VERDICT: PENDING" <<<"$out" && grep -qF "16.1/x86_64 on bbbbbbbbbbbb" <<<"$out" \
+  && pass "--obs-build: a PRE-EXISTING failed build from older sources is PENDING" \
+  || { fail "--obs-build pre-existing failed, older: rc=$rc"; printf '%s\n' "$out" | sed 's/^/    /'; }
+blogr 16.1 x86_64 failed; ob
+[ "$rc" = 0 ] && grep -qF "VERDICT: GREEN" <<<"$out" && grep -qF "PRE-EXISTING: 16.1/x86_64 failed" <<<"$out" \
+  && pass "--obs-build: a PRE-EXISTING failed build of the current sources stays PRE-EXISTING" \
+  || { fail "--obs-build pre-existing failed, current: rc=$rc"; printf '%s\n' "$out" | sed 's/^/    /'; }
 # A home branch holds a full copy of the files and a _link with a <branch/>
 # patch and the baserev it was made at: OBS merges it three ways, so a file the
 # branch replaced or removed is not the target's any more, and one the target
@@ -1610,7 +1647,7 @@ vd FAILED "" "$(ej 16.1/aarch64 unresolvable)"; ob
   && pass "--obs-build: a 16.1 red the link origin does not have is red" || { fail "--obs-build new 16.1 red: rc=$rc"; printf '%s\n' "$out" | sed 's/^/    /'; }
 vdgreen; ob
 [ "$rc" = 0 ] && [ "$(sv "$SO" build.kind)" = obs ] || { fail "--obs-build: no build recorded to keep"; printf '%s\n' "$out" | sed 's/^/    /'; }
-vd FAILED "" "$(ej 16.1/x86_64 failed)"; ob
+orx "$(st_ x86_64 succeeded)$(st_ aarch64 succeeded)$(lpd succeeded "")"; vd FAILED "" "$(ej 16.1/x86_64 failed)"; ob
 [ "$rc" = 1 ] && grep -qF "VERDICT: RED" <<<"$out" && grep -qF "16.1/x86_64" <<<"$out" && [ -z "$(sv "$SO" build)" ] \
   && pass "--obs-build: a failed 16.1 build the link origin builds green is red" || { fail "--obs-build new 16.1 failure: rc=$rc"; printf '%s\n' "$out" | sed 's/^/    /'; }
 vd GREEN "$(gl openSUSE_Tumbleweed/x86_64)$(gl openSUSE_Tumbleweed/aarch64)" "" "" "" "$(ej openSUSE_Factory_zSystems/s390x building)"; ob --arches s390x
