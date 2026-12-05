@@ -14,8 +14,7 @@ read as ordinary instruction documents.
 
 Requirements: `bash`, `python3` (3.11+, standard library only), `geectl`, `curl`. Individual
 helpers use `tea` or `gh` where the task needs them; the agent runs `rpmcrab` over built
-packages itself. Optional: a `memory` and a `sequentialthinking` MCP server — the agent uses
-them when its harness offers them, and works without them.
+packages itself. MCP servers are optional; see "MCP servers" under Install.
 
 ## Layout
 
@@ -103,6 +102,33 @@ Any other harness can simply be pointed at `skills/opensuse-packaging/SKILL.md`:
 it from your rules/context file (`AGENTS.md`, `.rules`, a system prompt, an `@`-include, …)
 or tell the agent to read it at session start. `SKILL.md` tells the agent which
 `references/*.md` to load per work block — don't preload them all.
+
+### MCP servers
+
+None is required: the agent uses each one its harness offers, and without it says so,
+skips what needs it and reports what went unchecked.
+
+| Server | Used for |
+|---|---|
+| `bugzilla` ([bugwarden](skills/opensuse-packaging/references/bugzilla-cve-triage.md)) | bug triage, and the VUL-bug check before a Factory or maintained-product submission |
+| `memory` | notes carried across sessions |
+| `sequentialthinking` | structured reasoning in the hard cases |
+
+Without bugwarden, personal packaging (a `home:` project, your own builds) works fully.
+Before filing a Factory or maintained-product submission that fixes or may fix a security
+issue, the agent tells you the bug check could not run and asks.
+
+bugwarden is packaged for openSUSE (`zypper install bugwarden`; devel project
+`devel:tools`). It reads a bugzilla.suse.com API key from a mode-600 file you create.
+Register it, here for Claude Code:
+
+```
+claude mcp add bugzilla -s user -- /usr/bin/bugwarden --transport stdio --api-key-file <key-file> --bugzilla-server https://bugzilla.suse.com --policy /etc/bugwarden/policy.toml
+```
+
+The policy file, writes and opencode's Code Mode are covered in
+`skills/opensuse-packaging/references/bugzilla-cve-triage.md` "6. The bugzilla MCP server".
+The container image in `contrib/container/` includes all three servers.
 
 ### Upgrading from a checkout made before the `skills/` layout
 
