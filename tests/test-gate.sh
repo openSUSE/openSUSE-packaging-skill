@@ -1214,10 +1214,10 @@ vdgreen; blog x86_64 "$SRC" finished; blog aarch64 "aaaaaaaaaaaaaaaaaaaaaaaaaaaa
 # OBS's build is the evidence after the commit: nothing is parsed or unpacked here
 ! grep -qE '^## (rpmspec|prep)|%prep' <<<"$out" && pass "--obs-build: no spec parse and no %prep run" \
   || { fail "--obs-build ran the parse or %prep"; grep -E '^## (rpmspec|prep)|%prep' <<<"$out" | sed 's/^/    /'; }
-vd PENDING "" "" "$(pe openSUSE_Tumbleweed/aarch64 building)"; ob
+vd GREEN "$(gl openSUSE_Tumbleweed/x86_64)" "" "$(pe openSUSE_Tumbleweed/aarch64 building)"; ob
 [ "$rc" = 4 ] && grep -qF "VERDICT: PENDING" <<<"$out" && grep -qF "openSUSE_Tumbleweed/aarch64 building" <<<"$out" \
   && pass "--obs-build: an arch still building beside a green one is PENDING (rc=4), not green" || { fail "--obs-build building: rc=$rc"; printf '%s\n' "$out" | sed 's/^/    /'; }
-vd PENDING "" "" "$(pe openSUSE_Tumbleweed/aarch64 'built from older sources')"; ob
+vd GREEN "$(gl openSUSE_Tumbleweed/x86_64)" "" "$(pe openSUSE_Tumbleweed/aarch64 'built from older sources')"; ob
 [ "$rc" = 4 ] && grep -qF "VERDICT: PENDING" <<<"$out" && grep -qF "openSUSE_Tumbleweed/aarch64 built from older sources" <<<"$out" \
   && pass "--obs-build: a log of older sources beside a green one is PENDING (rc=4)" || { fail "--obs-build older log: rc=$rc"; printf '%s\n' "$out" | sed 's/^/    /'; }
 listing 00000000000000000000000000000000; vdgreen; blog aarch64 "$SRC" finished; ob
@@ -1286,7 +1286,7 @@ vdgreen; mv "$work/ob/log-openSUSE_Tumbleweed-aarch64-foo" "$work/ob/away.log"; 
   && pass "--obs-build: a failed log lookup is UNKNOWN, the recorded build kept" \
   || { fail "--obs-build log lookup failed: rc=$rc"; printf '%s\n' "$out" | sed 's/^/    /'; }
 mv "$work/ob/away.log" "$work/ob/log-openSUSE_Tumbleweed-aarch64-foo"
-vd PENDING "" "" "$(pe openSUSE_Tumbleweed/x86_64 dirty)"; ob
+vd GREEN "$(gl openSUSE_Tumbleweed/aarch64)" "" "$(pe openSUSE_Tumbleweed/x86_64 dirty)"; ob
 [ "$rc" = 4 ] && grep -qF "VERDICT: PENDING" <<<"$out" && grep -qF "openSUSE_Tumbleweed/x86_64 dirty" <<<"$out" \
   && pass "--obs-build: a dirty repository beside a green one is PENDING (rc=4)" || { fail "--obs-build dirty: rc=$rc"; printf '%s\n' "$out" | sed 's/^/    /'; }
 vd GREEN "$(gl openSUSE_Tumbleweed/x86_64)$(gl openSUSE_Tumbleweed/aarch64)$(gl openSUSE_Tumbleweed/x86_64:test)"; ob
@@ -1312,13 +1312,13 @@ vd GREEN "$(gl openSUSE_Tumbleweed/x86_64)$(gl openSUSE_Tumbleweed/aarch64)" "" 
 vd FAILED "" "$(ej openSUSE_Tumbleweed/aarch64 failed)"; ob
 [ "$rc" = 1 ] && grep -qF "VERDICT: RED" <<<"$out" && grep -qF "openSUSE_Tumbleweed/aarch64" <<<"$out" \
   && pass "--obs-build: Factory red is red, whatever 15.7 does" || { fail "--obs-build Factory red: rc=$rc"; printf '%s\n' "$out" | sed 's/^/    /'; }
-vd PENDING "" "" "$(pe openSUSE_Tumbleweed/aarch64 building)"; ob
+vd GREEN "$(gl openSUSE_Tumbleweed/x86_64)" "" "$(pe openSUSE_Tumbleweed/aarch64 building)"; ob
 [ "$rc" = 4 ] && grep -qF "VERDICT: PENDING" <<<"$out" && grep -qF "openSUSE_Tumbleweed/aarch64 building" <<<"$out" \
   && pass "--obs-build: Factory still building beside a green one is PENDING (rc=4)" || { fail "--obs-build Factory building: rc=$rc"; printf '%s\n' "$out" | sed 's/^/    /'; }
 vd GREEN "$(gl openSUSE_Tumbleweed/x86_64)$(gl openSUSE_Tumbleweed/aarch64)" "" "" "" "$(ej 15.7/x86_64 building)"; ob
 [ "$rc" = 0 ] && grep -qF "15.7/x86_64 building" <<<"$out" \
   && pass "--obs-build: a 15.7 repo still building is a note, not pending" || { fail "--obs-build 15.7 building: rc=$rc"; printf '%s\n' "$out" | sed 's/^/    /'; }
-vd PENDING "" "" "$(pe 16.1/x86_64 building)"; ob
+vd GREEN "$(gl openSUSE_Tumbleweed/x86_64)$(gl openSUSE_Tumbleweed/aarch64)" "" "$(pe 16.1/x86_64 building)"; ob
 [ "$rc" = 4 ] && grep -qF "VERDICT: PENDING" <<<"$out" && grep -qF "16.1/x86_64 building" <<<"$out" \
   && pass "--obs-build: Leap 16.1 still building beside green Tumbleweed is PENDING (rc=4)" || { fail "--obs-build 16.1 building: rc=$rc"; printf '%s\n' "$out" | sed 's/^/    /'; }
 vd FAILED "" "$(ej 16.1/x86_64 failed)"; ob
