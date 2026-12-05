@@ -1248,7 +1248,7 @@ ASKS = {
     "user's go (they may decide no follow-up is needed); else commit the fix to "
     "devel, gate it, then forward.",
     "accept-forwards": "{0}: an accept never forwards; the forward is a request of "
-    "its own, judged after `geectl request forward-check`, and an accepted FIXABLE review holds "
+    "its own, judged after {s}/forward-check.py, and an accepted FIXABLE review holds "
     "it. Accept with geectl request accept ID --no-forward (pull-request merge "
     "refuses --no-forward on an obs: reference) and file the forward separately.",
     "build-arch": "{0}: the guard cannot tell which architecture this builds for, "
