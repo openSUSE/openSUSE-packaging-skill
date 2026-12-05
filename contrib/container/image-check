@@ -40,7 +40,6 @@ geectl --help
 geectl --version
 geectl gitea --help
 geectl pull-request --help
-tea --version
 gh --version
 bugwarden --version
 spec-cleaner --version

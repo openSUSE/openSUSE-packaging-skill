@@ -120,7 +120,7 @@ for rel in spec["files"]:
 for name, rel in spec["links"].items():
     os.symlink(os.path.join(sys.argv[2], rel), os.path.join(sys.argv[3], name))' "$FX/creds.json" "$HOME" "$W"
 # The real pool-pr.sh without its gate call, its pushes and its PR edit: the PR
-# create alone, with method, body and URL all held in variables.
+# create alone, through geectl submit, with title and body held in variables.
 grep -v -e 'target-gate\.sh' -e ' push ' -e 'pull-request edit' "$REPO/skills/opensuse-packaging/scripts/pool-pr.sh" > "$W/pp-nogate.sh"
 # The same quoting script read as shell by its shebang alone, and by its .sh alone.
 cp "$FX/quoting.sh" "$W/quoting"; tail -n +2 "$FX/quoting.sh" > "$W/quoting-plain.sh"
@@ -940,10 +940,10 @@ case_ post-comment-links-pr     0 - ""
 case_ post-bugzilla-links-pr    0 - ""
 # Only a stand-in that still sends the request, with nothing else to refuse, proves the case.
 # shellcheck disable=SC2016  # the $method is the script's, matched literally
-if grep -qF -- '-X "$method"' "$W/pp-nogate.sh" && ! grep -qe ' push ' -e 'target-gate\.sh' "$W/pp-nogate.sh"; then
-  case_ write-real-pool-pr-nogate 2 create-api "a write to pool pulls"
+if grep -qF -- 'pull-request submit' "$W/pp-nogate.sh" && ! grep -qe ' push ' -e 'target-gate\.sh' "$W/pp-nogate.sh"; then
+  case_ write-real-pool-pr-nogate 2 create-geectl "a geectl PR submit on a pool (or unnamed) repository"
 else
-  fail "pool-pr.sh no longer sends its PR request with a variable method; rebuild the stand-in"
+  fail "pool-pr.sh no longer sends its PR request through geectl submit; rebuild the stand-in"
   used="${used}write-real-pool-pr-nogate "
 fi
 case_ get-urllib                0 - ""
