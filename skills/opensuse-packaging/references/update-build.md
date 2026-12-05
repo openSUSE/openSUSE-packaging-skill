@@ -68,7 +68,7 @@ spec-cleaner invocation, the four always-pass flags, the documented over-expansi
 
 - **HARD RULE: pick one build mode per session or batch and stay in it** — switching package by package doubles the waits and splits the verdicts across two sources (a local build to debug one stubborn package is investigation, not its verdict).
   - **LOCAL** — a native `geectl local-build build` in the checkout (the rest of "Local builds"); the verdict is `scripts/build-summary.sh` on the local root. The default for an interactive session on one package.
-  - **OBS-ONLY** — branch the package (or use a scratch project); **before committing there, run `scripts/gate.sh` (gates 2–5) and the change review in the checkout** — the commit sends the tree, so after it `changes-guard.sh` compares the file with itself and `geectl diff` is empty.
+  - **OBS-ONLY** — branch the package (or use a scratch project); **before committing there, run `scripts/gate.sh` (gates 2–4) and the change review in the checkout** — the commit sends the tree, so after it `changes-guard.sh` compares the file with itself and `geectl diff` is empty.
     Then commit, and wait with **one bounded call per check**: `geectl build verdict PRJ PKG` waits where the gate judges, on the current sources, returns within its `--deadline-secs` bound (80 s by default) — its JSON payload's `verdict` is the verdict: GREEN every judged build green from the current sources, FAILED a settled failure, PENDING anything judged still building, scheduled or of older sources (what is green named): repeat it later, or watch with ONE background `--deadline-secs 3600` call, never a loop; QUEUED-STUCK, BLOCKED-UPSTREAM: not green, report it.
     The exit code is 0 for any verdict, 5 still PENDING at the deadline — never read exit 0 as green, never re-grep `geectl build results`. To wait on the whole project instead, repeat one bounded `geectl build results PRJ` call per check — it returns the current matrix; while anything is still in flight, repeat the same call on a later turn. Once it returns, **one** `scripts/cone-status.sh PRJ` gives the verdict (exit 1 = still in flight: back to the bounded wait; a 2 is no stop by itself: `gate.sh --obs-build` decides, a red devel already has `PRE-EXISTING`) — never any of them in a shell loop, never a `sleep` loop: no tool call can hold an hour.
     **Then `scripts/gate.sh DIR --obs-build`: gate 1, the only one left.** It reads each judged repo/arch's `geectl build build-log` log through `build-summary.sh` (others a note — `gate.sh --repos` and `gate.sh --arches REGEX` judge more; a red the link origin has too (the same missing names for an unresolvable) or on a repo/arch it never built on is `PRE-EXISTING`; before filing with one on an architecture or platform, read the upstream changelog of the version being packaged for notes on that architecture/platform support: if it addresses it, the red is in scope, fixed or reported to the user, not excused) and records the build in the stamp only once `geectl build verdict` says GREEN (or `PRE-EXISTING`), no new red; one still building, scheduled or built from older sources is PENDING (exit 4): wait, then rerun. File the SR only on its GREEN. For unattended or multi-package runs, a package the host cannot build natively, or when the user asks → `references/remote-builds.md` "Unattended / remote-build mode".
@@ -135,7 +135,7 @@ spec-cleaner invocation, the four always-pass flags, the documented over-expansi
 
 ## Gate the SR on the whole branch being green — the commit/SR gate, and why each check exists
 
-The same gate leaves Block 2 **and** gates any commit to a devel project, not just the SR. In OBS-ONLY mode checks 2–6 run in the checkout before the commit to your own branch or scratch project that makes OBS build it (the commit sends the tree they compare against), and only check 1 waits for that build. Six checks, each covering
+The same gate leaves Block 2 **and** gates any commit to a devel project, not just the SR. In OBS-ONLY mode checks 2–5 run in the checkout before the commit to your own branch or scratch project that makes OBS build it (the commit sends the tree they compare against), and only check 1 waits for that build. Five checks, each covering
 something the others structurally cannot:
 
 1. **A clean `geectl local-build build` in the chosen mode** (local, or its OBS log in OBS-ONLY mode — "Build
@@ -150,7 +150,12 @@ something the others structurally cannot:
 2. **A green `source_validator`** (`geectl local-build service-run --service source_validator DIR --live`) — never read its verdict through a pipe.
 3. **`geectl changelog validate --entries <n-new>`** — because `source_validator` does
    **not** validate `.changes` *format* (a missing blank line before a separator, a malformed
-   date), and both are things a human reviewer declines for.
+   date), and both are things a human reviewer declines for. With a target it also checks the
+   patch mentions (V4, factory-auto's patch-mention rule): every patch added or removed
+   **vs the SR target** must be named by literal filename on one line of the `.changes` diff.
+   A glob, a `%{version}` form, a rename given by only one of its two names, or a filename split by
+   the 67-column wrap all fail it, and the *local* `source_validator` does not run this cross-check —
+   so without the gate it is a server-side decline you only see after filing.
 4. **`scripts/changes-guard.sh <pkg>.changes`** — because `source_validator` does not check `.changes`
    *integrity* either: it passes when a new entry silently overwrites or folds in a
    previously-committed one, rewriting history and misdating past work. The guard asserts the
@@ -161,12 +166,7 @@ something the others structurally cannot:
    an old one with no time or no ` - `): the guard passes a change of that header line alone and prints it — see
    `references/changelog-rules.md` "Sanctioned exception 2" for what may change. An order finding
    is not repaired this way. Every red guard is a real defect, not a case for overriding.
-5. **`scripts/changes-patches.sh`** — factory-auto's patch-mention rule, ported: every patch added or
-   removed **vs the SR target** must be named by literal filename on one line of the `.changes` diff.
-   A glob, a `%{version}` form, a rename given by only one of its two names, or a filename split by
-   the 67-column wrap all fail it, and the *local* `source_validator` does not run this cross-check —
-   so it is a server-side decline you only see after filing.
-6. **The adversarial change review (`agents/changes-review.md`) must return `PASS`.** None of the five
+5. **The adversarial change review (`agents/changes-review.md`) must return `PASS`.** None of the four
    mechanical gates judge whether the *change itself* is correct or whether the entry is *true and
    substantive*. A green build with a well-formatted, insertion-only entry can still carry an
    orphaned or wrongly-dropped patch, a bad dep floor, a stray `%files` glob, a masked `%check`, a
