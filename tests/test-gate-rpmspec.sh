@@ -435,12 +435,14 @@ git -C "$work/t-ce-amend" show HEAD:./foo.changes > "$work/t-ce-amend/foo.change
 ce amend-top-draft 0 "OK: foo.changes: its top entry is new vs openSUSE:Factory/foo" "$work/t-ce-amend" --amend-top 'Jane Packager'
 # A new package has no entry to compare.
 ce new-package 0 "note: devel:other/foo does not exist: a new package there, no entry to compare" "$work/t-new" --target devel:other
+mk_bin
+
 # A git checkout: against the base ref.
 { g clone -q "$work/seed" "$work/ce-git" && printf 'Name: p\nVersion: 2\n' > "$work/ce-git/p.spec"; } || fail "could not build the git fixture"
-out="$(bash "$GATE" "$work/ce-git" 2>&1)"
+out="$(PATH="$work/bin:$PATH" bash "$GATE" "$work/ce-git" 2>&1)"
 grep -qF "## changes-entry: rc=1" <<<"$out" && grep -qF "RED: p.spec changed vs origin/" <<<"$out" \
   && pass "changes-entry git-no-entry (rc=1)" || { fail "changes-entry git-no-entry"; printf '%s\n' "$out" | sed 's/^/    /'; }
-out="$(bash "$GATE" "$work/clone" --entries 2 2>&1)"
+out="$(PATH="$work/bin:$PATH" bash "$GATE" "$work/clone" --entries 2 2>&1)"
 grep -qF "## changes-entry: rc=0" <<<"$out" && pass "changes-entry git-entry (rc=0)" \
   || { fail "changes-entry git-entry"; printf '%s\n' "$out" | sed 's/^/    /'; }
 
