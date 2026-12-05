@@ -82,7 +82,11 @@
 #                repo/arch/flavor (Tumbleweed and Leap 16 on x86_64 and aarch64;
 #                any other repo/arch a note, never red or pending), a red the
 #                link origin has too PRE-EXISTING, one still building, scheduled
-#                or built from older sources PENDING — and this records its
+#                or built from older sources PENDING (beside a green one too) —
+#                and this re-reads each PRE-EXISTING one: only the origin's
+#                same code is (unresolvable: the same missing capability names,
+#                version tokens and wording aside; the same detail on a
+#                repo/arch --repos or --arches names), else red; it records its
 #                GREEN verdict in the stamp, after build-summary.sh reads each
 #                green log GREEN. A red build drops the tree's recorded build.
 #                The stamp records the repos judged, the green ones --repos
@@ -731,6 +735,53 @@ def geectl_run(args, out=None):
     if p.returncode:
         return None, (p.stderr.strip().splitlines() or ["geectl exited %d" % p.returncode])[-1][:160]
     return ("" if out else p.stdout), None
+REDS = {"failed", "unresolvable", "broken"}
+MISSING = re.compile(r"nothing provides\s+(\S+?)(?:,|\s|$)")
+
+
+def same_missing(a, b):
+    """Whether two unresolvable details miss the same capability names, whatever
+    their version tokens and wording; a detail naming none matches only itself."""
+    na, nb = set(MISSING.findall(a or "")), set(MISSING.findall(b or ""))
+    return na == nb if na and nb else (a or "") == (b or "")
+
+
+def same_red(code, mine, there, theirs, named):
+    """Whether a red (code, details mine) is the one the reference has (code
+    there, details theirs): the same code, an unresolvable for the same missing
+    names, or the same detail where the user named the repo/arch."""
+    return code in REDS and there == code and (
+        code != "unresolvable" or (mine or "") == (theirs or "") or not named and same_missing(mine, theirs))
+
+
+def cell(label):
+    """(repo, arch, flavor suffix) of a verdict label repo/arch[:flavor]."""
+    repo, _, rest = label.partition("/")
+    arch, colon, flavor = rest.partition(":")
+    return repo, arch, colon + flavor
+
+
+def results_of(prj, pkg):
+    """(`geectl build results` payload of pkg and its flavors, None), or (None, what failed)."""
+    text, err = geectl_run(["build", "results", prj, "--package", pkg, "--multibuild"])
+    try:
+        res = json.loads(text) if text else None
+    except ValueError:
+        res = None
+    return (res, None) if isinstance(res, dict) else (None, err or "unparseable")
+
+
+def details(res, pkg):
+    """{(repo, arch, flavor suffix): details} of pkg in a build results payload."""
+    out = {}
+    for r in (res or {}).get("results", []):
+        for s in r.get("statuses", []):
+            name = s.get("package") or ""
+            if name == pkg or name.startswith(pkg + ":"):
+                out[(r.get("repository"), r.get("arch"), name[len(pkg):])] = s.get("details") or ""
+    return out
+
+
 def obsbuild(path, d, prj, pkg, tmp, outdir, summary, repos="", arches=""):
     # a thin recorder over `geectl build verdict`: the leaf judges the build
     # (the judged scope, PRE-EXISTING against the link origin, PENDING, the
@@ -741,13 +792,14 @@ def obsbuild(path, d, prj, pkg, tmp, outdir, summary, repos="", arches=""):
     sys.path.insert(0, os.path.dirname(os.path.abspath(summary)))
     import _obs_scope as scope
 
+    rx = {}
     for opt, v in (("--repos", repos), ("--arches", arches)):
-        if v:
-            try:
-                re.compile(v)
-            except re.error as e:
-                print("gate.sh: %s %r: %s" % (opt, v, e), file=sys.stderr)
-                return 2
+        try:
+            rx[opt] = re.compile(v) if v else None
+        except re.error as e:
+            print("gate.sh: %s %r: %s" % (opt, v, e), file=sys.stderr)
+            return 2
+    extra, wide = rx["--repos"], rx["--arches"]
     fm = files(d)
     t = key(fm) if fm is not None and present(fm) else ""
     st = load(path)
@@ -837,6 +889,29 @@ def obsbuild(path, d, prj, pkg, tmp, outdir, summary, repos="", arches=""):
         reds = ", ".join("%s %s" % (e.get("label"), e.get("code"))
                          for e in payload.get("red") or [] if isinstance(e, dict))
         return red(reds + ("; PRE-EXISTING: " + ", ".join(pre) if pre else ""))
+    # geectl calls any red the link origin has at that repo/arch pre-existing;
+    # only the same code is (unresolvable: the same missing names, the same
+    # detail on a repo/arch --repos or --arches names)
+    pre_cells = [e for e in payload.get("pre_existing") or [] if isinstance(e, dict)]
+    if pre_cells:
+        if not origin:
+            return red("PRE-EXISTING with no link origin to compare with: " + ", ".join(pre))
+        mres, err = results_of(prj, pkg)
+        if mres is None:
+            return unknown("cannot read the build results of %s: %s" % (who, err))
+        ores, err = results_of(*origin)
+        if ores is None:
+            return unknown("cannot read the build results of %s/%s, the link origin: %s" % (origin[0], origin[1], err))
+        mdet, theirs, tdet = details(mres, pkg), scope.codes(ores, origin[1]), details(ores, origin[1])
+        bad = []
+        for e in pre_cells:
+            k = cell(e.get("label") or "")
+            named = bool(extra and extra.search(k[0]) or wide and wide.search(k[1]))
+            if not same_red(e.get("code"), mdet.get(k), theirs.get(k), tdet.get(k), named):
+                bad.append("%s %s" % (e.get("label"), e.get("code")))
+        if bad:
+            return red(", ".join(bad))
+        print("note: PRE-EXISTING, red in %s too (reported, not red): %s" % (origin[0], ", ".join(pre)))
     if verdict == "PENDING":
         why = "; ".join("%s %s" % (e.get("label"), e.get("state"))
                         for e in payload.get("pending") or [] if isinstance(e, dict))
