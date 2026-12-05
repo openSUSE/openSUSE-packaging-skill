@@ -20,7 +20,8 @@ if [ "${1:-}" = --one ]; then
   bash "$suite" > "$RUN_SUITES_LOGDIR/$name.log" 2>&1
   rc=$?
   echo "$rc" > "$RUN_SUITES_LOGDIR/$name.rc"
-  exit "$rc"
+  # The .rc file is the verdict; an exit of 255 would make xargs abort the rest.
+  exit 0
 fi
 
 suites=(tests/test-*.sh)
@@ -30,13 +31,14 @@ logdir="$(mktemp -d)"
 trap 'rm -rf "$logdir"' EXIT
 export RUN_SUITES_LOGDIR="$logdir"
 printf 'Running %s suites with %s jobs\n' "${#suites[@]}" "$jobs"
-printf '%s\n' "${suites[@]}" | xargs -P "$jobs" -n 1 bash "$0" --one
+printf '%s\n' "${suites[@]}" | xargs -P "$jobs" -n 1 bash "$ROOT/tests/run-suites.sh" --one
 xargs_rc=$?
 rc=0
 for suite in "${suites[@]}"; do
   name="$(basename "$suite" .sh)"
   if [ -f "$logdir/$name.rc" ] && [ "$(< "$logdir/$name.rc")" = 0 ]; then
     printf 'PASS: %s\n' "$suite"
+    grep -E 'SKIP|UNKNOWN' "$logdir/$name.log" | sed 's/^/  /'
   else
     printf 'FAIL: %s\n' "$suite"
     rc=1
