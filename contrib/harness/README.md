@@ -507,7 +507,8 @@ another direct write such as `branch copy-package`, `branch link-package`, `remo
 `build wipe-binaries`, `prjconf clean`, `service trigger` or a meta write)
 or one it cannot place, running a `.sh` file with Python or a `.py` file with a shell, or
 fixed `sleep`s adding up to a minute or more in the call's own commands — not in the
-Monitor tool, a background call or a script the call runs (wait with `obs-wait.py` or
+Monitor tool, a background call or a script the call runs (wait with `geectl build
+verdict` for an OBS build, `geectl request show` in a later call for a request, or
 `build-wait.sh`, `--no-summary` for a job other than a build; a loop's body counts once, the arms of an `if` or `case` and sleeps sent
 to the background with `&` are added up, and a shell function's body, `$((…))`,
 `time.sleep` and `watch -n` are not judged).
