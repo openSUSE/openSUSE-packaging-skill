@@ -36,7 +36,7 @@ Call geectl exactly as below: don't guess a form and don't run `geectl <cmd> --h
 - `geectl status` · `geectl diff` — what the commit will contain.
 - `geectl add FILE... --live` / `geectl rm FILE... --live` / `geectl addremove --live` — track new, dropped, or both.
 - `geectl commit -m MSG --live` — commit the checkout; `--no-service` skips the services it would run first, so a gated tree is committed as judged. Once the commit lands it syncs the package meta's title, URL and description from the spec; `--no-meta-sync` skips that.
-- `geectl changelog validate DIR` — validate the `.changes` entries (`--target-project PRJ --target-package PKG` adds the target-relative rules).
+- `geectl changelog validate DIR` — validate the `.changes` entries (`--target-project PRJ --target-package PKG` adds the target-relative rules; `--target-git-ref REF` / `--target-dir DIR` compare against a git ref or a directory instead).
 - `geectl changelog generate DIR` — emit the skeleton entry (`--write` prepends it; `--author AUTHOR` sets the author line, in `Name <email>` form); prefer `scripts/changes-prepend.sh`.
 - `geectl changelog identity [DIR]` — print the resolved `.changes` entry author in `Name <email>` form (config `[identity]`, then `VC_REALNAME`/`VC_MAILADDR`, then the OBS account, then git identity).
 - `geectl branch branch-package --project PRJ --package PKG [--target-project TGT_PRJ [--target-package TGT_PKG]] --live` — branch into `home:<you>:branches:PRJ` (or TGT_PRJ).

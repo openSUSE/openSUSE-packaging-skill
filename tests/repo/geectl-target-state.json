@@ -1,0 +1,11 @@
+{
+  "leaves": {},
+  "flags": {
+    "changelog validate": {
+      "--target-git-ref": {"issue": 954},
+      "--target-dir": {"issue": 954}
+    }
+  },
+  "positional-overrides": {},
+  "global-flags": {}
+}

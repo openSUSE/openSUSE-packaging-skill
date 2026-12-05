@@ -4,7 +4,7 @@
 # (parse-surface), source_validator, factory-auto's
 # URL check (download_files), the spec as rpm parses it (rpmspec -P), %prep
 # (rpmbuild -bp, without --build-log), spec-cleaner, `geectl changelog validate`,
-# changes-guard.sh, changes-patches.sh, a one-Legal-Review-Notice-per-License
+# changes-guard.sh, a one-Legal-Review-Notice-per-License
 # check, the spec header, terse spec comments, the patch tags, a new .changes
 # entry for a changed tree, each run unpiped with its exit code read directly, then
 # one VERDICT line. Five separate calls cost five provider steps and five result
@@ -21,7 +21,7 @@
 #        gate.sh [DIR] --obs-build [--repos REGEX] [--arches REGEX] [--target PRJ[/PKG]]
 #   DIR          package checkout (default .)
 #   --entries N  entries the submission adds vs the target (`geectl changelog
-#                validate` and changes-patches, default 1); a header or order
+#                validate`, default 1); a header or order
 #                finding (V5) validate makes in an older entry, or a file-level or
 #                end-of-file one a run over the target's files (read from OBS)
 #                has too, is printed as pre-existing, not judged
@@ -40,8 +40,9 @@
 #                .changes history is not the target's (sr#1392134). A forward to
 #                openSUSE:Factory from Factory's devel project is fine.
 #                changes-guard then compares against the target's .changes and
-#                changes-patches against the target
-#   --git-base   git checkout: the target's ref for changes-patches and patch-tags
+#                `geectl changelog validate` its patch mentions
+#   --git-base   git checkout: the target's ref for `geectl changelog validate`
+#                and patch-tags
 #                (a fork PR's upstream is the pushed fork branch, which compares clean),
 #                and the tree --entries takes file-level findings against: a ref
 #                that already holds the change excuses them
@@ -2548,9 +2549,78 @@ if [ -e "${changes[0]}" ]; then
   # request/staging/status mentions and the CVE rules (V12); the gate adds no
   # author check of its own — generate writes the author, validate checks the
   # form. With a target it also checks the older entries against the target's
-  # copy; without one it checks the newest entries only.
+  # copy, the .changes count (one entry per SR) and the patch mentions (V4);
+  # without one it checks the newest entries only.
+  # The target validate compares against: --git-base names it explicitly; else
+  # the OBS target for a branch (a branched .osc checkout's link origin, or a
+  # working copy's), an explicit --target, or the committed copy (.osc/sources)
+  # of a direct commit; else a git checkout's upstream, which must exist - a
+  # git checkout with no upstream and no --git-base has no target to compare
+  # against, so the section goes red. A geectl working copy committed to its
+  # own project compares against its first commit (the checkout), the committed
+  # copy the old script read; a git-backed one (geectl.backend "git") against
+  # its upstream, like any git checkout; with no commit yet the OBS target
+  # stands in (a package it does not have is a new package, and validate
+  # skips it).
   vargs=(--entries "$entries")
-  if [ -n "$tprj" ] && [ "$tprj" != "$own" ]; then vargs+=(--target-project "$tprj" --target-package "$tpkg"); fi
+  if [ -n "$gitbase" ]; then
+    vargs+=(--target-git-ref "$gitbase")
+  elif [ -n "$tprj" ] && [ "$tprj" != "$own" ]; then
+    vargs+=(--target-project "$tprj" --target-package "$tpkg")
+  elif [ -n "$target" ]; then
+    vargs+=(--target-project "${target%%/*}" --target-package "${target#*/}")
+    [[ $target == */* ]] || vargs[${#vargs[@]}-1]="$pkg"
+  elif [ -d .osc/sources ]; then
+    # A branched checkout compares against its link origin, not the committed
+    # copy: after one osc commit the committed copy is the branch's own, so a
+    # rename already committed would compare clean. Only a direct commit (no
+    # link origin) counts against the committed copy.
+    oproj=""; [ -f .osc/_project ] && oproj=$(head -n 1 .osc/_project)
+    opkg=""; [ -f .osc/_package ] && opkg=$(head -n 1 .osc/_package)
+    if [ -n "$oproj" ] && [ -n "$opkg" ]; then
+      olink=$(py link . "$oproj" "$opkg" 2> "$log/link.err"); lrc=$?
+      if [ $lrc -ne 0 ]; then
+        notarget=1; notarget_msg="cannot read the checkout's link: geectl remote link-target $oproj $opkg failed"
+      elif [ -n "$olink" ]; then
+        vargs+=(--target-project "${olink%%/*}" --target-package "${olink#*/}")
+      else
+        vargs+=(--target-dir .osc/sources)
+      fi
+    else
+      notarget=1; notarget_msg="cannot read the checkout's project or package from .osc/_project and .osc/_package"
+    fi
+  elif [ -n "$own" ]; then
+    if [ "$backend" = git ]; then
+      # A git-backed working copy takes no geectl commit: a change goes by git
+      # PR, so it compares against the upstream ref like any git checkout, not
+      # its first commit (which would count the package's whole history).
+      if ref=$(git rev-parse --abbrev-ref --symbolic-full-name '@{upstream}' 2>/dev/null) && [ -n "$ref" ]; then
+        vargs+=(--target-git-ref "$ref")
+      else
+        notarget=1
+      fi
+    elif root=$(git rev-list --max-parents=0 HEAD 2>/dev/null | head -n 1) && [ -n "$root" ]; then
+      vargs+=(--target-git-ref "$root")
+    elif [ -n "$tprj" ]; then
+      # No commit yet: no committed copy, so the OBS target the checkout
+      # commits to (its own project) is the baseline; a package the target
+      # does not have yet is a new package, and validate skips it.
+      vargs+=(--target-project "$tprj" --target-package "$tpkg")
+    else
+      # No commit and no resolvable target (the target section is already
+      # red): no target to compare against, so fail this section closed
+      # rather than run targetless and read green inside a red gate.
+      notarget=1; notarget_msg="no target to compare the .changes against - the SR target could not be resolved, pass --target"
+    fi
+  elif git rev-parse --show-toplevel >/dev/null 2>&1; then
+    if ref=$(git rev-parse --abbrev-ref --symbolic-full-name '@{upstream}' 2>/dev/null) && [ -n "$ref" ]; then
+      vargs+=(--target-git-ref "$ref")
+    else
+      notarget=1
+    fi
+  else
+    notarget=1
+  fi
   geectl changelog validate . "${vargs[@]}" > "$log/changelog-validate.txt" 2>&1; rc=$?
   # Only the change's own findings are judged: one in an entry older than the
   # newest --entries is not (old entries are never rewritten), nor one without
@@ -2575,6 +2645,10 @@ if [ -e "${changes[0]}" ]; then
     fi
     ! py oldentries "$log/changelog-validate.txt" "$entries" "$log/changelog-validate-base.txt" "$log/validate-base/$(basename "$PWD")" "$HERE/changes-guard.sh" \
       >> "$log/changelog-validate.txt" || rc=0
+  fi
+  if [ -n "${notarget:-}" ]; then
+    echo "UNKNOWN: ${notarget_msg:-no target to compare the .changes against - pass --git-base <target-remote>/<branch> for a git checkout with no upstream}" >> "$log/changelog-validate.txt"
+    rc=2
   fi
   show changelog-validate $rc "$log/changelog-validate.txt"
   guard=(); [ -n "$amend" ] && guard+=(--amend-top "$amend"); [ -n "$squash" ] && guard+=(--squash-mine "$squash")
@@ -2601,18 +2675,19 @@ else
   echo "## changelog-validate / changes-guard: no *.changes in $(pwd)"; red+=(changes)
 fi
 
-cp_args=(. --entries "$entries")
 # The resolved target, except a direct commit to the checkout's own project:
-# its entries count against the committed copy.
-if [ -n "$tprj" ]; then [ "$tprj" = "$own" ] || cp_args+=(--target "$tprj/$tpkg")
-elif [ -n "$target" ]; then cp_args+=(--target "$target"); fi
-[ -n "$gitbase" ] && cp_args+=(--git-base "$gitbase")
-"$HERE/changes-patches.sh" "${cp_args[@]}" > "$log/changes-patches.txt" 2>&1; rc=$?
-show changes-patches $rc "$log/changes-patches.txt"
+# its entries count against the committed copy. changes-range takes the same
+# target args, without --entries — both when both apply, as the old cp_args
+# did: it reads --target on a working copy or .osc checkout and --git-base
+# on a git checkout, and ignores --git-base elsewhere.
+range_args=(.)
+if [ -n "$tprj" ] && [ "$tprj" != "$own" ]; then range_args+=(--target "$tprj/$tpkg")
+elif [ -n "$target" ]; then range_args+=(--target "$target"); fi
+[ -n "$gitbase" ] && range_args+=(--git-base "$gitbase")
 
 # Releases the bump crosses that the new entries never name, or describe again:
-# a note, never red, as it reads free-text headings. cp_args minus --entries N.
-timeout 120 "$HERE/changes-range.py" "${cp_args[0]}" "${cp_args[@]:3}" > "$log/changes-range.txt" 2>&1; rc=$?
+# a note, never red, as it reads free-text headings.
+timeout 120 "$HERE/changes-range.py" "${range_args[@]}" > "$log/changes-range.txt" 2>&1; rc=$?
 printf '## changes-range: rc=%s (a note, never red)\n' "$rc"
 if [ $full -eq 1 ]; then cat "$log/changes-range.txt"; else tail -n 12 "$log/changes-range.txt"; fi
 
