@@ -20,6 +20,7 @@ GS="$work/home/$(cat "$HERE/fixtures/gate/state-dir")/gate/obs"
 export GEECTL_OBS_USERNAME=jpackager
 mk_obs
 mk_scbin
+mk_bin
 P='home:<you>:branches:devel:example'
 sv() { python3 -I -c 'import json, sys
 v = json.load(open(sys.argv[1]))
@@ -500,6 +501,19 @@ if [ -x /usr/lib/obs/service/source_validator ] && [ -x /usr/lib/obs/service/dow
 else
   echo "SKIP: GREEN stamp after geectl add (no OBS source_validator/download_files)"
 fi
+
+# A geectl working copy with no commit yet has no committed copy: its entries
+# count against the OBS target instead. The target has no bar.changes at all,
+# so two entries here are two new ones — against no target at all the section
+# would go green.
+mkpac "$work/t-mkpac2"
+{ entry "Thu Sep 17 10:00:00 UTC 2026" "Build with the system zlib"; cat "$work/t-mkpac2/bar.changes"; } > "$work/t-mkpac2/bar.changes.new"
+mv "$work/t-mkpac2/bar.changes.new" "$work/t-mkpac2/bar.changes"
+: > "$work/factory/bar.changes"
+out="$(FACTORY="$work/factory" PATH="$work/bin:$PATH" bash "$GATE" "$work/t-mkpac2" 2>&1)"
+grep -qF "## changelog-validate: rc=24" <<<"$out" && grep -qF "2 new entries vs the target, expected at most 1" <<<"$out" \
+  && pass "no-commit working copy: counted against the OBS target" \
+  || { fail "no-commit working copy: not counted against the OBS target"; printf '%s\n' "$out" | sed 's/^/    /'; }
 
 echo "---"; [ "$fails" = 0 ] && echo "all gate checks passed" || echo "$fails FAILED"
 exit $((fails > 0))

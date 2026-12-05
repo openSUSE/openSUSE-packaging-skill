@@ -15,6 +15,7 @@ export TMPDIR="$work" XDG_CACHE_HOME="$work/cache"
 # shellcheck source=tests/lib/gate-common.sh
 . "$HERE/lib/gate-common.sh"
 export GEECTL_OBS_USERNAME=jpackager
+mk_bin
 mkdir -p "$work/pkg" && printf 'Name: p\n' > "$work/pkg/p.spec"
 mkdir -p "$work/seed" && printf 'Name: p\n' > "$work/seed/p.spec"
 printf '%s\nMon Jan  5 10:00:00 UTC 2026 - Jane Packager <jane@example.com>\n\n- initial package\n' "$SEP" > "$work/seed/p.changes"
@@ -27,7 +28,7 @@ printf '%s\nMon Jan  5 10:00:00 UTC 2026 - Jane Packager <jane@example.com>\n\n-
   || fail "could not build the git fixture"
 
 # A fork-PR clone tracks the pushed fork branch, which already holds the
-# change, so changes-patches compares clean against it; --git-base names the
+# change, so validate compares clean against it; --git-base names the
 # target's branch instead and gate.sh must pass it on. The fork's tracking
 # ref is set directly: nothing is pushed, and pr-guard reads this suite.
 { g clone -q "$work/seed" "$work/forkpr" && br=$(git -C "$work/forkpr" rev-parse --abbrev-ref HEAD) \
@@ -35,11 +36,11 @@ printf '%s\nMon Jan  5 10:00:00 UTC 2026 - Jane Packager <jane@example.com>\n\n-
   && git -C "$work/forkpr" remote add fork "$work/fork.git" \
   && git -C "$work/forkpr" update-ref "refs/remotes/fork/$br" HEAD \
   && git -C "$work/forkpr" branch -q -u "fork/$br"; } || fail "could not build the fork-PR fixture"
-out="$(bash "$GATE" "$work/forkpr" 2>&1)"
-grep -qF "## changes-patches: rc=0" <<<"$out" && pass "fork-PR clone: its own upstream compares clean" \
+out="$(PATH="$work/bin:$PATH" bash "$GATE" "$work/forkpr" 2>&1)"
+grep -qF "## changelog-validate: rc=0" <<<"$out" && pass "fork-PR clone: its own upstream compares clean" \
   || { fail "fork-PR clone without --git-base"; printf '%s\n' "$out" | sed 's/^/    /'; }
-out="$(bash "$GATE" "$work/forkpr" --git-base "origin/$br" 2>&1)"
-grep -qF "## changes-patches: rc=1" <<<"$out" && grep -qF "p.changes: 2 new entries vs origin/$br" <<<"$out" \
+out="$(PATH="$work/bin:$PATH" bash "$GATE" "$work/forkpr" --git-base "origin/$br" 2>&1)"
+grep -qF "## changelog-validate: rc=24" <<<"$out" && grep -qF "2 new entries vs the target, expected at most 1" <<<"$out" \
   && pass "fork-PR clone, --git-base origin/$br: compared against the target" \
   || { fail "fork-PR clone with --git-base"; printf '%s\n' "$out" | sed 's/^/    /'; }
 

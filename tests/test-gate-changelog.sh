@@ -65,7 +65,7 @@ python3 -I -c 'import sys; p = sys.argv[1]; d = open(p).read(); open(p, "w").wri
 TRIMMED="3 blank line(s) at the end of the committed .changes trimmed"
 out="$(FACTORY="$work/tb-factory" PATH="$work/bin:$PATH" bash "$GATE" "$work/tb-trim" 2>&1)"
 grep -qF "## changes-guard: rc=0" <<<"$out" && grep -qF "$TRIMMED" <<<"$out" \
-  && grep -qF "## changelog-validate: rc=0" <<<"$out" && grep -qF "## changes-patches: rc=0" <<<"$out" \
+  && grep -qF "## changelog-validate: rc=0" <<<"$out" \
   && pass "end-of-file blank lines trimmed under a new entry: the changes gates are green, the trim named" \
   || { fail "end-of-file blank lines trimmed, the committed copy"; printf '%s\n' "$out" | sed 's/^/    /'; }
 OLDER="V11: an older entry differs from the target beyond the whole-file normalization \`generate --write\` applies"
@@ -76,7 +76,6 @@ tt() { local d=$1 l; l=$(grep -n '^-\{3,\}$' "$d/foo.changes" | tail -n 1 | cut 
 out="$(VALIDATE_BASE_ERR="$(verr "foo.changes:$(wc -l < "$work/tb-factory/foo.changes"): $TB")" FACTORY="$work/tb-factory" \
   PATH="$work/bin:$PATH" TARGET_SPEC=1 bash "$GATE" "$work/tb-trim" --target openSUSE:Factory/foo 2>&1)"
 grep -qF "## changelog-validate: rc=0" <<<"$out" && grep -qF "## changes-guard: rc=0" <<<"$out" && grep -qF "$TRIMMED" <<<"$out" \
-  && grep -qF "## changes-patches: rc=0" <<<"$out" \
   && pass "end-of-file blank lines trimmed, against the target: the changes gates are green" \
   || { fail "end-of-file blank lines trimmed, against the target"; printf '%s\n' "$out" | sed 's/^/    /'; }
 tt "$work/tb-trim" env TARGET_SPEC=1
@@ -111,7 +110,7 @@ hr() { local d=$1 l; l=$(grep -n '^-\{3,\}$' "$d/foo.changes" | tail -n 1 | cut 
     PATH="$work/bin:$PATH" "$@" bash "$GATE" "$d" --target openSUSE:Factory/foo 2>&1)"; }
 hr "$work/hr" env TARGET_SPEC=1
 grep -qF "## changelog-validate: rc=0" <<<"$out" && grep -qF "pre-existing, not judged (malformed header repaired): foo.changes:" <<<"$out" \
-  && grep -qF "## changes-guard: rc=0" <<<"$out" && grep -qF "$HREP" <<<"$out" && grep -qF "## changes-patches: rc=0" <<<"$out" \
+  && grep -qF "## changes-guard: rc=0" <<<"$out" && grep -qF "$HREP" <<<"$out" \
   && pass "an old malformed header repaired, against the target: the older-entry finding is not judged, the changes gates are green, the repair named" \
   || { fail "old header repaired, against the target"; printf '%s\n' "$out" | sed 's/^/    /'; }
 hr "$work/hr" env

@@ -54,8 +54,8 @@ grep -qF "## target: rc=0" <<<"$out" && grep -qF "## changes-guard: rc=1" <<<"$o
 co "$work/t-good" 'home:<you>:branches:devel:example' devel:example "$O/devel:example/foo"
 og "$work/t-good"
 grep -qF "## target: rc=0" <<<"$out" && grep -qF "the checkout is based on devel:example, the target is devel:example/foo" <<<"$out" \
-  && grep -qF "## changes-guard: rc=0" <<<"$out" && grep -qF "## changes-patches: rc=0" <<<"$out" \
-  && pass "current branch of the devel project: target, changes-guard and changes-patches green" \
+  && grep -qF "## changes-guard: rc=0" <<<"$out" && grep -qF "## changelog-validate: rc=0" <<<"$out" \
+  && pass "current branch of the devel project: target, changes-guard and changelog-validate green" \
   || { fail "current branch of the devel project"; printf '%s\n' "$out" | sed 's/^/    /'; }
 # Against the target's copy every entry is in the target: a rewrap of devel's
 # newest entry, which Factory lacks, is still an edit of the target's history.
