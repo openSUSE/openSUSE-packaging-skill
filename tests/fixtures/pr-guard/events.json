@@ -13993,5 +13993,26 @@
       "command": "geectl --live pull-request comment gitea:pool/foo#3 --comment hello"
     },
     "cwd": "@PLAIN@"
+  },
+  "qe-skill-prose": {
+    "tool_name": "Bash",
+    "tool_input": {
+      "command": "python3 @HOME@/.claude/skills/suse-qe-update-validation/scripts/prose.py"
+    },
+    "cwd": "@PLAIN@"
+  },
+  "qe-skill-prose-edited": {
+    "tool_name": "Bash",
+    "tool_input": {
+      "command": "python3 @HOME@/.claude/skills/suse-qe-update-validation/scripts/prose.py"
+    },
+    "cwd": "@PLAIN@"
+  },
+  "qe-skill-osc-command": {
+    "tool_name": "Bash",
+    "tool_input": {
+      "command": "osc ls home:tester"
+    },
+    "cwd": "@PLAIN@"
   }
 }

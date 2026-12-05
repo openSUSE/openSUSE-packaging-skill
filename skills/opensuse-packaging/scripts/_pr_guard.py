@@ -6665,11 +6665,30 @@ def scripts_path():
     return os.path.join(skill, "scripts") if skill else "<skill>/scripts"
 
 
+QE_SKILL_DIRS = (
+    "~/.claude/skills/suse-qe-update-validation",
+    "~/.agents/skills/suse-qe-update-validation",
+)
+
+
+def skill_dirs():
+    """The skills whose scripts/ may be trusted: the packaging skill and the
+    QE update-validation skill, each only while its scripts/ match the pin."""
+    dirs = [skill_dir()]
+    for cand in QE_SKILL_DIRS:
+        if os.path.isdir(os.path.expanduser(cand)):
+            dirs.append(os.path.realpath(os.path.expanduser(cand)))
+            break
+    return [d for i, d in enumerate(dirs) if d and d not in dirs[:i]]
+
+
 def in_skill(real):
     """The skill checkout, when real is one of its scripts/; else None."""
-    skill = skill_dir()
-    scripts = os.path.realpath(os.path.join(skill, "scripts")) if skill else None
-    return skill if scripts and real.startswith(scripts + os.sep) else None
+    for skill in skill_dirs():
+        scripts = os.path.realpath(os.path.join(skill, "scripts"))
+        if real.startswith(scripts + os.sep):
+            return skill
+    return None
 
 
 def pinned(skill):
