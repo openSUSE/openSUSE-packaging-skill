@@ -338,7 +338,7 @@ Usage: gate.sh [DIR] [--entries N] [--amend-top AUTHOR] [--squash-mine AUTHOR] [
                [--git-base REF] [--build-log FILE] [--cleaner-deviation REASON]
                [--no-entry REASON] [--full]
        gate.sh [DIR] --review FILE
-       gate.sh [DIR] --obs-build [--repos REGEX] [--arches REGEX]
+       gate.sh [DIR] --obs-build [--repos REGEX] [--arches REGEX] [--target PRJ[/PKG]]
   DIR          package checkout (default .)
   --entries N  entries the submission adds vs the target (`geectl changelog
                validate` and changes-patches, default 1); a header or order
@@ -402,7 +402,21 @@ Usage: gate.sh [DIR] [--entries N] [--amend-top AUTHOR] [--squash-mine AUTHOR] [
                repo/arch/flavor (Tumbleweed and Leap 16 on x86_64 and aarch64;
                any other repo/arch a note, never red or pending), a red the
                link origin has too PRE-EXISTING, one still building, scheduled
-               or built from older sources PENDING — and this records its
+               or built from older sources PENDING (beside a green one too) —
+               and this re-reads each PRE-EXISTING one: only the origin's
+               same code is (unresolvable: the same missing capability names,
+               version tokens and wording aside; the same detail on a
+               repo/arch --repos or --arches names), else red. A red geectl
+               leaves is compared too, with the link origin, else the stamp's
+               target when another package, else --target: the same code
+               there is PRE-EXISTING, so is a red on a repo/arch the
+               reference has never built on (no succeeded job in its history;
+               an unreadable history stays red), and one on a repo it lacks
+               (Factory has no Leap 16) when the stamp names a devel project
+               that has it too; one the reference disables is not judged.
+               Never excused: a repo/arch the reference builds green, one
+               --repos or --arches names, a name the change adds. With every
+               red excused, the build results are judged whole. It records a
                GREEN verdict in the stamp, after build-summary.sh reads each
                green log GREEN. A red build drops the tree's recorded build.
                The stamp records the repos judged, the green ones --repos
@@ -411,6 +425,10 @@ Usage: gate.sh [DIR] [--entries N] [--amend-top AUTHOR] [--squash-mine AUTHOR] [
   --repos REGEX  with --obs-build: also judge the repos whose name matches
                (re.search), when the user says another target matters
   --arches REGEX  with --obs-build: also judge the arches that match
+  --target PRJ[/PKG]  with --obs-build: the package a red is compared with when
+               the checkout has no link and its stamp names no other
+               package (a branch whose _link was removed); another
+               project than the checkout's
 Parsing a spec runs its %(...), Lua and the files it includes as you, and %prep
 runs the package's code. Both run in a sandbox of /usr/bin/bwrap: no network,
 only /usr and /etc of the host, HOME=/tmp/home, the checkout read-only, a
