@@ -14,7 +14,8 @@ read as ordinary instruction documents.
 
 Requirements: `bash`, `python3` (3.11+, standard library only), `geectl`, `curl`. Individual
 helpers use `tea` or `gh` where the task needs them; the agent runs `rpmcrab` over built
-packages itself. MCP servers are optional; see "MCP servers" under Install.
+packages itself. bugwarden (the Bugzilla MCP server) is strongly recommended; see "MCP
+servers" under Install.
 
 ## Layout
 
@@ -105,16 +106,18 @@ or tell the agent to read it at session start. `SKILL.md` tells the agent which
 
 ### MCP servers
 
-None is required: the agent uses each one its harness offers, and without it says so,
-skips what needs it and reports what went unchecked.
+None is required, but **bugwarden is strongly recommended** for anyone who submits to
+Factory or a maintained product: without it the security-bug checks cannot run. The agent
+uses each server its harness offers, and without one says so, skips what needs it and
+reports what went unchecked.
 
-| Server | Used for |
-|---|---|
-| `bugzilla` ([bugwarden](skills/opensuse-packaging/references/bugzilla-cve-triage.md)) | bug triage, and the VUL-bug check before a Factory or maintained-product submission |
-| `memory` | notes carried across sessions |
-| `sequentialthinking` | structured reasoning in the hard cases |
+| Server | Status | Used for |
+|---|---|---|
+| `bugzilla` ([bugwarden](skills/opensuse-packaging/references/bugzilla-cve-triage.md)) | strongly recommended | bug triage, and the VUL-bug check before a Factory or maintained-product submission |
+| `memory` | optional | notes carried across sessions |
+| `sequentialthinking` | optional | structured reasoning in the hard cases |
 
-Without bugwarden, personal packaging (a `home:` project, your own builds) works fully.
+Without bugwarden, personal packaging (a `home:` project, your own builds) still works.
 Before filing a Factory or maintained-product submission that fixes or may fix a security
 issue, the agent tells you the bug check could not run and asks.
 
