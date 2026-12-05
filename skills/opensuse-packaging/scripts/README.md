@@ -402,7 +402,10 @@ Usage: gate.sh [DIR] [--entries N] [--amend-top AUTHOR] [--squash-mine AUTHOR] [
                and this re-reads each PRE-EXISTING one: only the origin's
                same code is (unresolvable: the same missing capability names,
                version tokens and wording aside; the same detail on a
-               repo/arch --repos or --arches names), else red. A red geectl
+               repo/arch --repos or --arches names), else red; a failed one,
+               like each green build, counts only once its log and job show the
+               current sources (unknown or older sources: PENDING; no job of a
+               link: UNKNOWN), and a payload of another shape is UNKNOWN. A red geectl
                leaves is compared too, with the link origin, else the stamp's
                target when another package, else --target: the same code
                there is PRE-EXISTING, so is a red on a repo/arch the
