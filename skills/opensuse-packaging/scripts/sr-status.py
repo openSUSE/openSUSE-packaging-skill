@@ -54,7 +54,7 @@ reaches nobody until it is filed again with --supersede. Equal files at another
 srcmd5 (a link, or an scmsync package's _scmsync.obsinfo) are not stale. The
 show's staleness names the refile when there is one; a devel-project source
 has none (a refile would also forward other people's commits there — run
-`geectl request forward-check` first), and neither does a request targeting
+`forward-check.py` first), and neither does a request targeting
 openSUSE:Factory (its forward is filed from the recorded devel project, not by refile). A request
 with several actions is checked action by action.
 
