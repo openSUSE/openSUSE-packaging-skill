@@ -96,6 +96,12 @@ cp "$FX/pool-pr.sh" "$S/scripts/changes-prepend.sh"
 printf '#!/bin/bash\necho "gate $*"\n' > "$S/scripts/target-gate.sh"
 git init -q -b main "$S" && git -C "$S" add -A && git -C "$S" commit -q -m init
 git -C "$S" update-ref refs/remotes/origin/main HEAD
+# The QE update-validation skill: a checkout whose merged script has prose the
+# retired-tool rule would match, which is no command.
+Q=$HOME/.claude/skills/suse-qe-update-validation
+mkdir -p "$Q/scripts" && printf '"""Keeps refhost/osc output out of the report."""\nprint("ok")\n' > "$Q/scripts/prose.py"
+git init -q -b main "$Q" && git -C "$Q" add -A && git -C "$Q" commit -q -m init
+git -C "$Q" update-ref refs/remotes/origin/main HEAD
 cp "$S/scripts/target-gate.sh" "$work/pinned-gate.sh"; cp "$S/scripts/pool-pr.sh" "$work/pinned-pool-pr.sh"
 W=$work/scripts
 { cat "$FX/pool-pr.sh"; echo 'echo pushed'; } > "$W/pool-pr-copy.sh"
@@ -1011,6 +1017,11 @@ case_ var-path-loop-64          2 create-api "a write to pool pulls"
 case_ var-path-loop-65          2 exec-unresolved "\$f"
 
 echo "--- the skill's scripts: trusted only as merged, run by path, in the checkout"
+case_ qe-skill-prose        0 - ""
+cp "$Q/scripts/prose.py" "$Q/scripts/new-tool.py"
+case_ qe-skill-prose-edited 2 retired-osc "use geectl"
+rm "$Q/scripts/new-tool.py"
+case_ qe-skill-osc-command  2 retired-osc "use geectl"
 case_ canonical-pool-pr   0 - ""                          PR_GUARD_SKILL_DIR="$S"
 case_ canonical-by-path   0 - ""                          PR_GUARD_SKILL_DIR="$S"
 case_ canonical-other-script 0 - ""                       PR_GUARD_SKILL_DIR="$S"
