@@ -222,7 +222,7 @@ CI runs exactly these, so the two cannot drift:
 ```
 # geectl for check-geectl.py: install the released CLI from crates.io.
 cargo install geectl --version 0.3.2
-bash tests/run-suites.sh   # the suites in parallel; one log per suite, one PASS/FAIL line each
+bash tests/run-suites.sh   # the suites in parallel; one log per suite, one PASS/FAIL line each with its wall time
 python3 tests/test-update-checkers.py
 python3 tests/repo/check-skills.py
 python3 tests/repo/check-flags.py
@@ -239,6 +239,16 @@ plus a geectl
 binary for `check-geectl.py`, which validates every `geectl` citation against geectl's
 own `--help` (installed from crates.io in CI; bump the version to re-validate
 against a newer geectl).
+
+CI splits the suites across jobs: `bash tests/run-suites.sh --shard K/N` runs shard K of N,
+and `--list-shards N` prints which suite lands where. Each Python version runs shards 1/3,
+2/3 and 3/3 plus a job for the Python suite and the repository gates, side by side; its
+`tests (python X)` check passes only when all four did. The split packs suites longest first
+by the times in `tests/suite-weights.txt` (seconds per suite, measured with
+`RUN_SUITES_JOBS=4`; an unlisted suite weighs 60). `test-gate.sh` alone takes about as long
+as either other shard, so it gets a shard to itself. When a suite's time changes a lot,
+update its line from the `(Ns)` that run-suites.sh prints. CI caches the geectl binary,
+keyed on its version, the Rust toolchain and the runner; each is one line in `ci.yml`.
 
 Before making any check blocking, break the thing it guards and watch it go red. A check
 that has never failed is not yet a check: the obvious runner loop here, `... || break`,
