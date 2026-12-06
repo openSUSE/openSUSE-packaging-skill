@@ -3,10 +3,10 @@
 
 Reads one tool-call event on stdin and refuses (exit 2) a call that would open,
 update or merge a pool/ PR outside pool-pr.sh, merge any src.opensuse.org PR
-(tea, git-obs, a merge or approve by geectl's pull-request leaves in program
+(git-obs, a merge or approve by geectl's pull-request leaves in program
 code or a written script, a merge URL on pool, or elsewhere an API call that does not
 provably only read; gh is not judged) but the user's own devel PR (the agent's own
-tea, immediate git-obs or geectl --no-forward command, alone in its call, in a clone at
+immediate git-obs or geectl --no-forward command, alone in its call, in a clone at
 the PR head whose tree gate.sh stamped GREEN with the review's PASS and a GREEN
 build, under the default login and instance: a PR the account
 opened, open, onto the default branch of the organisation Factory's devel project
@@ -33,16 +33,16 @@ its branch once accepted, a live one from outside home: that does (geectl
 still run 0.3.0; one whose source is unknown asks), or from a home branch whose package links to a
 project other than the target (a link within the branch's own project
 passes), file a request without --description (and --changes-entry), or
-commit without -m, where geectl opens an editor and hangs, run a tea write
-verb with an option tea does not have or in a form that opens tea's prompts
-(a create with no option, a PR's interactive review), run a .sh file
+commit without -m, where geectl opens an editor and hangs, run tea or osc,
+which are not skill tools, in any form (a pinned skill script runs unread as
+ever), run a .sh file
 with Python or a .py file with a shell, wait in fixed sleeps of a minute or
 more in all (not in the Monitor tool, a background call or a script the call
 runs), file a request
 whose message is too long (over 160 characters of prose, which
 is every line but a "- " list item; a list line over 100; over 1000 in all),
 carries a work note for the user (build, sweep, gate or review status, the
-session's tools), only says it forwards, or cannot be read, open a PR with tea or
+session's tools), only says it forwards, or cannot be read, open a PR with
 git-obs, on any repository, whose title or description breaks the same rules
 (the title one headline), write into a *:Update or *:Maintenance:* project outside
 home: (a geectl commit, or any other geectl write) or one it cannot place, or
@@ -83,7 +83,7 @@ into its scripts/ (the skill locations under ~/.claude/skills and
 strace, ltrace, unshare, flock, taskset, chrt, prlimit, systemd-run, nsenter,
 setpriv or script is judged as itself; a wrapper is one by a bare name or an
 ELF or Mach-O binary, and a script named like one is read. A -h/--help
-call of osc, tea, git-obs, git or geectl is not judged, and a refusal redacts the
+call of git-obs, git or geectl is not judged, and a refusal redacts the
 credentials it would echo. Its rules live in _pr_guard.py beside it, read only
 once a call matches the prefilter.
 
@@ -96,9 +96,9 @@ which reads osc's itself and keeps no password, runs), print geectl's logins
 from the environment (a dump of it: env or printenv with no command or name,
 export or declare listing, a bare set; a login variable through printenv, echo
 or printf), set or run an askpass program, run one of the tools' own secret
-printers (gh auth, tea login helper/edit, git-obs login list, git credential
+printers (gh auth, git-obs login list, git credential
 helpers, secret-tool, geectl remote create-token),
-put a credential on an HTTP tool's, tea api's or git-obs api's command line,
+put a credential on an HTTP tool's or git-obs api's command line,
 or call the OBS or Gitea API with curl, wget or HTTPie instead of geectl or
 git-obs.
 Gitea reads through `git-obs -G src.opensuse.org -q api` stand: no typed
@@ -108,16 +108,11 @@ from, through those six calls.
 
 Some calls are left to the user instead (exit 0 with the hook's "ask"
 decision on stdout; a refusal anywhere in the call still wins): a comment or
-review posted with geectl, tea or git-obs (a close carrying one included; a tea
-comment with no subcommand and no body also says how to read them), or
+review posted with geectl or git-obs (a close carrying one included), or
 an API write to OBS or Gitea comments or reviews (gh, on GitHub, is not
 judged; a comment on an OBS request the user filed runs, and so does one on
 a request someone else filed whose every target package the user maintains
-when its text's sha256 is the one its incoming review recorded, and a tea
-comment on a src.opensuse.org issue or PR the user opened, or, with the same
-review, one in a repository they maintain outside pool, as the call's only
-command naming the src.opensuse.org login and a literal owner/name
-repository); a submit to openSUSE:Factory while devel still holds the files an accepted FIXABLE
+when its text's sha256 is the one its incoming review recorded); a submit to openSUSE:Factory while devel still holds the files an accepted FIXABLE
 review saw and openSUSE:Factory does not; a live accept by geectl's request leaf that does not switch the forward off,
 or a live merge of an obs: reference by its pull-request leaf, which forward the package
 themselves; an accept or approve of a
@@ -127,8 +122,8 @@ openSUSE:Factory from a devel project, unless autoforward-gate.sh would call the
 (no reviewer, the user's package or an unowned one in a project they maintain, Factory's devel
 project; for a project kept in git, its project git's _maintainership.json and workflow.config
 Reviewers), and every decline; a revoke, supersede or reopen of a request someone else filed (a
-submit superseding it too), or its accept with geectl's force option, and a close, reopen or edit
-(tea's issues verbs too) of, or an API write to, a PR someone else opened; a geectl commit of a
+submit superseding it too), or its accept with geectl's force option, and a close or reopen
+of, or an API write to, a PR someone else opened; a geectl commit of a
 checkout whose files match no GREEN
 gate.sh run (or of a whole project checkout, or one whose index, which geectl
 commits, differs from its files); a submit request whose source
