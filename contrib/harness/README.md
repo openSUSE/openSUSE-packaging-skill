@@ -671,10 +671,13 @@ link there resolves) are pinned by their origin's ref, so the guard refuses (`[s
 "the skill checkout's pin is set by its real origin; ask the user") a command that moves
 that pin — in such a checkout (the working directory, `git -C`, `--git-dir`,
 `--work-tree`): `git update-ref` of `refs/remotes/origin/…` or `origin/…` (or from
-`--stdin`), a `git fetch` or `pull` whose refspec writes `refs/remotes/origin/…`, a `git
-remote add|set-url|rename|remove origin`, a `git config` (or `-c`) write of
-`remote.origin.*` or `url.*`; anywhere, such a config write to the global or
-system config; any write (a redirection, `cp`, `mv`, `tee`, `sed -i`, …) into its git
+`--stdin`), every `git config` write and `git remote` write, a `git fetch` or `pull` that
+names a refspec, a `--refmap` or a source other than `origin`, `git symbolic-ref`, `git
+replace`, `-c` or `--config-env` of a `remote.*`, `url.*`, `include.*` or `includeIf.*`
+key, and a `git push` to `.` or to the checkout's own path; outside one, on the agent's
+own command line, such a config key written to the global or system config, and a pin
+move (a key above, an origin ref, a refspec that can write one) where the guard cannot
+place the repository; any write (a redirection, `cp`, `mv`, `tee`, `sed -i`, …) into its git
 directory's `refs/remotes/origin`, `packed-refs` or `config` — and one that plants, moves
 or removes such a checkout: `ln`, `mv`, `cp`, `rm`, `rsync`, `mkdir`, `git clone`, `git
 init` or `git worktree add` whose target is one of those locations or a directory above
@@ -769,7 +772,8 @@ The prefilter matches any path, `~`, `..`, a variable or substitution anywhere (
 `$(…)`, backquotes, `$'…'`), `cd`, `rm`, `find`, `-delete`, `tea`, `git-obs` or `obs`, `src.opensuse.org`, `push`,
 `send-pack`, `target-gate`, `geectl`, a shell or interpreter, `. FILE`, the words that move
 a skill checkout's pin or plant one (`origin`, `update-ref`, `insteadOf`, `mv`, `cp`, `ln`,
-`mkdir`, `rsync`, `clone`, `init`), and for the credential
+`mkdir`, `rsync`, `clone`, `init`, `replace`, `symbolic-ref`, `config`, `remote`, `fetch`,
+`pull`), and for the credential
 rules `gh`, `credential`, `secret-tool`,
 `netrc`, askpass, `Authorization`, `curl`, `wget`, `http`/`https` and `xh`, each
 also read with its quotes and backslashes dropped (`g''eectl`): a file a command runs is where
@@ -946,8 +950,14 @@ create must be refused too, the `AI/zzz` create must run, and so must
   local branch names.
 - A PR create's repository held in a program variable (`["tea", ..., "--repo", R]`) is
   judged by the clone's remotes. An f-string is judged by its literal owner:
-  `f"pool/{pkg}"` is pool, `f"{o}/{pkg}"` is unknown and refused. A merge is refused on
-  any repository.
+  `f"pool/{pkg}"` is pool, `f"{o}/{pkg}"` is unknown and refused. A merge in program
+  code or a script is refused on any repository; on the agent's own command line only
+  its own devel PR passes, under the checks of `references/git-workflow.md` "Merging
+  your own devel PR".
+- An own devel PR merge is checked against the PR head before the call runs, and none of
+  geectl, tea or git-obs pins the head SHA it merges: a push started in the background
+  by an earlier call (`(sleep 30; git push -f …) &`, `nohup`) can move the head between
+  the check and the merge. A push in the same call is refused (`[merge-sequence]`).
 - A `geectl pull-request submit` with no `--repo` opens the PR in the parent of the
   checkout's `origin` (the fork's parent), but the guard judges it by the clone's remotes
   and never looks that parent up: a clone whose `origin` is a fork of a pool repository

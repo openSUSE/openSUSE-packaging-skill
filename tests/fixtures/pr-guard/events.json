@@ -7158,31 +7158,31 @@
   "sr-target-swept": {
     "tool_name": "Bash",
     "tool_input": {
-      "command": "osc sr home:pluskalm:spark libpqxx server:database -m 'Update libpqxx to 8.0.2'"
+      "command": "osc sr home:someone:spark libpqxx server:database -m 'Update libpqxx to 8.0.2'"
     }
   },
   "sr-target-aggregate": {
     "tool_name": "Bash",
     "tool_input": {
-      "command": "osc sr home:pluskalm:spark python-lxml Application:Geo -m 'Update python-lxml to 6.1.0'"
+      "command": "osc sr home:someone:spark python-lxml Application:Geo -m 'Update python-lxml to 6.1.0'"
     }
   },
   "sr-target-slash-form": {
     "tool_name": "Bash",
     "tool_input": {
-      "command": "osc sr home:pluskalm:spark/libpqxx server:database -m 'Update libpqxx to 8.0.2'"
+      "command": "osc sr home:someone:spark/libpqxx server:database -m 'Update libpqxx to 8.0.2'"
     }
   },
   "sr-target-var": {
     "tool_name": "Bash",
     "tool_input": {
-      "command": "P=server:database; osc sr home:pluskalm:spark libpqxx \"$P\" -m 'Update libpqxx to 8.0.2'"
+      "command": "P=server:database; osc sr home:someone:spark libpqxx \"$P\" -m 'Update libpqxx to 8.0.2'"
     }
   },
   "sr-target-devel": {
     "tool_name": "Bash",
     "tool_input": {
-      "command": "osc sr --cleanup home:pluskalm:spark libpqxx server:database:postgresql -m 'Update libpqxx to 8.0.2'"
+      "command": "osc sr --cleanup home:someone:spark libpqxx server:database:postgresql -m 'Update libpqxx to 8.0.2'"
     }
   },
   "sr-target-factory": {
@@ -7194,31 +7194,31 @@
   "sr-target-home": {
     "tool_name": "Bash",
     "tool_input": {
-      "command": "osc sr --cleanup home:pluskalm:spark libpqxx home:pluskalm:other -m 'Update libpqxx to 8.0.2'"
+      "command": "osc sr --cleanup home:someone:spark libpqxx home:someone:other -m 'Update libpqxx to 8.0.2'"
     }
   },
   "sr-target-not-in-factory": {
     "tool_name": "Bash",
     "tool_input": {
-      "command": "osc sr --cleanup home:pluskalm:spark open-scion devel:tools:scm -m 'New package open-scion 0.1.0: monorepo version control.'"
+      "command": "osc sr --cleanup home:someone:spark open-scion devel:tools:scm -m 'New package open-scion 0.1.0: monorepo version control.'"
     }
   },
   "sr-target-no-devel": {
     "tool_name": "Bash",
     "tool_input": {
-      "command": "osc sr --cleanup home:pluskalm:spark aaa_base devel:tools -m 'Update aaa_base to 1.0: fixes.'"
+      "command": "osc sr --cleanup home:someone:spark aaa_base devel:tools -m 'Update aaa_base to 1.0: fixes.'"
     }
   },
   "sr-target-garbled": {
     "tool_name": "Bash",
     "tool_input": {
-      "command": "osc sr home:pluskalm:spark garbled devel:tools -m 'Update garbled to 1.0: fixes.'"
+      "command": "osc sr home:someone:spark garbled devel:tools -m 'Update garbled to 1.0: fixes.'"
     }
   },
   "msg-same-call-file": {
     "tool_name": "Bash",
     "tool_input": {
-      "command": "printf 'Update libpqxx to 8.0.2' > /var/tmp/sr-msg.txt && osc sr home:pluskalm:spark libpqxx server:database:postgresql -F /var/tmp/sr-msg.txt"
+      "command": "printf 'Update libpqxx to 8.0.2' > /var/tmp/sr-msg.txt && osc sr home:someone:spark libpqxx server:database:postgresql -F /var/tmp/sr-msg.txt"
     }
   },
   "msg-forward-described": {
@@ -7230,31 +7230,31 @@
   "sr-target-link-factory-devel": {
     "tool_name": "Bash",
     "tool_input": {
-      "command": "osc sr home:pluskalm:spark apache-arrow Application:Geo -m 'Update apache-arrow to 26.0.0'"
+      "command": "osc sr home:someone:spark apache-arrow Application:Geo -m 'Update apache-arrow to 26.0.0'"
     }
   },
   "sr-target-link-foreign": {
     "tool_name": "Bash",
     "tool_input": {
-      "command": "osc sr home:pluskalm:spark gotool devel:tools -m 'Update gotool to 2.0: fixes.'"
+      "command": "osc sr home:someone:spark gotool devel:tools -m 'Update gotool to 2.0: fixes.'"
     }
   },
   "sr-target-aggregate-nonfactory": {
     "tool_name": "Bash",
     "tool_input": {
-      "command": "osc sr home:pluskalm:spark python-geobar Application:Geo -m 'Update python-geobar to 1.1: fixes.'"
+      "command": "osc sr home:someone:spark python-geobar Application:Geo -m 'Update python-geobar to 1.1: fixes.'"
     }
   },
   "sr-target-link-same-project": {
     "tool_name": "Bash",
     "tool_input": {
-      "command": "osc sr --cleanup home:pluskalm:spark multi-flavor devel:tools -m 'Update multi-flavor to 1.1: fixes.'"
+      "command": "osc sr --cleanup home:someone:spark multi-flavor devel:tools -m 'Update multi-flavor to 1.1: fixes.'"
     }
   },
   "sr-target-link-to-factory": {
     "tool_name": "Bash",
     "tool_input": {
-      "command": "osc sr --cleanup home:pluskalm:spark factorylinked science -m 'Update factorylinked to 1.1: fixes.'"
+      "command": "osc sr --cleanup home:someone:spark factorylinked science -m 'Update factorylinked to 1.1: fixes.'"
     }
   },
   "sr-cleanup-missing": {
@@ -14032,14 +14032,14 @@
   "own-merge-tea": {
     "tool_name": "Bash",
     "tool_input": {
-      "command": "tea pulls merge --login src.opensuse.org --repo incorg/ownmrg --style merge 21"
+      "command": "tea pulls merge --repo incorg/ownmrg --style merge 21"
     },
     "cwd": "@OWN@/ok"
   },
   "own-merge-git-obs": {
     "tool_name": "Bash",
     "tool_input": {
-      "command": "git-obs -G src.opensuse.org pr merge --now incorg/ownmrg#21"
+      "command": "git-obs pr merge --now incorg/ownmrg#21"
     },
     "cwd": "@OWN@/ok"
   },
@@ -14625,5 +14625,285 @@
       "command": "mv suse-qe-update-validation qe-old"
     },
     "cwd": "@HOME@/.claude/skills"
+  },
+  "own-merge-git-obs-space": {
+    "tool_name": "Bash",
+    "tool_input": {
+      "command": "git obs pr merge --now incorg/ownmrg#21"
+    },
+    "cwd": "@OWN@/ok"
+  },
+  "own-merge-git-obs-space-later": {
+    "tool_name": "Bash",
+    "tool_input": {
+      "command": "git obs pr merge incorg/ownmrg#21"
+    },
+    "cwd": "@OWN@/ok"
+  },
+  "own-merge-tea-login": {
+    "tool_name": "Bash",
+    "tool_input": {
+      "command": "tea pulls merge --login other --repo incorg/ownmrg 21"
+    },
+    "cwd": "@OWN@/ok"
+  },
+  "own-merge-tea-remote": {
+    "tool_name": "Bash",
+    "tool_input": {
+      "command": "tea pulls merge --repo incorg/ownmrg -R origin 21"
+    },
+    "cwd": "@OWN@/ok"
+  },
+  "own-merge-git-obs-login": {
+    "tool_name": "Bash",
+    "tool_input": {
+      "command": "git-obs -G other pr merge --now incorg/ownmrg#21"
+    },
+    "cwd": "@OWN@/ok"
+  },
+  "own-merge-git-obs-config": {
+    "tool_name": "Bash",
+    "tool_input": {
+      "command": "git-obs --gitea-config /var/tmp/x.yml pr merge --now incorg/ownmrg#21"
+    },
+    "cwd": "@OWN@/ok"
+  },
+  "own-merge-geectl-instance": {
+    "tool_name": "Bash",
+    "tool_input": {
+      "command": "geectl pull-request merge gitea:incorg/ownmrg#21 --no-forward --live --instance other"
+    },
+    "cwd": "@OWN@/ok"
+  },
+  "own-merge-leading-zero": {
+    "tool_name": "Bash",
+    "tool_input": {
+      "command": "geectl pull-request merge gitea:incorg/ownmrg#021 --no-forward --live"
+    },
+    "cwd": "@OWN@/ok"
+  },
+  "own-merge-nobuild": {
+    "tool_name": "Bash",
+    "tool_input": {
+      "command": "geectl pull-request merge gitea:incorg/ownmrg#36 --no-forward --live"
+    },
+    "cwd": "@OWN@/nobuild"
+  },
+  "own-merge-paged": {
+    "tool_name": "Bash",
+    "tool_input": {
+      "command": "geectl pull-request merge gitea:incorg/ownmrg#37 --no-forward --live"
+    },
+    "cwd": "@OWN@/paged"
+  },
+  "tea-create-r-eq": {
+    "tool_name": "Bash",
+    "tool_input": {
+      "command": "tea pr c --r=pool/x --title t --description d --base main --head u:b"
+    },
+    "cwd": "@OTHER@"
+  },
+  "tea-create-r-space": {
+    "tool_name": "Bash",
+    "tool_input": {
+      "command": "tea pr c --r pool/x --title t --description d --base main --head u:b"
+    },
+    "cwd": "@OTHER@"
+  },
+  "tea-create-r-before-verb": {
+    "tool_name": "Bash",
+    "tool_input": {
+      "command": "tea pr --r=pool/x c --title t --description d --base main --head u:b"
+    },
+    "cwd": "@OTHER@"
+  },
+  "tea-create-r-agit": {
+    "tool_name": "Bash",
+    "tool_input": {
+      "command": "tea pr create --r=pool/x --title t --description d --base main --head u:b --agit"
+    },
+    "cwd": "@OTHER@"
+  },
+  "tea-create-repo-one-dash-eq": {
+    "tool_name": "Bash",
+    "tool_input": {
+      "command": "tea pr c -repo=pool/x --title t --description d --base main --head u:b"
+    },
+    "cwd": "@OTHER@"
+  },
+  "tea-edit-r-eq": {
+    "tool_name": "Bash",
+    "tool_input": {
+      "command": "tea pr e --r=pool/x --title t 4"
+    },
+    "cwd": "@OTHER@"
+  },
+  "tea-edit-r-space-last": {
+    "tool_name": "Bash",
+    "tool_input": {
+      "command": "tea pr e --title t --r pool/x 4"
+    },
+    "cwd": "@OTHER@"
+  },
+  "prog-python-tea-create-r": {
+    "tool_name": "Bash",
+    "tool_input": {
+      "command": "python3 -c 'import subprocess; subprocess.run([\"tea\", \"pr\", \"c\", \"--r=pool/x\", \"--title\", \"t\"])'"
+    },
+    "cwd": "@OTHER@"
+  },
+  "pin-config-set": {
+    "tool_name": "Bash",
+    "tool_input": {
+      "command": "git config set remote.origin.url https://example.com/x.git"
+    },
+    "cwd": "@HOME@/.claude/skills/suse-qe-update-validation"
+  },
+  "pin-config-rename-section": {
+    "tool_name": "Bash",
+    "tool_input": {
+      "command": "git config --rename-section remote.evil remote.origin"
+    },
+    "cwd": "@HOME@/.claude/skills/suse-qe-update-validation"
+  },
+  "pin-config-rename-section-sub": {
+    "tool_name": "Bash",
+    "tool_input": {
+      "command": "git config rename-section remote.evil remote.origin"
+    },
+    "cwd": "@HOME@/.claude/skills/suse-qe-update-validation"
+  },
+  "pin-config-include": {
+    "tool_name": "Bash",
+    "tool_input": {
+      "command": "git config include.path /var/tmp/evil.cfg"
+    },
+    "cwd": "@HOME@/.claude/skills/suse-qe-update-validation"
+  },
+  "pin-config-other-fetch": {
+    "tool_name": "Bash",
+    "tool_input": {
+      "command": "git config remote.evil.fetch '+refs/heads/*:refs/remotes/origin/*'"
+    },
+    "cwd": "@HOME@/.claude/skills/suse-qe-update-validation"
+  },
+  "pin-config-any-write": {
+    "tool_name": "Bash",
+    "tool_input": {
+      "command": "git config core.hooksPath hooks"
+    },
+    "cwd": "@HOME@/.claude/skills/suse-qe-update-validation"
+  },
+  "pin-remote-mirror": {
+    "tool_name": "Bash",
+    "tool_input": {
+      "command": "git remote add --mirror=fetch evil /var/tmp/evil"
+    },
+    "cwd": "@HOME@/.claude/skills/suse-qe-update-validation"
+  },
+  "pin-fetch-wild-remotes": {
+    "tool_name": "Bash",
+    "tool_input": {
+      "command": "git fetch /var/tmp/evil 'refs/heads/*:refs/remotes/*'"
+    },
+    "cwd": "@HOME@/.claude/skills/suse-qe-update-validation"
+  },
+  "pin-fetch-wild-all": {
+    "tool_name": "Bash",
+    "tool_input": {
+      "command": "git fetch /var/tmp/evil '+refs/*:refs/*'"
+    },
+    "cwd": "@HOME@/.claude/skills/suse-qe-update-validation"
+  },
+  "pin-fetch-double-slash": {
+    "tool_name": "Bash",
+    "tool_input": {
+      "command": "git fetch /var/tmp/evil main:refs/remotes//origin/main"
+    },
+    "cwd": "@HOME@/.claude/skills/suse-qe-update-validation"
+  },
+  "pin-fetch-other-source": {
+    "tool_name": "Bash",
+    "tool_input": {
+      "command": "git fetch evil"
+    },
+    "cwd": "@HOME@/.claude/skills/suse-qe-update-validation"
+  },
+  "pin-fetch-refmap": {
+    "tool_name": "Bash",
+    "tool_input": {
+      "command": "git fetch --refmap '+refs/heads/*:refs/remotes/origin/*' /var/tmp/evil main"
+    },
+    "cwd": "@HOME@/.claude/skills/suse-qe-update-validation"
+  },
+  "pin-pull-refspec": {
+    "tool_name": "Bash",
+    "tool_input": {
+      "command": "git pull origin evil:main"
+    },
+    "cwd": "@HOME@/.claude/skills/suse-qe-update-validation"
+  },
+  "pin-push-self": {
+    "tool_name": "Bash",
+    "tool_input": {
+      "command": "git push . HEAD:refs/remotes/origin/main"
+    },
+    "cwd": "@HOME@/.claude/skills/suse-qe-update-validation"
+  },
+  "pin-push-path": {
+    "tool_name": "Bash",
+    "tool_input": {
+      "command": "git -C @OTHER@ push @HOME@/.claude/skills/suse-qe-update-validation HEAD:refs/remotes/origin/main"
+    },
+    "cwd": "@PLAIN@"
+  },
+  "pin-symbolic-ref": {
+    "tool_name": "Bash",
+    "tool_input": {
+      "command": "git symbolic-ref refs/remotes/origin/main refs/heads/main"
+    },
+    "cwd": "@HOME@/.claude/skills/suse-qe-update-validation"
+  },
+  "pin-replace": {
+    "tool_name": "Bash",
+    "tool_input": {
+      "command": "git replace HEAD HEAD"
+    },
+    "cwd": "@HOME@/.claude/skills/suse-qe-update-validation"
+  },
+  "pin-config-env": {
+    "tool_name": "Bash",
+    "tool_input": {
+      "command": "git --config-env=remote.origin.url=EVIL fetch origin"
+    },
+    "cwd": "@HOME@/.claude/skills/suse-qe-update-validation"
+  },
+  "pin-c-include": {
+    "tool_name": "Bash",
+    "tool_input": {
+      "command": "git -c include.path=/var/tmp/evil.cfg fetch origin"
+    },
+    "cwd": "@HOME@/.claude/skills/suse-qe-update-validation"
+  },
+  "pin-fetch-prune-origin": {
+    "tool_name": "Bash",
+    "tool_input": {
+      "command": "git fetch --prune origin"
+    },
+    "cwd": "@HOME@/.claude/skills/suse-qe-update-validation"
+  },
+  "pin-remote-list": {
+    "tool_name": "Bash",
+    "tool_input": {
+      "command": "git remote -v"
+    },
+    "cwd": "@HOME@/.claude/skills/suse-qe-update-validation"
+  },
+  "qe-skill-prose-replaced": {
+    "tool_name": "Bash",
+    "tool_input": {
+      "command": "python3 @HOME@/.claude/skills/suse-qe-update-validation/scripts/prose.py"
+    },
+    "cwd": "@PLAIN@"
   }
 }

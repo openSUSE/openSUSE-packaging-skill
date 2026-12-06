@@ -2,7 +2,7 @@
   "owner": "incorg",
   "paths": {
     "pr": "repos/{o}/{r}/pulls/{n}",
-    "reviews": "repos/{o}/{r}/pulls/{n}/reviews?limit=50",
+    "reviews": "repos/{o}/{r}/pulls/{n}/reviews?limit=50&page={page}",
     "branch": "repos/{o}/{r}/branches/{b}"
   },
   "script": "geectl pull-request merge gitea:incorg/ownmrg#21 --no-forward --live\n",
@@ -28,6 +28,10 @@
     {"name": "moved", "repo": "ownmrg", "number": 31, "stamp": "pass", "moved": true},
     {"name": "dirty", "repo": "ownmrg", "number": 32, "stamp": "pass", "dirty": true},
     {"name": "branch", "repo": "ownmrg", "number": 33, "stamp": "pass", "base": "leap-16.0"},
-    {"name": "reviewserr", "repo": "ownmrg", "number": 34, "stamp": "pass", "reviews": "@ERR"}
+    {"name": "reviewserr", "repo": "ownmrg", "number": 34, "stamp": "pass", "reviews": "@ERR"},
+    {"name": "nobuild", "repo": "ownmrg", "number": 36, "stamp": "nobuild", "content": "Name: ownmrg\nVersion: 4\n"},
+    {"name": "paged", "repo": "ownmrg", "number": 37, "stamp": "pass",
+     "reviews": [{"user": {"login": "maint2"}, "state": "COMMENT", "official": true, "stale": false, "dismissed": false}],
+     "reviews2": [{"user": {"login": "maint3"}, "state": "REQUEST_CHANGES", "official": true, "stale": false, "dismissed": false}]}
   ]
 }
