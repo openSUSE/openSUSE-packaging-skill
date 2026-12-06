@@ -444,6 +444,27 @@ open(os.path.join(scripts, "own-merge.sh"), "w").write(s["script"])
 # A directory named like OWNER/REPO, which tea would read as a local clone.
 os.makedirs(os.path.join(work, "own", O, "ownmrg"))
 PY
+# geectl working copies gate.sh stamped: one whose index holds the files stamped, one
+# whose index holds another spec than its working tree (geectl commits the index).
+for d in clean staged; do
+  geectl_co_ "$work/osc/gwc/$d" devel:tools "gwc-$d"
+  printf 'Name: gwc-%s\nVersion: 1\n' "$d" > "$work/osc/gwc/$d/gwc-$d.spec"
+  git -C "$work/osc/gwc/$d" add "gwc-$d.spec"
+done
+printf 'Name: gwc-staged\nVersion: 2\n' > "$work/osc/gwc/staged/gwc-staged.spec"
+python3 - "$FX/stamped.json" "$HOME" "$work/osc/gwc" <<'PY'
+import hashlib, json, os, sys
+stamped, home, gwc = sys.argv[1:]
+sd = json.load(open(stamped))["state_dir"]
+for d in ("clean", "staged"):
+    name = f"gwc-{d}"
+    data = open(os.path.join(gwc, d, name + ".spec"), "rb").read()
+    out = os.path.join(home, sd, "gate", "obs", name)
+    os.makedirs(out, exist_ok=True)
+    json.dump({"project": "devel:tools", "package": name, "verdict": "GREEN", "tree": "0" * 64,
+               "files": {name + ".spec": hashlib.md5(data).hexdigest()}},
+              open(os.path.join(out, "devel:tools.json"), "w"))
+PY
 # A harmless prog.sh beside lnk, and through lnk's .. (deep/) one that pushes a PR head.
 printf 'echo hi\n' > "$W/prog.sh"
 printf 'git -C %s/clone push fork tess-88053-16.0\n' "$work" > "$W/deep/prog.sh"
@@ -2538,6 +2559,15 @@ rm "$work/meta/obsnofac.xml"
 # A green only --repos added for another product is no Factory evidence: the filing asks.
 case_ sr-obs-added-factory-geectl 2 devel-first "geectl request file from $h:tester:spark to openSUSE:Factory"
 ask_ sr-obs-added-factory-devel-geectl build-evidence "its OBS build judged no repo of openSUSE:Factory"
+# The remote form names no target (geectl resolves the devel project): its source is
+# still judged, and a source the guard cannot name asks.
+ask_ rfile-remote-no-target-unstamped gate-stamp "geectl request file of $h:tester:spark/unstamped: no GREEN gate.sh run"
+ask_ rfile-remote-no-target-unreviewed gate-stamp "geectl request file of $h:tester:spark/unreviewed: no GREEN gate.sh run"
+case_ rfile-remote-no-target-stamped 0 - ""
+ask_ rfile-remote-no-source-package gate-stamp "cannot tell what geectl request file sends"
+# geectl commits what is staged: a stamp of the working tree is not of an index that differs.
+ask_ geectl-commit-index-differs  gate-stamp "geectl commit of devel:tools/gwc-staged: no GREEN gate.sh run of this tree"
+case_ geectl-commit-index-clean   0 - ""
 case_ sr-obs-sle-other 2 retired-osc "an osc command"
 # No written target: osc picks the link or devel target, which a Factory-judged build covers.
 case_ sr-obs-bare               2 retired-osc "an osc command"
