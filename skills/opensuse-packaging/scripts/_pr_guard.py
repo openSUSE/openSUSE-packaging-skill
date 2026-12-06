@@ -442,12 +442,13 @@ GEETL_OPTS = {
         "",
         "arch repository; all build-disabled build-failed broken unresolvable help",
     ),
-    "changelog generate": ("", "target-project target-package author message; write"),
+    "changelog generate": ("m", "target-project target-package author message; write"),
     "changelog identity": ("", "; help"),
     "changelog validate": ("", "target-project target-package entries git-ref;"),
     "check": ("", "format; debug debug-body live help"),
     "check help": ("", "; "),
     "check install-conflicts": ("", "format; debug debug-body live help"),
+    "check source-files": ("", "format; debug debug-body live help"),
     "checkout": ("", "rev;"),
     "checkout-pr": ("", "; help"),
     "commit": (
@@ -486,7 +487,7 @@ GEETL_OPTS = {
     "gitea whoami": ("", "; help"),
     "local-build": ("", "format; debug debug-body live help"),
     "local-build build": (
-        "",
+        "kp",
         "format project repository repo arch flavor release timeout-secs alternative-project keep-rpms prefer-packages root; debug debug-body live clean trust-all-projects refresh-image help no-init noinit preinstall-image privileged",
     ),
     "local-build chroot": ("", "project repository repo arch flavor timeout-secs;"),
@@ -790,6 +791,8 @@ GEETL_SERVICE_RUNS = {
 GEETL_CHECKOUTS = {"checkout", "update"}
 # The leaves that only read: a read passes where a write does not.
 GEETL_READS = {
+    "check install-conflicts",
+    "check source-files",
     "config show",
     "version",
     "help",
@@ -873,6 +876,7 @@ GEETL_GROUPS = {
     "branch",
     "build",
     "changelog",
+    "check",
     "config",
     "gitea",
     "local-build",
@@ -896,12 +900,13 @@ GEETL_MSG_OPTS = (
     "--body",
     "--title",
 )
-# Every long option that takes a value, across the leaves: a value placed
+# Every option that takes a value, across the leaves: a value placed
 # before the leaf must not be read as a leaf word.
 GEETL_VALUED_NAMES = {
     "--" + n for _, spec in GEETL_OPTS.values() for n in spec.split(";")[0].split()
 }
 GEETL_VALUED_NAMES |= {"--" + n for n in GEETL_GLOBAL.split(";")[0].split()}
+GEETL_VALUED_NAMES |= {"-" + c for short, _ in GEETL_OPTS.values() for c in short}
 STDIN = ("-", "/dev/stdin")
 # printf's conversions (with any flags, width or precision), and a brace
 # expansion echo or printf would print expanded.

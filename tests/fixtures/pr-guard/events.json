@@ -14351,5 +14351,12 @@
       "command": "geectl request file --source-project home:tester:spark --description 'Update to 7.10' --changes-entry '- Update to 7.10' --live"
     },
     "cwd": "@PLAIN@"
+  },
+  "geectl-check-then-commit": {
+    "tool_name": "Bash",
+    "tool_input": {
+      "command": "geectl check source-files devel:tools gwc-clean; geectl commit -m 'Update to 1' --live"
+    },
+    "cwd": "@OSC@/gwc/clean"
   }
 }
