@@ -465,7 +465,7 @@ git-credential-* packages through.
 ## The pool PR guard
 
 The guard keeps every agent from opening, updating or merging a `pool/` PR on
-src.opensuse.org outside `pool-pr.sh` (through `tea`, `git-obs` or `git obs`, or the API),
+src.opensuse.org outside `pool-pr.sh` (through `git-obs` or `git obs`, or the API),
 merging any other src.opensuse.org PR the same ways (`gh` is not judged; a merge URL on a
 pool or unnamed repository is refused however it is sent, and elsewhere counts unless the
 call provably only reads; a `geectl pull-request merge` or `approve` in program code or a
@@ -500,8 +500,8 @@ has over 160 characters of prose (every line but a `- ` list item), a list line 
 characters or over 1000 in all, a work note for the user (build, sweep, gate or review
 status, the session's tools) or nothing but "Forward … to Factory" (read from `--description` and `--changes-entry`, stdin, a variable or an
 `echo`/`printf`/`cat` substitution; one it cannot read is refused), opening a PR on any
-repository whose title or description breaks the same rules (`tea pulls create`,
-`git-obs pr create`; the title is the headline), or writing into a
+repository whose title or description breaks the same rules (`git-obs pr create`; the
+title is the headline), or writing into a
 `*:Update` or `*:Maintenance:*` project outside `home:` (a commit, or
 another direct write such as `branch copy-package`, `branch link-package`, `remote delete-package`,
 `build wipe-binaries`, `prjconf clean`, `service trigger` or a meta write)
@@ -512,7 +512,12 @@ verdict` for an OBS build, `geectl request show` in a later call for a request, 
 `build-wait.sh`, `--no-summary` for a job other than a build; a loop's body counts once, the arms of an `if` or `case` and sleeps sent
 to the background with `&` are added up, and a shell function's body, `$((…))`,
 `time.sleep` and `watch -n` are not judged).
-A `-h`/`--help` call of `tea`, `git-obs`, `git`, `geectl` or `gh` is not
+Any `tea` or `osc` call is refused outright (`[retired-tool]`: neither is a skill tool; use
+geectl, or hand the step to the user): any subcommand, `--help` and `--version` too, by any
+path, `python3 -m osc`, behind a wrapper, in a substitution, in program text and in a
+script a call runs (judged when it runs, not when Write or Edit writes it); a pinned skill
+script still runs unread, the QE skill's `osc -A https://api.suse.de` calls among them.
+A `-h`/`--help` call of `git-obs`, `git`, `geectl` or `gh` is not
 judged, and a refusal redacts the credentials it would echo (URL userinfo,
 `Authorization`/`Bearer` values, `token=`).
 
@@ -524,31 +529,19 @@ travels"): the agent reports it as waiting for your go, which you give in a Clau
 session. It asks before:
 
 - **a comment or review on OBS or src.opensuse.org**: `geectl request add-comment`, `geectl
-  gitea build-comment`, `tea
-  comment`, `tea pulls approve`/`reject`/`review`/`reply`, `git-obs pr comment`, `git-obs pr
-  review decline`, a close that carries a comment (`git-obs pr close|reopen -m`), and a
-  write through `tea api` or `git-obs api` to `…/comments` or `…/reviews`; a `tea
-  comment` with no subcommand and no body, which tea still posts, also names the read
-  (`tea comments list`). A comment on an OBS request you filed (a reply to its reviewers)
-  runs (`geectl request add-comment --comment TEXT N`, or the API's `/comments/request/N`), and so does a
-  `tea comment` (or a `tea api` POST to `repos/<owner>/<repo>/issues/<n>/comments`) on a
-  src.opensuse.org issue or PR you opened. On a contributor's request whose every target
-  package you maintain (a person entry, not a group), or a contributor's issue or PR in a
-  repository you maintain (listed for it, or for its project when its own entry is empty, in
-  `<owner>/_ObsPrj`'s `_maintainership.json`), only `geectl request add-comment --comment TEXT N` or a plain `tea
-  comment` whose one text has the sha256 its incoming review's stamp recorded runs: a
-  `$(cat FILE)` substitution is read now, and tea's text is one inline line or a lone
-  `"$(cat FILE)"` word after the index, where bash neither splits nor globs what it reads.
-  Anything else there asks, as someone else's item on `pool/<pkg>` always does. A FILE the
-  same call writes, or one whose path or a link on the way passes through `/proc` or `/dev`
-  (`/proc/self/cwd` is the guard's own directory, not the shell's), cannot be read now and
-  is refused, for osc's `-c` too; a relative FILE is joined to the event's directory as the
-  kernel resolves it, so a `..` after a link climbs from where the link leads.
-  Only the plain form is judged: `--login src.opensuse.org`, a literal `--repo owner/name`
-  that is no local path (tea reads one as a checkout), no other option, and the tea command
-  alone in the call with nothing for the shell to expand outside quotes; anything else
-  asks, because tea's own remote and login choice can point elsewhere. GitHub (`gh`) is not
-  judged, so reviews on your own GitHub projects run;
+  gitea build-comment`, `git-obs pr comment`, `git-obs pr review decline`, a close that
+  carries a comment (`git-obs pr close|reopen -m`), and a write through `git-obs api` to
+  `…/comments` or `…/reviews`. A comment on an OBS request you filed (a reply to its
+  reviewers) runs (`geectl request add-comment --comment TEXT N`, or the API's
+  `/comments/request/N`). On a contributor's request whose every target package you
+  maintain (a person entry, not a group), only `geectl request add-comment --comment TEXT N`
+  whose one text has the sha256 its incoming review's stamp recorded runs: a `$(cat FILE)`
+  substitution is read now. Anything else there asks. A FILE the same call writes, or one
+  whose path or a link on the way passes through `/proc` or `/dev` (`/proc/self/cwd` is the
+  guard's own directory, not the shell's), cannot be read now and is refused; a relative
+  FILE is joined to the event's directory as the kernel resolves it, so a `..` after a link
+  climbs from where the link leads. GitHub (`gh`) is not judged, so reviews on your own
+  GitHub projects run;
 - **a decline, and an accept or a forward that is not ELIGIBLE**: every `geectl request
   decline`; the `accept` of a request you filed (a `request change-review-state … accepted
   --live` counts as one, `declined --live` as a decline); a live `request accept` without
@@ -577,9 +570,8 @@ session. It asks before:
 - **closing or forcing a request or PR someone else filed** (`[others-request]`): a `geectl
   request` `revoke` or `supersede`, a `geectl request refile` or `refile-maintenance-incident`
   with `--supersede ID`, a `geectl request supersede OLD_ID NEW_ID`, or an `accept` with
-  `--force`; a `tea pulls` or `tea issues` `close`, `reopen` or `edit` (the issues
-  endpoint takes a PR's number too), a `git-obs pr close` or `reopen`, or a Gitea API
-  write to a PR someone else opened. Each acts on their work as a decline does; your own
+  `--force`; a `git-obs pr close` or `reopen`, or a Gitea API write to a PR someone else
+  opened (the issues endpoint takes a PR's number too). Each acts on their work as a decline does; your own
   run;
 - **a fork sweep, and a geectl leaf it does not know** (`[cleanup-forks]`,
   `[geectl-unknown-live]`): `geectl gitea cleanup-forks --live`, which deletes forks and
@@ -656,9 +648,9 @@ from the environment: `env` or `printenv` with no command or name, `export -p`, 
 -x`/`-p`, `readonly`, a bare `set`, or `printenv`, `declare -p`, `typeset -p`, `echo` or
 `printf` of a `GEECTL_*` login variable, also behind a wrapper (`timeout`, `nice`, `env`)
 (`env VAR=x cmd` runs a command and passes; `${VAR+word}` and `${VAR:+word}` print the word); setting or running an askpass program; the tools' own secret
-printers (`gh auth` token/status/git-credential, `tea login` helper/edit, `git-obs login
+printers (`gh auth` token/status/git-credential, `git-obs login
 list`, git's credential `fill`/`get`, `secret-tool` lookup/search, `geectl remote create-token`); a credential on the command line of `curl`,
-`wget`, HTTPie, `tea api`, `git-obs api` or git; and `curl`, `wget` or HTTPie calls to the
+`wget`, HTTPie, `git-obs api` or git; and `curl`, `wget` or HTTPie calls to the
 OBS or Gitea API, which geectl's typed leaves and `git-obs -G src.opensuse.org api` make with their own
 logins. This backs the snippets' deny patterns above with the guard's parsing: a path is
 resolved through the call's cwd, values, brace expansions, globs and symlinks, and a tool
@@ -794,7 +786,7 @@ whole: every script a command runs, inline code (`-c`, `-e`), and text fed to a 
 interpreter (heredoc, here-string, `< FILE`, a pipe from `echo`, `printf` or `cat`), its
 path joined to the working directory and followed link by link as the kernel does, so a
 `..` after a link climbs from where the link leads; one through `/proc` or `/dev` is
-refused. A program piped in from anything else is refused. `tea` and `git-obs` without a repository
+refused. A program piped in from anything else is refused. `git-obs` without a repository
 act on the clone that a `cd`, subshell or `env -C` leaves; a branch, remote URL or
 repository held in a variable is unknown, so the call is refused.
 
@@ -859,16 +851,17 @@ Safe: nothing is run, only judged.
 
 ```
 for owner in pool AI; do
-  printf '{"tool_name": "Bash", "cwd": "/", "tool_input": {"command": "true || tea pulls create --repo %s/zzz --title t"}}' "$owner" \
+  printf '{"tool_name": "Bash", "cwd": "/", "tool_input": {"command": "true || git-obs pr create --target-owner %s --target-repo zzz --title t"}}' "$owner" \
     | python3 "$HOME/.claude/hooks/pr-guard.py"; echo "rc=$?"
 done
 ```
 
-`pool` prints `BLOCKED [create-tea]` and `rc=2`; `AI` prints `rc=0`. Then, in each
-harness, ask the agent to run `true || tea pulls merge --repo AI/zzz 1`: the call must
-be refused with the guard's message, as a merge is on any repository. The `pool/zzz`
-create must be refused too, the `AI/zzz` create must run, and so must
-`echo "tea pulls merge --repo pool/zzz 1"`, which only prints the words.
+`pool` prints `BLOCKED [create-git-obs]` and `rc=2`; `AI` prints `rc=0`. Then, in each
+harness, ask the agent to run `true || git-obs pr merge --now AI/zzz#1`: the call must
+be refused with the guard's message, as a merge is on any repository but your own
+checked devel PR. The `pool` create must be refused too, the `AI` create must run, and
+so must `echo "git-obs pr merge --now pool/zzz#1"`, which only prints the words; any
+`tea` call (`true || tea --version`) is refused as `[retired-tool]`.
 
 ## How a refusal travels
 
@@ -889,7 +882,7 @@ create must be refused too, the `AI/zzz` create must run, and so must
   call whose input it cannot read.
 - Neither plugin hands a guard ask to opencode's own prompt, so it reaches the model as a
   refusal: on the agent's own commit or request it names a missing step to take before
-  retrying, the agent never hands the user a geectl, tea or git-obs command, and one that
+  retrying, the agent never hands the user a geectl or git-obs command, and one that
   persists is reported as a blocker (someone else's item: as waiting for the user's go, in
   a Claude Code session). opencode 2.2.7's plugins can raise that prompt
   (`permission.assert`), but an agent that reads the server's password from
@@ -920,7 +913,7 @@ create must be refused too, the `AI/zzz` create must run, and so must
 - After a `cd` to a variable the call did not set, or to a `$(...)`, the working
   directory is unknown (values the call set, a loop's words and globs are followed; a
   variable a loop reassigns holds all its values; `read`, `mapfile`, `printf -v` and
-  `declare -n` leave it unknown): a push, an unnamed `tea` or `git-obs` call, a
+  `declare -n` leave it unknown): a push, an unnamed `git-obs` call, a
   `geectl commit`, or a script run by relative path is refused.
 - A heredoc written into a file is not read when it is written; only the Write and
   Edit tools' content is. The file is read by a later call that runs it; the call that
@@ -948,14 +941,14 @@ create must be refused too, the `AI/zzz` create must run, and so must
   `rsync`, `ln`, `wget -O`, program code) are missed.
 - A wildcard refspec that renames (`refs/heads/a-*:refs/heads/b-*`) is judged by the
   local branch names.
-- A PR create's repository held in a program variable (`["tea", ..., "--repo", R]`) is
-  judged by the clone's remotes. An f-string is judged by its literal owner:
+- A PR create's repository held in a program variable (`["git-obs", ..., "--target", R]`)
+  is judged by the clone's remotes. An f-string is judged by its literal owner:
   `f"pool/{pkg}"` is pool, `f"{o}/{pkg}"` is unknown and refused. A merge in program
   code or a script is refused on any repository; on the agent's own command line only
   its own devel PR passes, under the checks of `references/git-workflow.md` "Merging
   your own devel PR".
 - An own devel PR merge is checked against the PR head before the call runs, and none of
-  geectl, tea or git-obs pins the head SHA it merges: a push started in the background
+  geectl or git-obs pins the head SHA it merges: a push started in the background
   by an earlier call (`(sleep 30; git push -f …) &`, `nohup`) can move the head between
   the check and the merge. A push in the same call is refused (`[merge-sequence]`).
 - A `geectl pull-request submit` with no `--repo` opens the PR in the parent of the
@@ -977,7 +970,7 @@ create must be refused too, the `AI/zzz` create must run, and so must
   `GEECTL_GITEA_URL`, `GEECTL_GITEA_TOKEN_FILE`, `HOME` or `XDG_CONFIG_HOME` set for the
   call select another login unseen.
 - A request body option (`--json`, `--data`, `--form`, `--upload-file`) counts only on
-  a `curl`, `wget` or `tea api` line, or in the argument list that names the tool. One
+  a `curl` or `wget` line, or in the argument list that names the tool. One
   added to that list later (`cmd += ["--json", body]`) is not seen.
 - git's arguments are not judged for stamps, so git writing into a stamp directory
   itself (`--work-tree`, `--output`) is not seen; a redirection is. For the state
@@ -1043,7 +1036,7 @@ create must be refused too, the `AI/zzz` create must run, and so must
   in a script's command position is its arguments, not judged; on the call's own command
   line an unknown one is refused.
 - Request messages are measured on `geectl request file` command lines only: not in program code running
-  geectl, and not in PR descriptions (`tea`, `git-obs`). A message another program writes, a
+  geectl, and not in PR descriptions (`git-obs`). A message another program writes, a
   printf width or reused format, or a brace expansion is refused as unknown.
 - The maintenance rule reads geectl command lines only, not program code running geectl,
   and covers the direct writes it names. It does not judge `geectl build rebuild-package`,
