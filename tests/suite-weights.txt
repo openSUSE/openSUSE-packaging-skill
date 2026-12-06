@@ -1,0 +1,39 @@
+# <seconds> <suite> -- wall time per suite, measured with RUN_SUITES_JOBS=4
+# (4-way contention, like a 4-vCPU runner). Only the ratios matter: they
+# drive run-suites.sh --shard. Suites not listed weigh DEFAULT_WEIGHT.
+2373 tests/test-gate.sh
+1403 tests/test-pr-guard.sh
+1010 tests/test-skill-container.sh
+636 tests/test-incoming-review.sh
+289 tests/test-target-gate.sh
+196 tests/test-check-flags.sh
+149 tests/test-check-geectl.sh
+88 tests/test-preflight.sh
+80 tests/test-forward-check.sh
+80 tests/test-sr-status.sh
+40 tests/test-harness.sh
+35 tests/test-autoforward-gate.sh
+30 tests/test-build-wait.sh
+29 tests/test-pool-pr.sh
+24 tests/test-doc-lint.sh
+21 tests/test-incoming-requests.sh
+21 tests/test-parse-scan.sh
+20 tests/test-bug-guard.sh
+14 tests/test-changes-guard.sh
+14 tests/test-watch-submissions.sh
+13 tests/test-changes-range.sh
+8 tests/test-build-summary.sh
+6 tests/test-quilt-scripts.sh
+6 tests/test-vendor-strip.sh
+5 tests/test-changes-patches.sh
+4 tests/test-cone-status.sh
+4 tests/test-migrate-from-osc.sh
+3 tests/test-refsection.sh
+1 tests/test-changes-prepend.sh
+1 tests/test-leap-status.sh
+1 tests/test-run-suites.sh
+1 tests/test-sanitize.sh
+1 tests/test-skill-budget.sh
+0 tests/test-devel-packages.sh
+0 tests/test-distro-survey.sh
+0 tests/test-rdeps.sh
