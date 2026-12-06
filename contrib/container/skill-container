@@ -128,9 +128,9 @@ usage: skill-container secrets --model-auth <integration> [--bugzilla-key FILE] 
        skill-container import <instance> --from DIR [--memory FILE]
        skill-container update <instance>
        skill-container idle <instance>
-secrets  copies the api.opensuse.org and src.opensuse.org logins of geectl, the
-         src.opensuse.org login of tea, the github.com login of gh, the Bugzilla
-         API key and one opencode integration into podman secrets, and makes an
+secrets  copies the api.opensuse.org and src.opensuse.org logins of geectl,
+         the github.com login of gh, the Bugzilla API key and one opencode
+         integration into podman secrets, and makes an
          SSH key for pushes to
          src.opensuse.org on its first run; --new-ssh-key replaces that key,
          --ssh-key FILE takes a key of yours instead, one without a passphrase.
@@ -223,8 +223,7 @@ geectl_login() {
 	printf '%s\n%s\n' "$user" "$password"
 }
 # geectl's src.opensuse.org token, from the environment as geectl reads it:
-# GEECTL_GITEA_TOKEN or GEECTL_GITEA_TOKEN_FILE. tea's config holds a token too,
-# but in a file geectl cannot read.
+# GEECTL_GITEA_TOKEN or GEECTL_GITEA_TOKEN_FILE.
 gitea_login() {
 	local token=$gitea_token
 	if [ -z "$token" ] && [ -n "$gitea_token_file" ]; then
@@ -235,31 +234,6 @@ gitea_login() {
 		die "geectl has no src.opensuse.org login: set GEECTL_GITEA_TOKEN or GEECTL_GITEA_TOKEN_FILE"
 	[[ $token != *[[:space:][:cntrl:]]* ]] || die "the geectl src.opensuse.org token is not one word"
 	printf '%s' "$token"
-}
-# tea's config with the src.opensuse.org logins alone.
-tea_login() {
-	python3 -I - "$conf/tea/config.yml" <<'EOF'
-import sys
-from urllib.parse import urlsplit
-try:
-    from ruamel.yaml import YAML
-    yaml = YAML()
-    with open(sys.argv[1]) as f:
-        logins = [
-            login
-            for login in yaml.load(f)["logins"]
-            if urlsplit(str(login.get("url", ""))).hostname == "src.opensuse.org"
-            and login.get("token")
-        ]
-except Exception as e:
-    # Not the message: it may quote a line of the config.
-    sys.exit(f"skill-container: cannot read the tea config ({type(e).__name__})")
-if not logins:
-    sys.exit("skill-container: tea has no src.opensuse.org login with a token")
-if not any(login.get("default") for login in logins):
-    logins[0]["default"] = True
-yaml.dump({"logins": logins}, sys.stdout)
-EOF
 }
 # The changelog identity geectl writes into a .changes entry: VC_REALNAME and
 # VC_MAILADDR of the caller when both are set, else the [identity] of geectl's
@@ -312,7 +286,7 @@ gh_login() {
 	printf '    git_protocol: https\n    user: %s\n    oauth_token: %s\n' "$user" "$token"
 }
 cmd_secrets() {
-	local model_auth='' bugzilla_key=$conf/mcp-bugzilla/api-key tea github model newkey='' ownkey='' keydir=''
+	local model_auth='' bugzilla_key=$conf/mcp-bugzilla/api-key github model newkey='' ownkey='' keydir=''
 	while (($#)); do
 		case $1 in
 		--model-auth)
@@ -344,7 +318,6 @@ cmd_secrets() {
 	# All of them are complete before any replaces the secret of an earlier run.
 	geectl=$(geectl_login)
 	geectl_token=$(gitea_login)
-	tea=$(tea_login)
 	github=$(gh_login)
 	model=$(PATH=$userpath OPENCODE_DISABLE_PROJECT_CONFIG=1 "$opencode" auth export "$model_auth")
 	printf '%s' "$model" | jq -e 'length > 0' >/dev/null 2>&1 ||
@@ -373,7 +346,6 @@ cmd_secrets() {
 	printf '%s' "$geectl_user" | store geectl-obs-username
 	printf '%s' "$geectl_pass" | store geectl-obs-password
 	printf '%s' "$geectl_token" | store geectl-gitea-token
-	printf '%s\n' "$tea" | store tea
 	printf '%s\n' "$github" | store github
 	printf '%s\n' "$model" | store model
 	podman secret create --replace "$name-bugzilla" "$bugzilla_key" >/dev/null
@@ -382,7 +354,7 @@ cmd_secrets() {
 		rm -rf "$keydir"
 		trap - EXIT
 	fi
-	printf '%s\n' "$name-geectl-obs-username" "$name-geectl-obs-password" "$name-geectl-gitea-token" "$name-tea" "$name-github" "$name-model" "$name-bugzilla" "$name-ssh"
+	printf '%s\n' "$name-geectl-obs-username" "$name-geectl-obs-password" "$name-geectl-gitea-token" "$name-github" "$name-model" "$name-bugzilla" "$name-ssh"
 }
 # The public half is no secret; the private one goes to ssh-keygen through a pipe.
 cmd_ssh_key() {
@@ -858,7 +830,7 @@ cmd_install() {
 			;;
 		esac
 	done
-	for s in geectl-obs-username geectl-obs-password geectl-gitea-token tea github bugzilla model ssh; do
+	for s in geectl-obs-username geectl-obs-password geectl-gitea-token github bugzilla model ssh; do
 		podman secret exists "$name-$s" || die "no secret $name-$s: run 'skill-container secrets' first"
 	done
 	cmp -s "$self" "$fixedcopy" || die "copy the launcher to $fixedcopy first, then run install again"
@@ -1046,7 +1018,7 @@ cmd_up() {
 	readstate
 	check_workdir
 	! running || die "$inst is already running: 'skill-container down $inst' stops it"
-	for s in geectl-obs-username geectl-obs-password geectl-gitea-token tea github bugzilla model ssh; do
+	for s in geectl-obs-username geectl-obs-password geectl-gitea-token github bugzilla model ssh; do
 		podman secret exists "$name-$s" || die "no secret $name-$s: run 'skill-container secrets' first"
 	done
 	mkdir -p "$userconf"

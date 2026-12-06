@@ -127,8 +127,8 @@ without it and say so in the report: neither ever blocks, and no gate fails on a
 - **Build logs never enter context.** `geectl local-build build … > log 2>&1 </dev/null`, then
   `scripts/build-summary.sh log` (its exit code is the verdict). On failure, grep the log for the
   error class and read that window with `sed -n`, never `cat`/`tail -500`.
-- **Gates in one call**: `scripts/gate.sh` runs source_validator + `geectl changelog validate` + changes-guard +
-  changes-patches and prints one verdict block — four tool results become one.
+- **Gates in one call**: `scripts/gate.sh` runs source_validator + `geectl changelog validate` + changes-guard
+  and prints one verdict block — three tool results become one.
 - `geectl diff` → `| head -N` or per-file; `geectl remote package-log` → `--limit N`; `geectl build results` → the package, not the
   project; a geectl read → pipe its JSON through a python one-liner that prints the fields you need.
 - `sr-status.py --brief`, `preflight.sh`, `leap-status.sh`, `cone-status.sh`: read the VERDICT line
