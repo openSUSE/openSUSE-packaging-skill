@@ -14309,5 +14309,47 @@
       "command": "tea pulls review --login src.opensuse.org --repo incorg/incgit 6"
     },
     "cwd": "@PLAIN@"
+  },
+  "geectl-commit-index-differs": {
+    "tool_name": "Bash",
+    "tool_input": {
+      "command": "geectl commit -m 'Update to 2' --live"
+    },
+    "cwd": "@OSC@/gwc/staged"
+  },
+  "geectl-commit-index-clean": {
+    "tool_name": "Bash",
+    "tool_input": {
+      "command": "geectl commit -m 'Update to 1' --live"
+    },
+    "cwd": "@OSC@/gwc/clean"
+  },
+  "rfile-remote-no-target-unstamped": {
+    "tool_name": "Bash",
+    "tool_input": {
+      "command": "geectl request file --source-project home:tester:spark --source-package unstamped --description 'Update unstamped to 7.10' --changes-entry '- Update to 7.10' --live"
+    },
+    "cwd": "@PLAIN@"
+  },
+  "rfile-remote-no-target-unreviewed": {
+    "tool_name": "Bash",
+    "tool_input": {
+      "command": "geectl request file --source-project=home:tester:spark --source-package=unreviewed --description 'Update unreviewed to 7.10' --changes-entry '- Update to 7.10' --live"
+    },
+    "cwd": "@PLAIN@"
+  },
+  "rfile-remote-no-target-stamped": {
+    "tool_name": "Bash",
+    "tool_input": {
+      "command": "geectl request file --source-project home:tester:spark --source-package libpqxx --description 'Update libpqxx to 7.10' --changes-entry '- Update to 7.10' --live"
+    },
+    "cwd": "@PLAIN@"
+  },
+  "rfile-remote-no-source-package": {
+    "tool_name": "Bash",
+    "tool_input": {
+      "command": "geectl request file --source-project home:tester:spark --description 'Update to 7.10' --changes-entry '- Update to 7.10' --live"
+    },
+    "cwd": "@PLAIN@"
   }
 }

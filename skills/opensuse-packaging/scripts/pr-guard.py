@@ -123,9 +123,11 @@ Reviewers), and every decline; a revoke, supersede or reopen of a request someon
 submit superseding it too), or its accept with geectl's force option, and a close, reopen or edit
 (tea's issues verbs too) of, or an API write to, a PR someone else opened; a geectl commit of a
 checkout whose files match no GREEN
-gate.sh run (or of a whole project checkout); a submit request whose source
+gate.sh run (or of a whole project checkout, or one whose index, which geectl
+commits, differs from its files); a submit request whose source
 files match no GREEN gate.sh run with the change review's PASS and a GREEN
-build recorded; a review recorded with gate.sh from a call the event names no
+build recorded (named or not: a request file without a target, whose source the
+guard still judges, or one whose source it cannot tell); a review recorded with gate.sh from a call the event names no
 changes-review agent for (agent_type: the harness sets it, the model cannot), or
 gate.sh arguments it cannot read where that review option could stand; a
 recursive rm, or a find -delete with no name test, of two or more geectl

@@ -2454,7 +2454,9 @@ def geectl_submit_operands(run, ctx, cwd):
     source package, target project, target package]: geectl request file and
     refile take them as --source-project, --source-package, --target-project
     and --target-package, a source not named from the working copy as
-    pull-request submit does. Empty when it files none."""
+    pull-request submit does; the target None where none is named (geectl
+    then resolves the source's devel project, or openSUSE:Factory). Empty
+    when it files none, or the source cannot be told."""
     leaf, args = geectl_sub(run)
     if leaf not in GEETL_SUBMITS:
         return []
@@ -2470,9 +2472,9 @@ def geectl_submit_operands(run, ctx, cwd):
         val("--source-package", "package"),
         val("--target-project"),
     )
-    if not src or not pkg or not dst:
+    if not src or not pkg:
         return []
-    out = [src[0], pkg[0], dst[0]]
+    out = [src[0], pkg[0], dst[0] if dst else None]
     if val("--target-package"):
         out.append(val("--target-package")[0])
     return [out]
@@ -2492,6 +2494,8 @@ def geectl_target(run, ctx, cwd):
     aggregates, links and siblings' packages, and an SR filed to it for one of
     those goes to the wrong project."""
     for words in geectl_submit_operands(run, ctx, cwd):
+        if words[2:3] == [None]:
+            continue  # geectl resolves the devel project itself
         if len(words) >= 3:
             dsts, pkgs = [words[2]], [words[3] if len(words) > 3 else words[1]]
         elif words:
@@ -2510,6 +2514,8 @@ def geectl_link(run, ctx, cwd):
     branch's own project is its own source."""
     leaf = geectl_sub(run)[0]
     for words in geectl_submit_operands(run, ctx, cwd):
+        if words[2:3] == [None]:
+            continue  # geectl submits to the project the link points at
         if len(words) >= 3:
             srcs, pkgs, dsts = [words[0]], [words[1]], [words[2]]
         elif words:
@@ -3605,7 +3611,9 @@ def geectl_forwards(run, ctx, cwd):
     """accept_forward's rules on a submit to Factory from outside home:."""
     leaf = geectl_sub(run)[0]
     for words in geectl_submit_operands(run, ctx, cwd):
-        to = [d for d in spellings(words[2], ctx, cwd)] if len(words) >= 3 else [None]
+        to = [None]  # no target named: geectl may pick openSUSE:Factory
+        if len(words) >= 3 and words[2] is not None:
+            to = spellings(words[2], ctx, cwd)
         if 0 < len(words) < 3:
             to = spellings(words[0], ctx, cwd)
         if to and all(d not in (None, "openSUSE:Factory") for d in to):
@@ -3634,7 +3642,7 @@ def geectl_prefetch(run, ctx, cwd):
     query = "?expand=1"
     paths = []
     for words in geectl_submit_operands(run, ctx, cwd):
-        dsts = spellings(words[2], ctx, cwd) if len(words) >= 3 else []
+        dsts = spellings(words[2], ctx, cwd) if words[2:3] != [None] else []
         for src, pkg in geectl_sources(words, ctx, cwd):
             if not src or not pkg or not PKG_NAME.fullmatch(pkg):
                 continue
@@ -5587,11 +5595,18 @@ def checkout_files(d, want):
     """Whether the files geectl commits from checkout d are want ({name:
     md5}), as gate.sh keys them: the tracked files (git ls-files: the index,
     what commit would commit), no _link or _service:*, each file's md5 (the
-    names first, then the md5s, stopping at the first that differs)."""
+    names first, then the md5s, stopping at the first that differs). geectl
+    commits what is staged, so a working copy whose index differs from its
+    files, or hides one with an index flag, is not that tree."""
     import hashlib
 
     out = git(d, ("ls-files",))
     if out is None:
+        return False
+    flags = git(d, (), "ls-files", "-v")
+    if git(d, (), "diff", "--name-only") != "" or flags is None:
+        return False
+    if any(not ln.startswith("H ") for ln in flags.splitlines()):
         return False
     names = {
         n
@@ -5668,9 +5683,12 @@ def gate_submit(run, ctx, cwd):
     if leaf not in GEETL_SUBMITS:
         return
     query = "?expand=1"  # request file names no revision
-    for words in geectl_submit_operands(run, ctx, cwd):
+    operands = geectl_submit_operands(run, ctx, cwd)
+    if not operands:
+        ask(ctx, "gate-stamp", f"cannot tell what geectl {leaf} sends")
+    for words in operands:
         # Factory takes no --no-entry stamp; a target geectl picks itself may be Factory
-        dst = words[2] if len(words) >= 3 else words[0] if words else None
+        dst = words[2]
         dsts = spellings(dst, ctx, cwd) if dst else []
         factory = not dsts or any(d in (None, "openSUSE:Factory") for d in dsts)
         for src, pkg in geectl_sources(words, ctx, cwd):
