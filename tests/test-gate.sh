@@ -102,18 +102,20 @@ export GEECTL_OBS_USERNAME=jpackager
 mkdir -p "$work/bin" "$work/factory"
 cat > "$work/bin/geectl" <<'EOF'
 #!/bin/bash
+# TARGET_SPEC=v<version>: the target's spec carries that Version
+tspec() { printf 'Name: foo\n'; case ${TARGET_SPEC:-} in v*) printf 'Version: %s\n' "${TARGET_SPEC#v}" ;; esac; }
 case "$1 $2" in
   "remote link-target") echo '{"project": "devel:example", "package": "foo", "target": null}'; exit 0 ;;
   "remote package-meta") echo '{"name": "foo", "project": "openSUSE:Factory", "title": "", "description": "", "devel": {"project": "devel:example", "package": "foo"}, "persons": [], "groups": []}'; exit 0 ;;
   "remote list-packages") echo '{"project": "openSUSE:Factory", "packages": ["foo"]}'; exit 0 ;;
   "remote list-files") [ -n "${TARGET_ABSENT:-}" ] && { echo '{"error":{"code":"not_found","context":"no such thing"}}' >&2; exit 3; }
     m=$(md5sum < "$FACTORY/foo.changes" | cut -d' ' -f1); x=""; sm=00000000000000000000000000000000
-    [ -z "${TARGET_SPEC:-}" ] || sm=$(printf 'Name: foo\n' | md5sum | cut -d' ' -f1)
+    [ -z "${TARGET_SPEC:-}" ] || sm=$(tspec | md5sum | cut -d' ' -f1)
     [ -z "${TARGET_EXTRA:-}" ] || x=", {\"name\": \"$TARGET_EXTRA\", \"size\": 1, \"mtime\": 1, \"md5\": \"1\"}"
     echo "{\"project\": \"openSUSE:Factory\", \"package\": \"foo\", \"files\": [{\"name\": \"foo.changes\", \"size\": 1, \"mtime\": 1, \"md5\": \"$m\"}, {\"name\": \"foo.spec\", \"size\": 1, \"mtime\": 1, \"md5\": \"$sm\"}$x]}"; exit 0 ;;
   # TARGET_SPEC=empty|trunc|html: a read that exits 0 with an empty, cut or error-page body
   "remote cat") [ "$3 $4 $5" = "openSUSE:Factory foo foo.spec" ] && [ -n "${TARGET_SPEC:-}" ] && {
-      case $TARGET_SPEC in empty) ;; trunc) printf 'Name:' ;; html) echo '<html><body>502 Bad Gateway</body></html>' ;; *) printf 'Name: foo\n' ;; esac; exit 0; }
+      case $TARGET_SPEC in empty) ;; trunc) printf 'Name:' ;; html) echo '<html><body>502 Bad Gateway</body></html>' ;; *) tspec ;; esac; exit 0; }
     [ "$3 $4" = "openSUSE:Factory foo" ] && [ -f "$FACTORY/$5" ] && { cat "$FACTORY/$5"; exit 0; } ;;
   # The run over the unchanged tree gate.sh rebuilds (any DIR but .) answers
   # VALIDATE_BASE_ERR, or with VALIDATE_BASE_V7 a V7 for each file there but the
@@ -388,6 +390,25 @@ out="$(VALIDATE_ERR="$(verr "$V7")" VALIDATE_BASE_V7=1 TARGET_SPEC=1 FACTORY="$w
 grep -qF "## changelog-validate: rc=24" <<<"$out" \
   && pass "a file-level finding the target lacks: changelog-validate red" \
   || { fail "file-level finding introduced vs the target"; printf '%s\n' "$out" | sed 's/^/    /'; }
+# An obs_scm version bump renames the archive: a V7 the target has for the
+# previous version's file name is pre-existing (diff-pdf); not so when the name
+# differs otherwise, the target lacks it, or the version did not move.
+V7NEW="foo-1.3.obscpio:0: V7: file is in the package directory but referenced by no Source: or Patch: in the spec"
+devel "$work/v7-bump" 1; : > "$work/v7-bump/foo-1.3.obscpio"
+v7bump() { out="$(VALIDATE_ERR="$(verr "$V7NEW")" VALIDATE_BASE_V7=1 TARGET_SPEC=$1 TARGET_EXTRA=$2 FACTORY="$work/factory" PATH="$work/bin:$PATH" bash "$GATE" "$work/v7-bump" --target openSUSE:Factory/foo 2>&1)"; }
+v7bump v1.2 foo-1.2.obscpio
+grep -qF "## changelog-validate: rc=0" <<<"$out" && grep -qF "pre-existing, not judged (also on the base, as foo-1.2.obscpio): $V7NEW" <<<"$out" \
+  && pass "obs_scm bump: the renamed archive's V7 the target has for the old name is pre-existing" \
+  || { fail "obs_scm bump renamed archive"; printf '%s\n' "$out" | sed 's/^/    /'; }
+v7bump v1.2 bar-1.2.obscpio
+grep -qF "## changelog-validate: rc=24" <<<"$out" && pass "obs_scm bump: the target's V7 on another archive name excuses nothing" \
+  || { fail "obs_scm bump other name"; printf '%s\n' "$out" | sed 's/^/    /'; }
+v7bump v1.2 ""
+grep -qF "## changelog-validate: rc=24" <<<"$out" && pass "obs_scm bump: the target has no V7 for the old name: judged" \
+  || { fail "obs_scm bump no base finding"; printf '%s\n' "$out" | sed 's/^/    /'; }
+v7bump v1.3 foo-1.2.obscpio
+grep -qF "## changelog-validate: rc=24" <<<"$out" && pass "no version bump: a V7 on a new archive name is judged" \
+  || { fail "no bump"; printf '%s\n' "$out" | sed 's/^/    /'; }
 # Each target file read for the base must match the md5 OBS lists for it: an
 # empty, cut or error-page read that exits 0 builds no base (the change drops
 # %changelog; a broken base spec would report that too).
