@@ -51,7 +51,7 @@ case "$1 $2" in
       case $1 in --apiurl) url=$2; shift ;; --live) live=1 ;; esac; shift
     done
     [ -e "$FIX/import-fail" ] && { echo '{"error":{"code":"config_error","context":"/x/oscrc: no oscrc section carries a username; nothing to import"}}'; exit 9; }
-    # As 0.3.2: every login section in one run; a single import also carries
+    # As 0.3.3: every login section in one run; a single import also carries
     # imports[0]'s fields at the top level, a multi-import only `imports`.
     urls=$url
     [ -n "$urls" ] || urls=https://api.opensuse.org
