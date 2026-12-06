@@ -26,7 +26,7 @@ for prj in "$@"; do
   case "$prj" in
     *"'"*|*" "*|'') echo "ERROR: not a project name: $prj" >&2; exit 2;;
   esac
-  if ! resp="$(geectl remote search-packages --devel-project "$prj" 2>&1)"; then
+  if ! resp="$(geectl remote search-packages --devel-project "$prj" --format json 2>&1)"; then
     echo "ERROR: search for $prj failed: ${resp##*$'\n'}" >&2
     exit 5
   fi

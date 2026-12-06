@@ -45,6 +45,7 @@ case "$1 $2" in
     [ "${5:-}" = --instance ] && f="show-$6"
     cat "$FIX/$f"; exit 0 ;;
   "config import-oscrc")
+    case " $* " in *" --format json "*) ;; *) echo "fake geectl: no --format json: $*" >&2; exit 99 ;; esac
     shift 2; url="" live=0
     while [ $# -gt 0 ]; do
       case $1 in --apiurl) url=$2; shift ;; --live) live=1 ;; esac; shift

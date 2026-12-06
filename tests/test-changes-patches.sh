@@ -123,6 +123,10 @@ oscfix="$(mktemp -d)"; trap 'rm -rf "$scm" "$prj" "$dev" "$oscfix"' EXIT
 mkdir -p "$oscfix/bin" "$oscfix/factory" "$oscfix/d1/.osc/sources" "$oscfix/d2/.osc/sources"
 cat > "$oscfix/bin/geectl" <<'GEOF'
 #!/bin/bash
+# Every read names its format: a configured default must not change what the script parses.
+_a=(); _f=""; while [ $# -gt 0 ]; do case $1 in --format) _f=$2; [ "$2" = json ] || _a+=("$1" "$2"); shift 2 ;; *) _a+=("$1"); shift ;; esac; done
+[ -n "$_f" ] || { echo "fake geectl: no --format: ${_a[*]}" >&2; exit 99; }
+set -- "${_a[@]}"
 # GEO_LINK: Factory's foo is a _link naming devel:base only, whose foo holds the files.
 [ -n "${GEO_LINK:-}" ] && case "$*" in
   "remote list-files openSUSE:Factory foo") echo '{"project": "openSUSE:Factory", "package": "foo", "files": [{"name": "_link", "size": 1, "mtime": 1, "md5": "l1"}]}'; exit 0 ;;

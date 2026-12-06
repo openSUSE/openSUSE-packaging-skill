@@ -81,7 +81,7 @@ def geectl_json(args, run=run, cache=None):
     key = tuple(args)
     if cache is not None and key in cache:
         return cache[key]
-    r = run(["geectl", *args])
+    r = run(["geectl", *args, "--format", "json"])
     if r.returncode == 0 and r.stdout:
         try:
             payload = json.loads(r.stdout)

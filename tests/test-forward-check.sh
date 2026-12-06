@@ -27,6 +27,14 @@ fix = os.environ["FIX"]
 args = sys.argv[1:]
 with open(os.path.join(fix, "calls"), "a") as fh:
     fh.write("geectl " + " ".join(args) + "\n")
+# Every read names its format: a configured default must not change what the script parses.
+fmt = [args[i + 1] for i, a in enumerate(args[:-1]) if a == "--format"]
+if not fmt:
+    sys.stderr.write("fake geectl: no --format: %s\n" % " ".join(args))
+    sys.exit(99)
+if fmt == ["json"]:
+    i = args.index("--format")
+    del args[i:i + 2]
 def answer(path, missing):
     if not os.path.exists(path):
         if missing is None:
@@ -291,8 +299,8 @@ case_ maintainers    0 "devel:a/maintdue  MAINTAINERS" : devel:a maintdue
 case_ wrong-devel    4 "devel:a/wrong  WRONG-DEVEL openSUSE:Factory develops it in devel:b" : devel:a wrong
 case_ near-spelling  4 "devel:a/near  WRONG-DEVEL NOT IN openSUSE:Factory as near, but it has Near" "printf '%s' '{\"project\": \"openSUSE:Factory\", \"packages\": [\"Near\"]}' > ls" devel:a near
 case_ near-two       4 "devel:a/near2  WRONG-DEVEL" "printf '%s' '{\"project\": \"openSUSE:Factory\", \"packages\": [\"Near\", \"Near2\"]}' > ls" devel:a/near devel:a/near2
-[ "$(grep -c '^geectl remote list-packages openSUSE:Factory$' "$LASTDIR/calls")" = 1 ] && pass "near-two: Factory's package list read once a run" \
-  || fail "near-two: Factory listed $(grep -c '^geectl remote list-packages openSUSE:Factory$' "$LASTDIR/calls") times"
+[ "$(grep -c '^geectl remote list-packages openSUSE:Factory --format json$' "$LASTDIR/calls")" = 1 ] && pass "near-two: Factory's package list read once a run" \
+  || fail "near-two: Factory listed $(grep -c '^geectl remote list-packages openSUSE:Factory --format json$' "$LASTDIR/calls") times"
 grep -qF -- "--target-project openSUSE:Factory" "$LASTDIR/calls" && fail "wrong-devel searched Factory first" \
   || pass "wrong-devel is decided before any Factory search"
 # A current forward does not make the wrong project right.

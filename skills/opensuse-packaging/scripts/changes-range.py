@@ -131,7 +131,9 @@ def geectl_target(d, target):
         return tprj, tpkg or pkg or os.path.basename(d)
     if not prj or not pkg:
         return None
-    rc, out, err = run(["geectl", "remote", "link-target", prj, pkg])
+    rc, out, err = run(
+        ["geectl", "remote", "link-target", prj, pkg, "--format", "json"]
+    )
     if rc:
         raise NoVerdict(
             f"geectl remote link-target {prj} {pkg} failed: {err.strip()[:200]}"

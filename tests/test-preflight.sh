@@ -18,8 +18,10 @@ mkdir -p "$work/bin"
 cat > "$work/bin/geectl" <<'EOF'
 #!/bin/bash
 echo "geectl $*" >> "$FIX/calls"; readlink "/proc/$$/fd/2" >> "$FIX/stderr-paths"
-# --format json overrides GEECTL_FORMAT; without it a text setting renders text.
-fmt=${GEECTL_FORMAT:-json}; [ "$1 $2" = "--format json" ] && { fmt=json; shift 2; }
+# Every read names its format: a configured default must not change what the script parses.
+_a=(); fmt=""; while [ $# -gt 0 ]; do case $1 in --format) fmt=$2; [ "$2" = json ] || _a+=("$1" "$2"); shift 2 ;; *) _a+=("$1"); shift ;; esac; done
+[ -n "$fmt" ] || { echo "fake geectl: no --format: ${_a[*]}" >&2; exit 99; }
+set -- "${_a[@]}"
 case "$*" in
   "pull-request search "*) [ "$fmt" = json ] || { echo "#5 Update foo to 1.2 (open)"; exit 0; } ;;
 esac
@@ -440,8 +442,8 @@ for n, (pkg, prj, git) in enumerate(cases):
     pkg_meta = None if pkg is None else {"name": "foo", "project": "d:p", **persons_xml(pkg)}
     prj_meta = {"name": "d:p", **persons_xml(prj),
                 "scmsync": "https://src.opensuse.org/o/P#main" if scm in prj else None}
-    geo = {("remote", "package-meta", "d:p", "foo"): pkg_meta,
-           ("remote", "project-meta", "d:p"): prj_meta}
+    geo = {("remote", "package-meta", "d:p", "foo", "--format", "json"): pkg_meta,
+           ("remote", "project-meta", "d:p", "--format", "json"): prj_meta}
     if git is not None:
         geo[("gitea", "raw-file", "o", "P", "_maintainership.json", "--ref", "main", "--format", "text")] = json.dumps(git)
 

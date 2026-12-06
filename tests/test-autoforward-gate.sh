@@ -20,6 +20,10 @@ mkdir -p "$work/bin"
 cat > "$work/bin/geectl" <<'EOF'
 #!/bin/bash
 echo "geectl $*" >> "$FIX/calls"
+# Every read names its format: a configured default must not change what the script parses.
+_a=(); _f=""; while [ $# -gt 0 ]; do case $1 in --format) _f=$2; [ "$2" = json ] || _a+=("$1" "$2"); shift 2 ;; *) _a+=("$1"); shift ;; esac; done
+[ -n "$_f" ] || { echo "fake geectl: no --format: ${_a[*]}" >&2; exit 99; }
+set -- "${_a[@]}"
 if [ "$1 $2" = "gitea raw-file" ]; then
   # raw-file <owner> <repo> <path> [--ref <ref>]: the fixture keeps the
   # owner/repo/path structure, so a_b/c and a/b_c stay apart.
@@ -157,7 +161,7 @@ case_ link-literal      6 "WRONG-DEVEL" \
 # Factory itself is never another project's devel project.
 case_ factory-itself    0 "ELIGIBLE" \
   "meta 'remote package-meta openSUSE:Factory foo' \"\$FACTORY_FOO\"" openSUSE:Factory foo
-[ "$(grep -c '^geectl remote package-meta openSUSE:Factory foo$' "$work/factory-itself/calls")" = 1 ] \
+[ "$(grep -c '^geectl remote package-meta openSUSE:Factory foo --format json$' "$work/factory-itself/calls")" = 1 ] \
   && pass "factory-itself asks for no devel project" || fail "factory-itself: $(grep 'package-meta openSUSE' "$work/factory-itself/calls")"
 case_ not-in-factory    0 "ELIGIBLE" "nometa 'remote package-meta openSUSE:Factory foo'" devel:a foo
 # Not in Factory by this name, but under another spelling: forwarding it files a duplicate.
@@ -255,8 +259,8 @@ echo "--- --batch exits with the worst row"
 # Packages Factory lacks by name: one package list for the whole --batch run.
 case_ batch-one-listing 0 $'devel:a/bar\tELIGIBLE' \
   "meta 'remote package-meta devel:a bar' \"\$BAR_META\"; nometa 'remote package-meta openSUSE:Factory foo'; printf 'devel:a\tfoo\ndevel:a\tbar\n' > rows" --batch rows
-[ "$(grep -c '^geectl remote list-packages openSUSE:Factory$' "$work/batch-one-listing/calls")" = 1 ] && pass "--batch lists the target once" \
-  || fail "--batch listed the target $(grep -c '^geectl remote list-packages openSUSE:Factory$' "$work/batch-one-listing/calls") times"
+[ "$(grep -c '^geectl remote list-packages openSUSE:Factory --format json$' "$work/batch-one-listing/calls")" = 1 ] && pass "--batch lists the target once" \
+  || fail "--batch listed the target $(grep -c '^geectl remote list-packages openSUSE:Factory --format json$' "$work/batch-one-listing/calls") times"
 
 ROWS=$'devel:a\tfoo\ndevel:a\tbar'
 BAR="meta 'remote package-meta devel:a bar' \"\$BAR_META\""
@@ -272,7 +276,7 @@ case_ batch-empty       2 "no project/package rows" ": > rows" --batch rows
 # A failed project _meta read is not cached as an empty one.
 case_ batch-project-unreadable 5 $'devel:a/bar\tUNREADABLE' \
   "$BAR; meta 'remote package-meta openSUSE:Factory bar' \"\$BAR_FACTORY_A\"; meta 'remote project-meta devel:a' @ERR; printf '%s\n' \"$ROWS\" > rows" --batch rows
-[ "$(grep -c '^geectl remote project-meta devel:a$' "$work/batch-eligible/calls")" = 1 ] \
+[ "$(grep -c '^geectl remote project-meta devel:a --format json$' "$work/batch-eligible/calls")" = 1 ] \
   && pass "--batch reads each project's _meta once" || fail "--batch: devel:a/_meta not read exactly once"
 
 if [ "$fails" -eq 0 ]; then echo "ALL PASSED"; else echo "$fails FAILED"; exit 1; fi

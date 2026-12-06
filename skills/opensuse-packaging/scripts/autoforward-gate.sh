@@ -225,7 +225,7 @@ _gitroles() {
 # Prints "<verdict>\t<reviewers>\t<other-maintainers>\t<why>"; returns exit code.
 check_one() {
   local p="$1" k="$2" pmeta prjmeta maints revs prjrevs others prjmaints url u ref git
-  pmeta="$(geectl remote package-meta "$p" "$k" 2>/dev/null)" || return 5
+  pmeta="$(geectl remote package-meta "$p" "$k" --format json 2>/dev/null)" || return 5
   [ -n "$pmeta" ] || return 5
   if [ "$p" != openSUSE:Factory ]; then
     local devel drc
@@ -234,7 +234,7 @@ check_one() {
       0) if [ "${devel%/*}" != "$p" ]; then
            # the devel package may be a _link to this one, which is fine
            local link lrc lprj lpkg
-           link="$(geectl remote link-target "${devel%/*}" "${devel#*/}" 2>&1)"; lrc=$?
+           link="$(geectl remote link-target "${devel%/*}" "${devel#*/}" --format json 2>&1)"; lrc=$?
            if [ $lrc -ne 0 ]; then
              grep -q 'not_found' <<<"$link" || return 5
              link=""
@@ -255,7 +255,7 @@ check_one() {
     prjmeta="$(cat "$cache/$p")"
   else
     # unread, a project-level reviewer would go unseen
-    prjmeta="$(geectl remote project-meta "$p" 2>/dev/null)" || return 5
+    prjmeta="$(geectl remote project-meta "$p" --format json 2>/dev/null)" || return 5
     [ -z "$cache" ] || printf '%s' "$prjmeta" > "$cache/$p"
   fi
 

@@ -34,6 +34,10 @@ EOF
 cat > "$work/bin/geectl" <<'EOF'
 #!/bin/bash
 echo "geectl $*" >> "$FIX/calls"
+# Every read names its format: a configured default must not change what the script parses.
+_a=(); _f=""; while [ $# -gt 0 ]; do case $1 in --format) _f=$2; [ "$2" = json ] || _a+=("$1" "$2"); shift 2 ;; *) _a+=("$1"); shift ;; esac; done
+[ -n "$_f" ] || { echo "fake geectl: no --format: ${_a[*]}" >&2; exit 99; }
+set -- "${_a[@]}"
 case "$*" in
   # A request search by id answers from req/<id>, one entry per id it has;
   # an @NET there fails the whole call, like a dropped connection.
@@ -838,7 +842,7 @@ case_ table-stale-unknown 0 "| SR | 301 | foo | openSUSE:Factory | ⏳ new; STAL
 # or the host's failure, said once as an error line with the first cause.
 ! grep -q "every source lookup failed" <<<"$LAST" && pass "table-stale-unknown: one failure is no error line" \
   || fail "table-stale-unknown: $LAST"
-case_ table-stale-all-unknown 0 "ERROR: every source lookup failed (8 requests), first: geectl request show 301 failed (rc=1): Failed to establish a new connection: [Errno 111] Connection refused" \
+case_ table-stale-all-unknown 0 "ERROR: every source lookup failed (8 requests), first: geectl request show 301 --format json failed (rc=1): Failed to establish a new connection: [Errno 111] Connection refused" \
   "stale_fixtures \$B && for f in \$B/showreq-*; do echo @NET > \$f; done" --no-prs
 case_ summary-stale-all-unknown 0 "ERROR: every source lookup failed (8 requests)" \
   "stale_fixtures \$B && for f in \$B/showreq-*; do echo @NET > \$f; done" --summary --no-prs

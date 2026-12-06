@@ -53,6 +53,10 @@ notfound() {
   exit 3
 }
 echo "geectl $*" >> "$FIX/calls"
+# Every read names its format: a configured default must not change what the script parses.
+_a=(); _f=""; while [ $# -gt 0 ]; do case $1 in --format) _f=$2; [ "$2" = json ] || _a+=("$1" "$2"); shift 2 ;; *) _a+=("$1"); shift ;; esac; done
+[ -n "$_f" ] || { echo "fake geectl: no --format: ${_a[*]}" >&2; exit 99; }
+set -- "${_a[@]}"
 f="$FIX/geectl/$(printf %s "$*" | tr -c 'A-Za-z0-9._:-' '_')"
 [ ! -e "$f.fail" ] || { echo "Server returned an error: HTTP Error 500: Internal Server Error" >&2; exit 1; }
 [ -f "$f" ] || notfound "$@" 
@@ -1120,7 +1124,7 @@ fresh prune-open; fix; recorded prune-open BLOCK; irv --prune
 expect prune-open 0 "prune: 0 removed, 1 stay, 0 not read"
 [ -e "$SF" ] && pass "prune-open: an open request keeps its stamp" || fail "prune-open: the stamp is gone"
 fresh prune-lookup-failed; fix; recorded prune-lookup-failed PASS; knob state accepted; fix; touch "$D/geectl/$(fk "request show 1001").fail"
-irv --prune; expect prune-lookup-failed 5 "prune: $SF stays: geectl request show 1001 failed"
+irv --prune; expect prune-lookup-failed 5 "prune: $SF stays: geectl request show 1001 --format json failed"
 [ -e "$SF" ] && pass "prune-lookup-failed: a failed lookup removes nothing" || fail "prune-lookup-failed: the stamp is gone"
 # Accepted FIXABLE: held while devel's files (but _link) are the request's source files.
 fresh prune-fixable-held; fix; recorded prune-fixable-held FIXABLE
@@ -1131,7 +1135,7 @@ printf 'follow-up\n' > "$D/tgt/fix.patch"; fix; irv --prune
 expect "prune-fixable-held: the follow-up landed" 0 "pruned $SF: request 1001 accepted"
 fresh prune-fixable-held-unread; fix; recorded prune-fixable-held-unread FIXABLE
 knob state accepted; fix; touch "$D/geectl/$(fk "remote list-files devel:example foo").fail"; irv --prune
-expect prune-fixable-held-unread 5 "stays: geectl remote list-files devel:example foo failed"
+expect prune-fixable-held-unread 5 "stays: geectl remote list-files devel:example foo --format json failed"
 [ -e "$SF" ] && pass "prune-fixable-held-unread: kept" || fail "prune-fixable-held-unread: the stamp is gone"
 fresh prune-fixable-declined; fix; recorded prune-fixable-declined FIXABLE; knob state declined; fix; irv --prune
 expect prune-fixable-declined 0 "pruned $SF: request 1001 declined"
@@ -1180,7 +1184,7 @@ lk() {   # lk <case> <message> [show|record]: the case's answers as mutated fail
   [ ! -e "$(stampf obs 1001)" ] || fail "lookup-fails-is-5: $1: a stamp was written"
 }
 SL="$(fk "remote list-files $SP foo --rev 3")"
-fresh lk-request-404; fix; rm "$D/geectl/$(fk "request show 1001")"; lk "request 404" "geectl request show 1001 failed (3): not_found: no such thing"
+fresh lk-request-404; fix; rm "$D/geectl/$(fk "request show 1001")"; lk "request 404" "geectl request show 1001 --format json failed (3): not_found: no such thing"
 fresh lk-listing-500; fix; touch "$D/geectl/$SL.fail"; lk "source listing 500" "HTTP Error 500"
 # Only a 404 means "none" (a new package): any other failure there is no answer.
 fresh lk-target-500; fix; touch "$D/geectl/$(fk "remote list-files devel:example foo").fail"; lk "target listing 500" "HTTP Error 500"
@@ -1203,13 +1207,13 @@ fresh lk-file; fix; SSRC=$(python3 -I -c 'import json,sys; print(json.load(open(
 printf 'tampered\n' > "$D/geectl/$(fk "remote cat --rev $SSRC --format text $SP foo foo.spec")"
 lk "a file whose bytes do not match its md5" "the bytes fetched do not match"
 fresh lk-pr-404; knob kind gitea; fix; rm "$D/geectl/$(fk "pull-request show gitea:pool/foo#7")"
-irv --show pool/foo#7; expect "lookup-fails-is-5: PR 404" 5 "geectl pull-request show gitea:pool/foo#7 failed"
+irv --show pool/foo#7; expect "lookup-fails-is-5: PR 404" 5 "geectl pull-request show gitea:pool/foo#7 --format json failed"
 fresh lk-pr-diff-malformed; knob kind gitea; fix
 printf '{"reference": "gitea:pool/foo#7", "diff": "not a diff\\n", "xml": false}' > "$D/geectl/$(fk "pull-request diff gitea:pool/foo#7")"
 irv --show pool/foo#7; expect "lookup-fails-is-5: a malformed diff" 5 "a malformed diff"
 # A PR's build is not required, but a failed lookup of it is no answer either.
 fresh lk-pr-build; knob kind gitea; fix; touch "$D/geectl/$(fk "pull-request comments gitea:pool/foo#7").fail"
-irv --show pool/foo#7; expect "lookup-fails-is-5: the PR comments fail" 5 "geectl pull-request comments gitea:pool/foo#7 failed"
+irv --show pool/foo#7; expect "lookup-fails-is-5: the PR comments fail" 5 "geectl pull-request comments gitea:pool/foo#7 --format json failed"
 fresh lk-pr-build-malformed; knob kind gitea; fix; printf '{"reference": "gitea:pool/foo#7", "comments": {}}' > "$D/geectl/$(fk "pull-request comments gitea:pool/foo#7")"
 irv --show pool/foo#7; expect "lookup-fails-is-5: malformed PR comments" 5 "the comments of pool/foo#7: a malformed answer"
 fresh lk-pr-results-empty; knob kind gitea; knob prbuild 1; fix

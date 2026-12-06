@@ -33,6 +33,10 @@ if [ "$1 $2 $3 $4" = "--format json pull-request search" ]; then
   [ ! -e "$FIX/gitea-fails" ] || { echo "ERROR: no Gitea token configured" >&2; exit 1; }
   cat "$FIX/gitea.json"; exit 0
 fi
+# Every read names its format: a configured default must not change what the script parses.
+_a=(); _f=""; while [ $# -gt 0 ]; do case $1 in --format) _f=$2; [ "$2" = json ] || _a+=("$1" "$2"); shift 2 ;; *) _a+=("$1"); shift ;; esac; done
+[ -n "$_f" ] || { echo "fake geectl: no --format: ${_a[*]}" >&2; exit 99; }
+set -- "${_a[@]}"
 [ "$1" = request ] && [ "$2" = search ] || { echo "fake geectl: unexpected $*" >&2; exit 99; }
 if [ "$3" = --creator ]; then cat "$FIX/outgoing.json"; exit 0; fi
 if [ "$3" = --reviewer ]; then cat "$FIX/incoming.json"; exit 0; fi
@@ -110,7 +114,7 @@ CSI=$'\xc2\x9b'; RLO=$'\xe2\x80\xae'; ZWSP=$'\xe2\x80\x8b'  # UTF-8 bytes: \u ne
 outgoing 104
 final 103 declined dimstar "nothing provides ${CSI}31mgroup(owntone)${RLO} needed by owntone${ZWSP}, and then a very long explanation that runs well past the hundred characters kept"
 run 0 'RESOLVE SR 103 pkg103: declined by dimstar: "nothing provides group(owntone) needed by owntone, and then a very long explanation that runs well…"' --resolve
-[ "$(grep -c 'request search --request-id' <<<"$CALLS")" = 1 ] && pass "--resolve: one search call" || fail "--resolve calls: $CALLS"
+[ "$(grep -c 'request search --format json --request-id' <<<"$CALLS")" = 1 ] && pass "--resolve: one search call" || fail "--resolve calls: $CALLS"
 ! grep -qF -e "$CSI" -e "$RLO" -e "$ZWSP" <<<"$LAST" && pass "--resolve: control characters stripped" || fail "--resolve: raw controls: $LAST"
 
 outgoing 105 106 107
@@ -129,7 +133,7 @@ run 0 "NEW SR 300 pkg300" --allow-empty
 outgoing
 for i in $(seq 300 360); do final "$i" accepted maint; done
 run 0 "RESOLVE SR 360 pkg360: accepted by maint" --resolve --allow-empty
-[ "$(grep -c 'request search --request-id' <<<"$CALLS")" = 2 ] && ! grep -q 'fetch final state' <<<"$LAST" \
+[ "$(grep -c 'request search --format json --request-id' <<<"$CALLS")" = 2 ] && ! grep -q 'fetch final state' <<<"$LAST" \
   && pass "--resolve: 61 ids in two calls, every final state named" || fail "--resolve chunks: $CALLS"
 # shellcheck disable=SC2046
 outgoing $(seq 400 460)

@@ -63,6 +63,8 @@ def geectl_search(project, since):
             "accepted",
             "--since",
             since,
+            "--format",
+            "json",
         ],
         capture_output=True,
     )

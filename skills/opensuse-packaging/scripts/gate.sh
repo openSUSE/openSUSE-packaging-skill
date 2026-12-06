@@ -209,7 +209,7 @@ def listing_file(path):
 def geectl_json(args):
     """A geectl JSON read: the parsed payload, or None on any failure."""
     try:
-        p = subprocess.run(["geectl", *args], capture_output=True, text=True, timeout=60)
+        p = subprocess.run(["geectl", *args, "--format", "json"], capture_output=True, text=True, timeout=60)
     except (OSError, subprocess.TimeoutExpired):
         return None
     if p.returncode != 0:
@@ -734,7 +734,7 @@ def geectl_verdict(prj, pkg, flags):
     cannot report, so this keeps the rc."""
     try:
         r = subprocess.run(["geectl", "build", "verdict", prj, pkg, *flags,
-                            "--event-bus", "--deadline-secs", "80"],
+                            "--event-bus", "--deadline-secs", "80", "--format", "json"],
                            stdout=subprocess.PIPE, stderr=subprocess.PIPE,
                            text=True, timeout=900)
     except (OSError, subprocess.TimeoutExpired) as e:
@@ -747,6 +747,8 @@ def geectl_verdict(prj, pkg, flags):
 
 def geectl_run(args, out=None):
     # (stdout, None), or (None, what failed): a failed lookup is never a verdict
+    if "--format" not in args:
+        args = [*args, "--format", "json"]
     try:
         p = subprocess.run(["geectl", *args], stdout=out or subprocess.PIPE, stderr=subprocess.PIPE,
                            text=True, timeout=900)
@@ -2096,7 +2098,7 @@ def listfiles(prj, pkg, out):
     # The expanded files of prj/pkg as a list-files JSON payload, for the
     # shell: 0 written, 1 the package is absent, 2 any other failure.
     try:
-        p = subprocess.run(["geectl", "remote", "list-files", prj, pkg],
+        p = subprocess.run(["geectl", "remote", "list-files", prj, pkg, "--format", "json"],
                            capture_output=True, text=True, timeout=60)
     except (OSError, subprocess.TimeoutExpired):
         return 2
@@ -2455,11 +2457,11 @@ if [ -n "$own" ]; then
         3|4) echo "note: $pkg has no devel project in openSUSE:Factory; the checkout is based on $base" >> "$log/target.txt" ;;
         *) echo "UNKNOWN: Factory's devel project for $pkg could not be read (devel-of.sh exit $drc)" >> "$log/target.txt"; rc=1 ;;
       esac
-    elif timeout 60 geectl remote package-meta "$tprj" "$tpkg" > /dev/null 2> "$log/target-meta.err"; then
+    elif timeout 60 geectl remote package-meta "$tprj" "$tpkg" --format json > /dev/null 2> "$log/target-meta.err"; then
       echo "RED: the checkout is based on $base/$bpkg, the SR goes to $tprj/$tpkg: its .changes history is not the target's — branch the target (geectl branch branch-package --project $tprj --package $tpkg --live), or pass --target $base if $base really is where this goes" >> "$log/target.txt"; rc=1
     elif grep -q 'not_found' "$log/target-meta.err"; then
       # a misspelt project would pass as a new package against the committed copy
-      if timeout 60 geectl remote project-meta "$tprj" > /dev/null 2> "$log/target-meta.err"; then
+      if timeout 60 geectl remote project-meta "$tprj" --format json > /dev/null 2> "$log/target-meta.err"; then
         echo "note: $tprj/$tpkg does not exist: a new package there" >> "$log/target.txt"
       elif grep -q 'not_found' "$log/target-meta.err"; then
         echo "RED: the target project $tprj does not exist — check --target" >> "$log/target.txt"; rc=1
@@ -2761,7 +2763,7 @@ if [ -e "${changes[0]}" ]; then
   # author check of its own — generate writes the author, validate checks the
   # form. With a target it also checks the older entries against the target's
   # copy; without one it checks the newest entries only.
-  vargs=(--entries "$entries")
+  vargs=(--entries "$entries" --format json)
   if [ -n "$tprj" ] && [ "$tprj" != "$own" ]; then vargs+=(--target-project "$tprj" --target-package "$tpkg"); fi
   geectl changelog validate . "${vargs[@]}" > "$log/changelog-validate.txt" 2>&1; rc=$?
   # Only the change's own findings are judged: one in an entry older than the

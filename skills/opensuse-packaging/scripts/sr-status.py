@@ -116,6 +116,8 @@ def geectl(args, hard=True, errors=None, text=False):
     return None so the caller can emit a visible FETCH FAILED row instead of
     a garbage one. Returns the parsed JSON payload, or the raw text when
     text=True."""
+    if "--format" not in args:
+        args = [*args, "--format", "text" if text else "json"]
     r = run(["geectl", *args])
     if r.returncode != 0:
         msg = f"geectl {' '.join(args)} failed (rc={r.returncode}): {r.stderr.strip()}"
@@ -257,7 +259,7 @@ def gitea_login(errors=None):
     if _GITEA_LOGIN_KNOWN:
         return _GITEA_LOGIN
     _GITEA_LOGIN_KNOWN = True
-    r = run(["geectl", "gitea", "whoami"])
+    r = run(["geectl", "gitea", "whoami", "--format", "json"])
     if r.returncode != 0:
         sys.stderr.write(f"WARNING: geectl gitea whoami failed: {r.stderr.strip()}\n")
         if errors is not None:

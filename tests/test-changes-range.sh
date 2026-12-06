@@ -25,7 +25,7 @@ _real_run = subprocess.run
 def _run(cmd, *a, **k):
     if cmd and cmd[0] == "geectl":
         # CR_GEectl: `remote cat --format text PRJ PKG FILE` served from
-        # CR_GEectl/PRJ/PKG/FILE, `remote link-target PRJ PKG` from
+        # CR_GEectl/PRJ/PKG/FILE, `remote link-target PRJ PKG --format json` from
         # CR_GEectl/link-target/PRJ/PKG
         root = os.environ.get("CR_GEectl")
         if root and cmd[1:3] == ["remote", "cat"] and cmd[3:5] == ["--format", "text"] and len(cmd) == 8:
@@ -37,8 +37,8 @@ def _run(cmd, *a, **k):
                 "error: https://api.opensuse.org/public/source/%s returned 404\n"
                 "remediation: check the project, package, or request name and retry\n"
                 % "/".join(cmd[5:]))
-        if root and cmd[1:3] == ["remote", "link-target"] and len(cmd) == 5:
-            path = os.path.join(root, "link-target", *cmd[3:])
+        if root and cmd[1:3] == ["remote", "link-target"] and cmd[5:] == ["--format", "json"]:
+            path = os.path.join(root, "link-target", *cmd[3:5])
             if os.path.isfile(path):
                 return subprocess.CompletedProcess(cmd, 0, open(path).read(), "")
             return subprocess.CompletedProcess(

@@ -119,7 +119,7 @@ elif oscwc or gwc:
     # the branch changed, added or removed against the target at baserev is
     # the branch's, any other the target's.
     def list_files(p, k, rev=None):
-        cmd = ["geectl", "remote", "list-files", p, k]
+        cmd = ["geectl", "remote", "list-files", p, k, "--format", "json"]
         if rev is not None:
             cmd += ["--rev", str(rev)]
         rc, out, err = run(cmd, timeout=60)
@@ -178,7 +178,7 @@ elif oscwc or gwc:
     if target is None:
         # the checkout's link origin, else Factory; a direct commit's entries
         # count against the committed copy, not the target
-        rc, out, err = run(["geectl", "remote", "link-target", prj, pkg], timeout=60)
+        rc, out, err = run(["geectl", "remote", "link-target", prj, pkg, "--format", "json"], timeout=60)
         if rc != 0:
             fail(f"geectl remote link-target {prj} {pkg} failed: {err.strip()[:200]}")
         try:

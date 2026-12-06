@@ -17,6 +17,10 @@ FIX="$work/fix"; export FIX
 mkdir -p "$work/bin" "$FIX"
 cat > "$work/bin/geectl" <<'EOF'
 #!/bin/bash
+# Every read names its format: a configured default must not change what the script parses.
+_a=(); _f=""; while [ $# -gt 0 ]; do case $1 in --format) _f=$2; [ "$2" = json ] || _a+=("$1" "$2"); shift 2 ;; *) _a+=("$1"); shift ;; esac; done
+[ -n "$_f" ] || { echo "fake geectl: no --format: ${_a[*]}" >&2; exit 99; }
+set -- "${_a[@]}"
 [ "$1" = remote ] && [ "$2" = search-packages ] && [ "$3" = --devel-project ] && [ -n "$4" ] \
   || { echo "fake geectl: unexpected $*" >&2; exit 99; }
 prj="$4"

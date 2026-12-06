@@ -263,7 +263,7 @@ else
   if [ -e "$new" ] || [ -e "$old" ]; then
     # import <args...>: one import-oscrc run; its JSON in $imp, rc in $irc
     import() {
-      imp="$(geectl config import-oscrc "${src[@]}" "$@" 2>/dev/null)"
+      imp="$(geectl config import-oscrc "${src[@]}" "$@" --format json 2>/dev/null)"
       irc=$?
     }
     report() { # report <dry|live>: one line per instance the import names
