@@ -96,7 +96,7 @@ API_OWNER = Rx(URL_OWNER)
 PREFIX = r"(?:[bBrRuUfF]{1,2}(?=[\"']))?"
 CMD_OWNER = Rx(
     URL_OWNER
-    + rf"|(?<![\w-])(?:--repo|-r|--target)(?:={PREFIX}[\"']?|{SEP}{PREFIX}[\"']?)"
+    + rf"|(?<![\w-])(?:--repo|--?r|--target)(?:={PREFIX}[\"']?|{SEP}{PREFIX}[\"']?)"
     r"([^/\s\"'`]+)/"
     rf"|(?<![\w-])--target-owner(?:={PREFIX}[\"']?|{SEP}{PREFIX}[\"']?)([^\s\"'`]+)"
     r"|(?<![\w/.~$-])([A-Za-z0-9{][\w.{}-]*)/(?:[\w.+-]|\{[^}\s]*\})+#(?:\d|\{)"
@@ -104,7 +104,7 @@ CMD_OWNER = Rx(
 # A repository only the shell or the program knows is an unknown one.
 VAR_REPOS = Rx(r"repos/(?:[\"'`$({]|\s*\+)")
 VAR_OPT = Rx(
-    r"(?<![\w-])(?:--repo|-r|--target|--target-owner|--target-repo)(?:=|\s+)"
+    r"(?<![\w-])(?:--repo|--?r|--target|--target-owner|--target-repo)(?:=|\s+)"
     r"[\"']?[^\s\"']*[$`]"
 )
 VAR_WORD = Rx(r"(?:^|\s)(?!-)\S*[$`]")
@@ -1415,7 +1415,8 @@ def git(cwd, gargs, *args):
 
     if not cwd:
         return None
-    env = dict(os.environ, GIT_TERMINAL_PROMPT="0")
+    # a replace ref would let one commit read as another's tree (pinned())
+    env = dict(os.environ, GIT_TERMINAL_PROMPT="0", GIT_NO_REPLACE_OBJECTS="1")
     try:
         r = subprocess.run(
             ["git", "-C", cwd, *gargs, *args],
@@ -1573,6 +1574,9 @@ def tea_flags(args):
             block("tea-flag", f"{what} {k}" + (f" ({COMMENT_READ})" if read else ""))
 
 
+SWITCHES = "an own merge runs under the default login and instance, the account checked"
+
+
 def tea_merge(args, ctx, cwd):
     """A command line of tea's PR merge (args: tea's, long options as --):
     own_merge() of the PR its one literal --repo OWNER/REPO and index name;
@@ -1594,6 +1598,8 @@ def tea_merge(args, ctx, cwd):
                 repos.append("")  # an option the merge may not have
             if k in ("--repo", "-r"):
                 repos.append(v)
+            if k in ("--login", "-l", "--remote", "-R"):
+                block("merge-tea", f"a tea PR merge with {k}: {SWITCHES}", "merge")
         else:
             pos.append(a)
     repo = repos[0] if len(repos) == 1 else ""
@@ -1616,6 +1622,8 @@ def git_obs_merge(args, ctx, cwd):
     if words[:1] != ["pr"] or words[1:2] != ["merge"]:
         return False
     what = "a git-obs PR merge"
+    if len(rest) != len(args):
+        block("merge-git-obs", f"{what} with {args[0]}: {SWITCHES}", "merge")
     if [a for a in rest if a[:1] == "-"] != ["--now"]:
         block("merge-git-obs", f"{what}: give --now and no other option", "merge")
     ids = words[2:]
@@ -3559,6 +3567,8 @@ def geectl_pull_verbs(leaf, args, ctx, cwd):
                         f"geectl {leaf} {ref} --live forwards the merged PR itself: "
                         "pass --no-forward, and file the forward as a request of its own",
                     )
+                if "--instance" in keys:
+                    block("merge", f"geectl {leaf} {ref} --instance: {SWITCHES}")
                 own_merge(
                     "merge",
                     "geectl",
@@ -4321,6 +4331,9 @@ def latest_reviews(reviews):
     return out
 
 
+REVIEW_PAGES = 10  # of a PR's reviews; more refuse
+
+
 def own_merge(rule, tool, item, ctx, cwd):
     """A merge of src.opensuse.org PR item (owner/repo#N) by tool, refused
     under rule unless every check holds: the agent's own command; a PR this
@@ -4329,8 +4342,8 @@ def own_merge(rule, tool, item, ctx, cwd):
     syncs from (never pool); a package maintains() and eligible() pass (no
     reviewer role); no review requested or changes asked, and the approvals
     the base branch's protection requires given; run in a clone at the PR
-    head whose tree gate.sh stamped GREEN with the change review's PASS. Let
-    through only by judge(), when the call holds no other writer."""
+    head whose tree gate.sh stamped GREEN with the change review's PASS and
+    a GREEN build. Let through only by judge(), when the call holds no other writer."""
     import glob
 
     what = f"a {tool} PR merge of {item or 'a PR'}"
@@ -4344,6 +4357,8 @@ def own_merge(rule, tool, item, ctx, cwd):
     if not m:
         refuse("it names no one literal OWNER/REPO#N")
     owner, repo, n = m.groups()
+    if not re.fullmatch(r"[1-9][0-9]*", n):
+        refuse("it names no one literal OWNER/REPO#N")
     if owner.lower() == "pool":
         refuse("a pool PR is never an agent's to merge")
     user = obs_user(ctx)
@@ -4390,10 +4405,19 @@ def own_merge(rule, tool, item, ctx, cwd):
     ]
     if asked:
         refuse(f"a review is requested from {', '.join(map(str, asked))}")
-    ok, reviews = gitea_get(f"repos/{owner}/{repo}/pulls/{n}/reviews?limit=50", ctx)
-    if not ok or not isinstance(reviews, list):
-        refuse(f"cannot read its reviews ({reviews if not ok else 'none listed'})")
-    if len(reviews) >= 50 or not all(isinstance(r, dict) for r in reviews):
+    reviews = []
+    for page in range(1, REVIEW_PAGES + 1):  # to an empty page: the server caps one
+        ok, got = gitea_get(
+            f"repos/{owner}/{repo}/pulls/{n}/reviews?limit=50&page={page}", ctx
+        )
+        if not ok or not isinstance(got, list):
+            refuse(f"cannot read its reviews ({got if not ok else 'none listed'})")
+        if not got:
+            break
+        reviews += got
+    else:
+        refuse("cannot read all of its reviews")
+    if not all(isinstance(r, dict) for r in reviews):
         refuse("cannot read all of its reviews")
     approvals = 0
     for login, r in latest_reviews(reviews).items():
@@ -4421,6 +4445,8 @@ def own_merge(rule, tool, item, ctx, cwd):
     stamps = os.path.join(os.path.expanduser(GATE_STAMPS), glob.escape(repo), "*.json")
     if not any(reviewed(p, files) for p in glob.glob(stamps)):
         refuse(f"no GREEN gate.sh run with a review PASS has the tree of {head[:12]}")
+    if not any(reviewed(p, files, True) for p in glob.glob(stamps)):
+        refuse(f"the reviewed tree of {head[:12]} has no GREEN build recorded")
     ctx.gate_pending.append(
         ("merge", what, None, ctx.seq, tuple(ctx.loops), ctx.cur_pipe)
     )
@@ -7991,7 +8017,7 @@ def git_command(argv, ctx, cwd, lit=None, before=None):
             check_push(sub[1:], ctx, cwd, placed + gargs, send=sub[0] == "send-pack")
     elif sub[:1] == ["obs"]:
         ln = " ".join(["git-obs", *sub[1:]])
-        tool_rules(ln, ctx, cwd)
+        tool_rules(ln, ctx, cwd, own=git_obs_merge(sub[1:], ctx, cwd))
         lsub = lit[i + 1 :] if lit and len(lit) == len(argv) else None
         pr_message("git-obs", sub[1:], lsub, ctx, cwd)
         lobs = lsub and ["git-obs", *lsub]
@@ -8782,35 +8808,133 @@ def trust_touch(name, run, ctx, cwd):
     return None
 
 
-def pin_moves(sub, gargs):
-    """Whether git sub (its options gargs) can move an origin pin: an
-    update-ref of origin's refs (or from stdin), a fetch or pull whose
-    refspec writes them, a remote add, set-url, rename or removal of origin,
-    or a write of remote.origin.* or url.* (git config, or -c)."""
-    pos = [a for a in sub[1:] if a[:1] != "-"]
-    keys = [gargs[k + 1] for k, a in enumerate(gargs[:-1]) if a == "-c"]
-    if sub[:1] == ["config"] and not CONFIG_READS & set(sub[1:]):
-        keys += pos[:1]
-    if any(k.lower().startswith(("remote.origin.", "url.")) for k in keys):
+# The config keys that can repoint origin or what a fetch writes.
+PIN_KEYS = ("remote.", "url.", "include.", "includeif.")
+# git fetch's and pull's options that take the next word.
+FETCH_VALUED = {"--depth", "--deepen", "--shallow-since", "--shallow-exclude"}
+FETCH_VALUED |= {"--upload-pack", "-j", "--jobs", "-o", "--server-option"}
+FETCH_VALUED |= {"--negotiation-tip", "--filter", "--refmap"}
+PIN_TARGET = "refs/remotes/origin/main"
+
+
+def covers_pin(dst):
+    """Whether a refspec destination can write origin's remote-tracking refs:
+    one of them by name (git DWIMs origin/X), or a pattern that reaches them."""
+    d = re.sub(r"/+", "/", dst.lstrip("+"))
+    if PIN_REF_WORD.match(d):
         return True
-    if sub[:1] == ["update-ref"]:
-        return "--stdin" in sub or any(PIN_REF_WORD.match(a) for a in pos)
-    if sub[:1] == ["remote"] and pos[:1]:
-        return pos[0] in ("add", "set-url", "rename", "remove", "rm") and (
-            "origin" in pos[1:3]
-        )
-    if sub[:1] in (["fetch"], ["pull"]):
-        refs = [a.partition("=")[2] if a.startswith("--refmap") else a for a in sub]
-        dsts = [r.partition(":")[2].lstrip("+") for r in refs if ":" in r]
-        return any(PIN_REF_WORD.match(d) for d in dsts)
+    if "*" in d:
+        pre = d.split("*", 1)[0]
+        return PIN_TARGET.startswith(pre) or pre.startswith("refs/remotes/origin/")
+    return False
+
+
+def git_keys(gargs):
+    """The config keys git's -c and --config-env set, lowercased."""
+    out = []
+    for k, a in enumerate(gargs):
+        if a in ("-c", "--config-env") and k + 1 < len(gargs):
+            out.append(gargs[k + 1])
+        elif a.startswith("--config-env="):
+            out.append(a.partition("=")[2])
+    return [o.partition("=")[0].lower() for o in out]
+
+
+def fetch_args(sub):
+    """(source, refspecs, whether it names more) of a git fetch or pull."""
+    pos, more, i = [], False, 1
+    while i < len(sub):
+        a = sub[i]
+        i += 1
+        k = a.partition("=")[0]
+        if a == "--":
+            pos += sub[i:]
+            break
+        if a[:1] == "-":
+            more = more or k in ("--refmap", "--all", "--multiple", "--mirror")
+            more = more or a == "--stdin"
+            if k in FETCH_VALUED and "=" not in a:
+                i += 1
+            continue
+        pos.append(a)
+    return (pos[0] if pos else None), pos[1:], more
+
+
+def pin_moves(sub, gargs, broad=False):
+    """Whether git sub (its options gargs) can move an origin pin: -c or
+    --config-env of a remote.*, url.*, include.* or includeIf.* key; a git
+    config write naming one (or renaming a section to remote.origin); an
+    update-ref of origin's refs or from stdin; a remote write naming origin,
+    or a mirror; a fetch or pull whose refspec or --refmap can write origin's
+    refs; a symbolic-ref or replace naming them. broad (in a trusted
+    checkout): also every git config or remote write, every fetch or pull
+    naming a refspec or a source other than origin, every symbolic-ref and
+    replace, and a push to the repository itself."""
+    pos = [a for a in sub[1:] if a[:1] != "-"]
+    low = [a.lower() for a in sub[1:]]
+    if any(k.startswith(PIN_KEYS) for k in git_keys(gargs)):
+        return True
+    head = sub[:1]
+    if head == ["config"]:
+        if CONFIG_READS & set(sub[1:]):
+            return False
+        if broad or any(a.startswith(PIN_KEYS) for a in low):
+            return True
+        return False
+    if head == ["update-ref"]:
+        refs = [re.sub(r"/+", "/", a) for a in pos]
+        return "--stdin" in sub or any(PIN_REF_WORD.match(a) for a in refs)
+    if head == ["remote"]:
+        if not pos or pos[0] in ("show", "get-url"):
+            return False
+        return broad or "origin" in pos[1:3] or any("mirror" in a for a in low)
+    if head in (["fetch"], ["pull"]):
+        source, refs, more = fetch_args(sub)
+        maps = [a.partition("=")[2] for a in sub if a.startswith("--refmap=")]
+        maps += [sub[k + 1] for k, a in enumerate(sub[:-1]) if a == "--refmap"]
+        dsts = [r.partition(":")[2] for r in refs + maps if ":" in r]
+        if any(covers_pin(d) for d in dsts):
+            return True
+        return broad and (bool(refs) or more or source not in (None, "origin"))
+    if head in (["symbolic-ref"], ["replace"]):
+        return broad or any(PIN_REF_WORD.match(re.sub(r"/+", "/", a)) for a in pos)
+    return False
+
+
+def push_self(sub, cwd, ctx):
+    """Whether a git push writes into a trusted checkout's own repository:
+    to . or a path whose repository is one."""
+    if sub[:1] != ["push"]:
+        return False
+    targets, i = [], 1
+    while i < len(sub):
+        a = sub[i]
+        i += 1
+        if a == "--repo" and i < len(sub):
+            targets.append(sub[i])
+            i += 1
+        elif a.startswith("--repo="):
+            targets.append(a.partition("=")[2])
+        elif a in ("-o", "--push-option", "--receive-pack", "--exec"):
+            i += 1
+        elif a[:1] != "-":
+            targets.append(a)
+            break
+    for t in targets:
+        if t == "." or t[:1] in "/~" or t.startswith("./") or t.startswith("../"):
+            path = resolve(t, cwd)[0] if isinstance(cwd, str) else None
+            gd = repo_gitdir(path) if path else None
+            if gd is None and not ctx.depth or gd in skill_gitdirs(ctx):
+                return True
     return False
 
 
 def pin_git(sub, gargs, ctx, cwd):
-    """A git command that moves a trusted checkout's pin (pin_moves()) in
-    such a checkout -- the working directory, -C, --git-dir or --work-tree;
-    on the agent's own command line also one it cannot place, or any with
-    git config's --global or --system -- or clones, inits or adds a worktree
+    """A git command that moves a trusted checkout's pin: pin_moves(broad)
+    in such a checkout -- the working directory, -C, --git-dir or
+    --work-tree; on the agent's own command line also pin_moves() in one it
+    cannot place, and a --global or --system config write of such a key; a
+    push into such a checkout's repository; or a clone, init or worktree add
     into a trusted location."""
     what = " ".join(["git", *sub[:2]])
     pos = [a for a in sub[1:] if a[:1] != "-"]
@@ -8822,9 +8946,9 @@ def pin_git(sub, gargs, ctx, cwd):
             if trust_word(w, ctx, cwd):
                 block("skill-pin", f"{what} {shown(w)}")
         return
-    if not pin_moves(sub, gargs):
-        return
-    if {"--global", "--system"} & set(sub) and not ctx.depth:
+    if push_self(sub, cwd, ctx):
+        block("skill-pin", f"{what} into a trusted checkout's own repository")
+    if {"--global", "--system"} & set(sub) and pin_moves(sub, gargs) and not ctx.depth:
         block("skill-pin", f"{what}: it sets every checkout's origin")
     places = [cwd]
     for k, a in enumerate(gargs):
@@ -8834,11 +8958,13 @@ def pin_git(sub, gargs, ctx, cwd):
             places.append(resolve(a.partition("=")[2], cwd)[0])
     for d in places:
         gd = repo_gitdir(d)
+        if gd is not None and gd in skill_gitdirs(ctx):
+            if pin_moves(sub, gargs, broad=True):
+                block("skill-pin", f"{what} in {d}")
         # a script's own scratch repositories are often unplaced: there only a
         # trusted checkout refuses
-        if gd is None and not ctx.depth or gd in skill_gitdirs(ctx):
-            where = d if gd else "a checkout the guard cannot place"
-            block("skill-pin", f"{what} in {where}")
+        elif gd is None and not ctx.depth and pin_moves(sub, gargs):
+            block("skill-pin", f"{what} in a checkout the guard cannot place")
 
 
 UNPLACED = "a write the guard cannot place, in a call naming the state directory"

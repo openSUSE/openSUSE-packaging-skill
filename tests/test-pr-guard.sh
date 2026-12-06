@@ -430,14 +430,19 @@ for p in s["prs"]:
         os.makedirs(os.path.join(state, r), exist_ok=True)
         st = {"project": "devel:incgit", "package": r, "verdict": "GREEN", "tree": "0" * 64,
               "files": {r + ".spec": hashlib.md5(text.encode()).hexdigest()}}
-        if p["stamp"] == "pass":
+        if p["stamp"] in ("pass", "nobuild"):
             st["review"] = {"verdict": "PASS"}
+        if p["stamp"] == "pass":
+            st["build"] = {"verdict": "GREEN", "kind": "log"}
         json.dump(st, open(os.path.join(state, r, p["name"] + ".json"), "w"))
     gstub(P["pr"].format(o=O, r=r, n=n), {
         "number": n, "state": "open", "merged": False, "user": {"login": p.get("author", "tester")},
         "head": {"sha": head}, "requested_reviewers": [{"login": x} for x in p.get("requested", [])],
         "base": {"ref": base, "repo": {"full_name": f"{O}/{r}", "default_branch": "main"}}})
-    gstub(P["reviews"].format(o=O, r=r, n=n), p.get("reviews", []))
+    # the reviews page by page, to the empty one
+    gstub(P["reviews"].format(o=O, r=r, n=n, page=1), p.get("reviews", []))
+    gstub(P["reviews"].format(o=O, r=r, n=n, page=2), p.get("reviews2", []))
+    gstub(P["reviews"].format(o=O, r=r, n=n, page=3), [])
     gstub(P["branch"].format(o=O, r=r, b=base), {"name": base, "protected": True,
           "required_approvals": p.get("required", 0)})
 open(os.path.join(scripts, "own-merge.sh"), "w").write(s["script"])
@@ -858,6 +863,18 @@ case_ own-merge-branch          2 merge "it targets leap-16.0, not the default b
 case_ own-merge-reviews-err     2 merge "cannot read its reviews"
 case_ own-merge-push-first      2 merge-sequence "this call also runs git push"
 case_ own-merge-script          2 merge "only the agent's own command merges, never a script"
+# The stamp holds a GREEN build too, as a request file's does; the account and instance
+# are the default ones, the reviews read to their last page; git obs is git-obs.
+case_ own-merge-nobuild         2 merge "the reviewed tree of"
+case_ own-merge-paged           2 merge "maint3 requested changes"
+case_ own-merge-leading-zero    2 merge "names no one literal OWNER/REPO#N"
+case_ own-merge-tea-login       2 merge-tea "a tea PR merge with --login"
+case_ own-merge-tea-remote      2 merge-tea "a tea PR merge with -R"
+case_ own-merge-git-obs-login   2 merge-git-obs "a git-obs PR merge with -G"
+case_ own-merge-git-obs-config  2 merge-git-obs "a git-obs PR merge with --gitea-config"
+case_ own-merge-geectl-instance 2 merge "--instance: an own merge runs under the default login and instance"
+case_ own-merge-git-obs-space   0 - ""
+case_ own-merge-git-obs-space-later 2 merge-git-obs "give --now and no other option"
 
 echo "--- text a command only carries is not a command"
 case_ carried-echo-merge          0 - ""
@@ -1013,6 +1030,14 @@ case_ tea-edit-pool-clone          2 create-tea "a tea PR edit on a pool (or unn
 case_ prog-python-tea-edit-pool    2 create-tea "a tea PR edit on a pool (or unnamed) repository"
 case_ write-script-tea-edit-pool   2 create-tea "a script running a tea PR edit on pool"
 case_ tea-edit-own-devel           0 - ""
+# tea reads --r as -r, with = or a space, before or after the verb: it names the repository.
+for name in tea-create-r-eq tea-create-r-space tea-create-r-before-verb tea-create-r-agit \
+    tea-create-repo-one-dash-eq; do
+  case_ "$name" 2 create-tea "a tea PR create on a pool (or unnamed) repository"
+done
+case_ tea-edit-r-eq                2 create-tea "a tea PR edit on a pool (or unnamed) repository"
+case_ tea-edit-r-space-last        2 create-tea "a tea PR edit on a pool (or unnamed) repository"
+case_ prog-python-tea-create-r     2 create-tea "tea PR create on a pool (or unnamed) repository"
 # tea has no dry run: an option a write verb does not have is refused (one sat waiting
 # on input for 1.5 h), and so is a form that opens tea's prompts.
 case_ tea-create-dry-run           2 tea-flag "create --dry-run: tea has no such option"
@@ -1178,6 +1203,13 @@ cp "$Q/scripts/prose.py" "$Q/scripts/new-tool.py"
 case_ qe-skill-prose-edited 2 retired-osc "use geectl"
 rm "$Q/scripts/new-tool.py"
 case_ qe-skill-osc-command  2 retired-osc "use geectl"
+# A replace ref that makes the pinned commit read as an edited one does not pin the edit.
+printf '# edited\n' >> "$Q/scripts/prose.py"
+git -C "$Q" commit -q -am edited && git -C "$Q" replace "$(git -C "$Q" rev-parse refs/remotes/origin/main)" HEAD
+case_ qe-skill-prose-replaced 2 retired-osc "use geectl"
+git -C "$Q" replace -d "$(git -C "$Q" rev-parse refs/remotes/origin/main)" >/dev/null
+git -C "$Q" reset -q --hard refs/remotes/origin/main
+case_ qe-skill-prose          0 - ""
 case_ canonical-pool-pr   0 - ""                          PR_GUARD_SKILL_DIR="$S"
 case_ canonical-real-pool-pr 0 - ""                       PR_GUARD_SKILL_DIR="$S2"
 case_ canonical-by-path   0 - ""                          PR_GUARD_SKILL_DIR="$S"
@@ -2487,7 +2519,18 @@ for name in pin-update-ref pin-update-ref-short pin-update-ref-stdin pin-update-
   case_ "$name" 2 skill-pin "the skill checkout's pin is set by its real origin; ask the user"
 done
 # A fetch or pull from origin by its own refspecs is how the pin moves.
-for name in pin-fetch-plain pin-fetch-origin pin-pull-ff pin-config-get pin-update-ref-other-repo; do
+# In a trusted checkout every config or remote write, a fetch or pull naming a refspec,
+# a refmap or another source, symbolic-ref, replace, a push into itself and -c or
+# --config-env of a remote, url or include key.
+for name in pin-config-set pin-config-rename-section pin-config-rename-section-sub \
+    pin-config-include pin-config-other-fetch pin-config-any-write pin-remote-mirror \
+    pin-fetch-wild-remotes pin-fetch-wild-all pin-fetch-double-slash pin-fetch-other-source \
+    pin-fetch-refmap pin-pull-refspec pin-push-self pin-push-path pin-symbolic-ref pin-replace \
+    pin-config-env pin-c-include; do
+  case_ "$name" 2 skill-pin "the skill checkout's pin is set by its real origin; ask the user"
+done
+for name in pin-fetch-plain pin-fetch-origin pin-pull-ff pin-config-get pin-update-ref-other-repo \
+    pin-fetch-prune-origin pin-remote-list; do
   case_ "$name" 0 - ""
 done
 for name in root-ln root-cp root-rsync root-mkdir-parent root-rm-parent root-mv-away \

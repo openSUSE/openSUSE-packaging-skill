@@ -7,7 +7,8 @@ update or merge a pool/ PR outside pool-pr.sh, merge any src.opensuse.org PR
 code or a written script, a merge URL on pool, or elsewhere an API call that does not
 provably only read; gh is not judged) but the user's own devel PR (the agent's own
 tea, immediate git-obs or geectl --no-forward command, alone in its call, in a clone at
-the PR head whose tree gate.sh stamped GREEN with the review's PASS: a PR the account
+the PR head whose tree gate.sh stamped GREEN with the review's PASS and a GREEN
+build, under the default login and instance: a PR the account
 opened, open, onto the default branch of the organisation Factory's devel project
 syncs from, a package autoforward-gate.sh would call ELIGIBLE, no review requested
 or asking for changes, the base branch's required approvals given), push to a branch that heads an open pool
@@ -209,12 +210,13 @@ import sys
 # geectl's login variables, a dump of the environment);
 # the recorder of contributor reviews, by its name alone from PATH; and the words
 # that move a skill checkout's pin or plant one (origin, update-ref, insteadOf,
-# mv, cp, ln, mkdir, rsync, clone, init).
+# mv, cp, ln, mkdir, rsync, clone, init, replace, symbolic-ref, config, remote,
+# fetch, pull).
 PREFILTER = re.compile(
     r"\/|~|\.\.|\x60|\$[{A-Za-z_@*('\x22]|tea\b|git-obs|\bobs\b|src\.opensuse\.org|\bpush\b"
     r"|\b(?:geectl|osc|python[0-9.]*|bash|sh|zsh|dash|ksh|node|perl|source|env|uv|eval|cd|pushd|sleep|rm|find)\b|-delete\b"
     r"|(?:^|[\s;&|(])\.\s|\bsend-pack\b|\btarget-gate\b|\bincoming-review\b"
-    r"|\borigin\b|\bupdate-ref\b|[Ii][Nn][Ss][Tt][Ee][Aa][Dd][Oo][Ff]|\b(?:mv|cp|ln|mkdir|rsync|clone|init)\b"
+    r"|\borigin\b|\bupdate-ref\b|[Ii][Nn][Ss][Tt][Ee][Aa][Dd][Oo][Ff]|\b(?:mv|cp|ln|mkdir|rsync|clone|init|replace|symbolic-ref|config|remote|fetch|pull)\b"
     r"|\bgh\b|credential|secret-tool|netrc|oscrc|[Aa][Ss][Kk][Pp][Aa][Ss][Ss]"
     r"|[Aa]uthorization|\b(?:curl|wget|xhs?|https?)\b"
     r"|\bprintenv\b|GEECTL_|(?:^|[\s;&|(])(?:set|export|declare|typeset|readonly)(?:[ \t]+-[px]+)*[ \t]*(?:$|[;&|)\n])"
