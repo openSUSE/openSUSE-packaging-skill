@@ -13,7 +13,7 @@ read as ordinary instruction documents.
 | `opensuse-packaging` | Updating, building, cleaning, reviewing and submitting an RPM package via `geectl`/OBS or the git workflow on src.opensuse.org; checking whether packages are out of date; triaging a build failure, a decline, or a package's bugs. |
 
 Requirements: `bash`, `python3` (3.11+, standard library only), `geectl`, `curl`. Individual
-helpers use `tea` or `gh` where the task needs them; the agent runs `rpmcrab` over built
+helpers use `gh` where the task needs it; the agent runs `rpmcrab` over built
 packages itself. Three MCP servers are strongly recommended (bugwarden for Bugzilla,
 memory, sequentialthinking); see "MCP servers" under Install.
 

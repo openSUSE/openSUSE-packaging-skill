@@ -50,8 +50,7 @@ for any of these. That is your report to the user. The hook refuses the usual ph
 
 A request description renders as **plain text**: line breaks stay, Markdown and `sr#`
 links do not render. A Gitea PR body renders Markdown, but takes the same brevity, and
-pr-guard lints PR text like SR text, towards any repository (`tea pulls create`,
-`git-obs pr create`): the title is the headline (160 characters at most), the description
+pr-guard lints PR text like SR text, towards any repository: the title is the headline (160 characters at most), the description
 is held to a message's caps (160 characters of prose, `- ` lines of 100, 1000 in all), and
 both are refused for the phrases above, or when the guard cannot read them now.
 
@@ -85,14 +84,12 @@ reply post without asking, so hold it for the user's go: give them the draft fir
 ## Comments: reading them, posting an approved one
 
 Reading a thread never needs the user's go — `geectl request list-comments` (OBS),
-`tea comments list` / `tea pulls review-comments` (Gitea), or `geectl pull-request comments`
-(either — a GET); forms in `references/geectl-usage.md` and `references/git-workflow.md` "Gitea CLI — tea 0.15.1 cheat sheet".
-
-`tea comments` with no subcommand **adds** a comment, whatever flag follows (there is no
-`--issue`), so pr-guard asks before it and names the read above.
+`geectl pull-request comments` (either — a GET); forms in `references/geectl-usage.md` and
+`references/git-workflow.md` "Gitea through geectl — cheat sheet". A reviewer's inline
+review threads have no geectl read: ask the user what they say.
 
 **Once the user has approved the exact text, post it yourself** on your own request or PR:
-pr-guard lets the plain form through — `geectl request add-comment` or `tea comments`, the command alone
+pr-guard lets the plain form through — `geectl request add-comment` or `geectl pull-request comment`, the command alone
 in the call, with the text inline on one line (no `$`, backslash or backtick) or, for several
 lines, as the one word `"$(cat FILE)"`, FILE written in an earlier call.
 
@@ -104,7 +101,7 @@ accepting, declining"). Write the stamp's `comment` field to FILE in one call
 
 Any other item or form needs the user's go: the guard asks, and the user answers the
 harness's prompt. The opencode plugins refuse every ask: report it as waiting for the user's
-go, with no geectl or tea command for them to run.
+go, with no geectl command for them to run.
 
 ## Comments: what OBS renders
 

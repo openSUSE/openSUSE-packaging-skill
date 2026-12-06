@@ -12,7 +12,7 @@ The mechanical gates run before you and are assumed green (`scripts/gate.sh` —
 
 **Paths below are relative to the skill root** — the directory that holds `SKILL.md` (`.../skills/opensuse-packaging/`). Your cwd is the package checkout, so prefix every `scripts/…` and `references/…` path with that root. Run each script by that absolute path, `<skill>/scripts/gate.sh` — never a `scripts/` in the package checkout, and never a `.sh` through `python3`; a brief that names no root means `~/.claude/skills/opensuse-packaging` or `~/.agents/skills/opensuse-packaging`, whichever holds `SKILL.md` — never search the file system for it. **Local scratch** — clones, unpacked sources, logs, your full report — goes under `/var/tmp`, never in the home directory.
 
-**Read four sections before you start — the changelog rules, the usage of the scripts you re-run and how to call geectl, tea and git-obs — and no whole reference file:**
+**Read four sections before you start — the changelog rules, the usage of the scripts you re-run and how to call geectl and git-obs — and no whole reference file:**
 
 ```
 <skill>/scripts/refsection.py changelog-rules.md "Changelog (`*.changes`)"

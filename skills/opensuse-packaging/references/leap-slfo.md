@@ -77,14 +77,14 @@ scripts/sr-status.py --pr pool/<pkg>#<n>             # done = exit 0; 1 red, 3 p
   on GREEN it deletes that fork branch and package, on red it keeps them for `geectl build build-log`. Run the remote gates of one package for 16.0 and 16.1 one after the other: each repoints that package.
 - **Refused before anything is built:** a dirty worktree (ignored and untracked files count — the build copies them), a detached HEAD, unsmudged LFS files, a clone under `/tmp`, HEAD not on top of `origin/<base>`, HEAD carrying two of your open PRs, an `slfo-*` or `factory` base.
 - **Never merge a pool PR, not even your own, and never push to a PR's head by hand**: the reviewers' approval merges it, and `pool-pr.sh` is the only thing that moves a head. A red or stale PR build is yours to act on — fix the tree, then this order again. Stale at the head usually means a hand-made `products/PackageHub` PR pins the old commit and does not follow pushes: report it to the user, don't push around it.
-- With `scripts/pr-guard.py` wired into the harness, the other routes — a direct `tea pr create` on pool, any pool PR merge (of a src.opensuse.org PR only your own devel PR passes: `references/git-workflow.md` "Merging your own devel PR"), a push onto a pool PR's head, a hand-written stamp, an emulated `geectl local-build build` — are refused before they run.
+- With `scripts/pr-guard.py` wired into the harness, the other routes — a pool PR opened by hand (a `pull-request submit` naming a pool repository), any pool PR merge (of a src.opensuse.org PR only your own devel PR passes: `references/git-workflow.md` "Merging your own devel PR"), a push onto a pool PR's head, a hand-written stamp, an emulated `geectl local-build build` — are refused before they run.
 
 #### Wrong forms
 
 Each was run by an agent on a live pool PR.
 
-- `git push --no-verify fork <branch>` then `tea pr create --repo pool/<pkg>`, for a tree never built against the base → `pool-pr.sh`, which refuses without a GREEN + PASS stamp for that tree.
-- `tea pr merge --repo pool/<pkg> <n>` on your own Leap PR → never: wait for the reviewers.
+- `git push --no-verify fork <branch>` then the pool PR opened by hand, for a tree never built against the base → `pool-pr.sh`, which refuses without a GREEN + PASS stamp for that tree.
+- A merge of your own Leap PR → never: wait for the reviewers.
 
 ## 4. New-to-Leap packages are NOT self-service
 
