@@ -24,7 +24,9 @@
 #                validate` and changes-patches, default 1); a header or order
 #                finding (V5) validate makes in an older entry, or a file-level or
 #                end-of-file one a run over the target's files (read from OBS)
-#                has too, is printed as pre-existing, not judged
+#                has too, is printed as pre-existing, not judged; so is an
+#                .obscpio/.obsinfo V7 that run has for the previous Version's
+#                file name (an obs_scm bump renames the archive)
 #                (so is an older entry that differs from the target's
 #                only by blank lines trimmed at the end of the file and
 #                malformed headers of old entries repaired, as
@@ -175,6 +177,7 @@ ENVCMD=/usr/bin/env TIMEOUTCMD=/usr/bin/timeout
 read -r -d '' PY <<'PYEOF'
 import calendar
 import difflib
+import glob
 import hashlib
 import json
 import os
@@ -2191,6 +2194,27 @@ def oldentries(out, entries, baseout="", basedir="", guard=""):
             return False
         return r.returncode == 0 and ": header repaired: " in r.stdout
 
+    def version(d):
+        for spec in sorted(glob.glob(os.path.join(d, "*.spec"))):
+            try:
+                m = re.search(r"^Version:\s*(\S+)", open(spec, encoding="utf-8", errors="replace").read(), re.M)
+            except OSError:
+                return None
+            if m:
+                return m.group(1)
+        return None
+
+    def renamed(f):
+        # An obs_scm bump renames its archive: the base's same V7 for the file
+        # under the previous version's name. That name, else None.
+        name, line, rule, msg = f
+        new, was = version("."), basedir and version(basedir)
+        if rule != "V7" or not name.endswith((".obscpio", ".obsinfo")) or not new or not was or new == was \
+                or new not in name:
+            return None
+        oldname = name.replace(new, was)
+        return oldname if (oldname, line, rule, msg) in base else None
+
     bounds, old, judged = {}, [], []
     for f in found:
         name, line, rule, msg = f
@@ -2218,6 +2242,8 @@ def oldentries(out, entries, baseout="", basedir="", guard=""):
                 judged.append(f)
         elif f in base and rule != "V2":
             old.append(("also on the base", f))
+        elif renamed(f):
+            old.append(("also on the base, as %s" % renamed(f), f))
         else:
             judged.append(f)
     for why, f in old:

@@ -347,7 +347,9 @@ Usage: gate.sh [DIR] [--entries N] [--amend-top AUTHOR] [--squash-mine AUTHOR] [
                validate` and changes-patches, default 1); a header or order
                finding (V5) validate makes in an older entry, or a file-level or
                end-of-file one a run over the target's files (read from OBS)
-               has too, is printed as pre-existing, not judged
+               has too, is printed as pre-existing, not judged; so is an
+               .obscpio/.obsinfo V7 that run has for the previous Version's
+               file name (an obs_scm bump renames the archive)
                (so is an older entry that differs from the target's
                only by blank lines trimmed at the end of the file and
                malformed headers of old entries repaired, as
