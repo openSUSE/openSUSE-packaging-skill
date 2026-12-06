@@ -163,7 +163,7 @@ that is no stamp, removes nothing (exit 5). `--show` and `--record` prune first.
   the stamp's, and checks nothing else; any other text asks. On a request:
   `jq -r .comment <stamp> > FILE` in one call, then in the next
   `geectl request add-comment --comment "$(cat FILE)" <id> --live`. On a devel PR, as the only command,
-  `tea comment --login src.opensuse.org --repo <owner>/<repo> <N> "$(cat FILE)"`. Mechanics:
+  `geectl pull-request comment gitea:<owner>/<repo>#<N> --comment "$(cat FILE)" --live`. Mechanics:
   `references/request-text.md` "Comments: reading them, posting an approved one".
 - An accept or approve without a PASS or FIXABLE stamp of what the item holds now is refused
   (no stamp: "review it first"). With one, pr-guard asks for the user's go, showing the

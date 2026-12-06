@@ -21,7 +21,7 @@ metadata, other distributions' spec files. Its security properties follow from t
   the policy; `scripts/_sanitize.py` is the mechanism, stripping terminal escapes and
   Unicode-smuggling characters so that what a human sees and what the model receives are
   the same characters.
-- **No credentials are read or transmitted by the skill.** `geectl`, `tea` and the forge CLIs
+- **No credentials are read or transmitted by the skill.** `geectl` and the forge CLIs
   read their own configuration. Nothing here needs to open a credential file, and nothing
   should put a token into a message, a changelog, a URL or a log line.
 

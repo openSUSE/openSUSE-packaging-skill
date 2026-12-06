@@ -6,7 +6,7 @@ openSUSE is migrating package sources from classic OBS checkouts to **Git on `sr
 
 ## Repo topology on src.opensuse.org
 
-- `pool/<pkg>` — the canonical package repo (the source of truth, shared across products). Marked **`source`** in `tea repos search --login <login>`. Default branch is usually **`factory`**. **Do NOT target PRs here.**
+- `pool/<pkg>` — the canonical package repo (the source of truth, shared across products). The source of the fork network: `geectl gitea repo-get pool <pkg>` shows no `parent`. Default branch is usually **`factory`**. **Do NOT target PRs here.**
 - `<devel-project>/<pkg>` (e.g. `devel-factory/hwdata`, `network:messaging:xmpp/libstrophe`) — the devel-project repo, a **`fork`** of pool in Gitea's fork network. Default branch is usually **`main`**. **This is the PR target for package changes.**
 - `<youruser>/<pkg>` — your personal fork.
 
@@ -44,8 +44,8 @@ Related git support worth knowing: `geectl maintenance maintained-instances --pa
 
 - **`geectl` is the OBS client**: forking, building and filing all go through it (see `references/geectl-usage.md`).
 - **`git-lfs` is mandatory** — source tarballs are stored in LFS, configured by the repo's `.gitattributes` (`*.gz *.xz *.zst *.bz2 *.tar … filter=lfs`). After `git add`-ing a tarball, confirm it's a pointer with `git cat-file -p :<tarball>` (should print `version https://git-lfs.github.com/spec/v1` + oid + size), **not** the raw binary. The working-tree file stays the real tarball, so `geectl local-build build` still sees real sources.
-- **CLI clients**: `geectl` (OBS work — forking, building, requests), `tea` (Gitea CLI — logins, fork, PR), and `geectl pull-request submit` / the `pull-request` review leaves (PR create/review). Check `tea logins list` for an existing `src.opensuse.org` login before assuming auth is needed. No curl against the API and no token handling: `references/geectl-usage.md` "Tool discipline".
-- **SSH**: clone via `gitea@src.opensuse.org:<owner>/<pkg>.git`; your SSH key must be registered at https://src.opensuse.org/user/settings/keys. First clone may need the host key — `ssh-keyscan src.opensuse.org >> ~/.ssh/known_hosts`. The pool PR scripts (`scripts/pool-pr.sh`, `scripts/target-gate.sh --remote`) push over SSH, LFS objects included, and read the forge through `geectl`'s typed leaves (`pull-request search`, `gitea repo-fork`): they need this key and a geectl Gitea token, and read no token themselves. The user lookup goes through `geectl gitea whoami`; a PR update goes through geectl's pull-request edit leaf, and the PR create through `tea api`, run in the clone so that tea takes the login of its origin, until geectl can open a PR from a pool clone: no git-obs login is needed. Every push goes over SSH ("Push over SSH only" below).
+- **CLI client**: `geectl` for both sides — OBS work (forking, building, requests) and src.opensuse.org's Gitea (its `gitea` leaves for repositories and forks, its `pull-request` leaves for PRs: "Gitea through geectl — cheat sheet" below). `geectl gitea whoami` shows the Gitea login it uses; `geectl config show` whether a token is set. No curl against the API and no token handling: `references/geectl-usage.md` "Tool discipline".
+- **SSH**: clone via `gitea@src.opensuse.org:<owner>/<pkg>.git`; your SSH key must be registered at https://src.opensuse.org/user/settings/keys. First clone may need the host key — `ssh-keyscan src.opensuse.org >> ~/.ssh/known_hosts`. The pool PR scripts (`scripts/pool-pr.sh`, `scripts/target-gate.sh --remote`) push over SSH, LFS objects included, and read the forge through `geectl`'s typed leaves (`pull-request search`, `gitea repo-fork`): they need this key and a geectl Gitea token, and read no token themselves. The user lookup goes through `geectl gitea whoami`, the PR create through `geectl pull-request submit --repo/--head/--base` from the plain clone and an update through `pull-request edit`: no other login is needed. Every push goes over SSH ("Push over SSH only" below).
 
 ## Push over SSH only
 
@@ -56,18 +56,20 @@ Related git support worth knowing: `geectl maintenance maintained-instances --pa
 - **No key, or `Permission denied (publickey)`**: the user's one-time setup (the SSH bullet above). Report it; never fall back to HTTPS.
 - **Never route a token** through a URL, an argument, an environment variable or the shell history, and never advise the user to: a token in a push URL is exactly that.
 
-## Gitea CLI — tea 0.15.1 cheat sheet
+## Gitea through geectl — cheat sheet
 
-Checked against `tea <cmd> --help` of tea 0.15.1. `<login>` is a name from `tea logins list` (it also shows your user name on each forge).
+Checked against `geectl <leaf> --help` of geectl 0.3.3. A PR is named by its handle `gitea:<owner>/<pkg>#<n>`. Every write is a dry run without `--live`: run it once without, read the plan, then the same with `--live`. geectl authenticates with its own src.opensuse.org token; `geectl gitea whoami` shows whose.
 
-- **`--login` and `--repo` belong to each subcommand**, not to `tea` (`tea --login …` is a usage error). Without `--login`, tea takes the login matching the checkout's remote, else its default one; on the wrong instance a lookup fails with *"The target couldn't be found"*, which reads like a missing repo. Pass both, long forms: in `tea pulls edit`, `-r` also means `--add-reviewers`.
-- Fork: `tea repos fork --login <login> --repo <owner>/<pkg>` (`--owner <org>` forks into an organisation).
-- Open a devel-repo PR, non-interactively — every value given, stdin closed: `tea pulls create --login <login> --repo <devel-project>/<pkg> --head <you>:<branch> --base main --title "<title>" --description "<text>" < /dev/null`. **tea has no dry run**: an option tea does not have (`--dry-run` was one) can leave it waiting on input for hours, so pr-guard refuses a tea write verb with any option its `--help` does not list, a create with no options (tea's prompts) and the interactive `tea pulls review`. A `pool/` PR is opened and updated only by `scripts/pool-pr.sh`, never tea (`references/leap-slfo.md` "The pool PR gate — build, review, open, watch").
-- Read a PR with its comments: `tea pulls --comments --login <login> --repo <owner>/<pkg> <n>`.
-- Edit its title or description: `tea pulls edit --login <login> --repo <owner>/<pkg> --title "<title>" --description "<text>" <n>` — not on `pool/`, where pr-guard refuses it as it refuses an API PATCH: `scripts/pool-pr.sh` alone updates a pool PR.
-- Comment on it: `tea comments --login <login> --repo <owner>/<pkg> <n> "<text>"`, or a text of several lines written to FILE in an earlier call: `... <n> "$(cat FILE)"`, the command alone; `tea comments list` with the same options reads them (without `list` it adds one: `references/request-text.md` "Comments: reading them, posting an approved one").
-- Reply inside a reviewer's thread: `tea pulls reply --login <login> --repo <owner>/<pkg> <n> <comment-id> "<text>"`, the id from `tea pulls review-comments`; resolving is in "Responding to a PR review" below.
-- Anything else: the typed `gitea` and `pull-request` leaves of geectl — `geectl gitea raw-file OWNER REPO PATH [--ref REF]` for a file read (a missing file is `NotFound`, never empty content), `geectl gitea commit-statuses OWNER REPO SHA` for a commit's CI states, `geectl gitea repo-get OWNER REPO` (the token owner's permissions included), `geectl pull-request show gitea:OWNER/REPO#N` / `comments` / `diff` / `search --backend gitea --repo OWNER/REPO --state open` for pull requests. There is no generic API command: a read the typed commands do not cover is a missing leaf, not a workaround. Not `tea api`: it exits 0 on a 404, so a failed lookup reads as success.
+- Fork: `geectl gitea repo-fork <owner> <pkg> --live` (`--organization <org>` forks into an organisation).
+- Open a devel-repo PR from a clone, after pushing the branch to your fork: `geectl pull-request submit --repo <devel-project>/<pkg> --head <you>:<branch> --base main --title "<title>" --body "<text>"`, then the same with `--live`. From a git-backed geectl working copy, `--repo` and `--head` may go. A `pool/` PR is opened and updated only by `scripts/pool-pr.sh` (`references/leap-slfo.md` "The pool PR gate — build, review, open, watch").
+- Read a PR: `geectl pull-request show gitea:<owner>/<pkg>#<n>` (metadata, no diff), `geectl pull-request comments gitea:<owner>/<pkg>#<n>` (its comments, oldest first), `geectl pull-request diff gitea:<owner>/<pkg>#<n>`.
+- List PRs: `geectl pull-request search --backend gitea --repo <owner>/<pkg> --state open` (`--creator <you>` for yours).
+- Edit its title or description: `geectl pull-request edit gitea:<owner>/<pkg>#<n> --title "<title>" --body "<text>" --live` — not on `pool/`: `scripts/pool-pr.sh` alone updates a pool PR.
+- Comment on it: `geectl pull-request comment gitea:<owner>/<pkg>#<n> --comment "<text>" --live`, or a text of several lines written to FILE in an earlier call: `--comment "$(cat FILE)"`, the command alone (`references/request-text.md` "Comments: reading them, posting an approved one").
+- Close your own PR: `geectl pull-request withdraw gitea:<owner>/<pkg>#<n> --comment "<why>" --live`; `reopen` reopens it. `decline` closes someone else's: only on the user's go (`references/incoming-review.md`).
+- Find a repository: `geectl gitea repo-search <keyword>`; `geectl gitea repo-get <owner> <repo>` shows its parent and the token owner's permissions.
+- Anything else: the typed `gitea` and `pull-request` leaves of geectl — `geectl gitea raw-file OWNER REPO PATH [--ref REF]` for a file read (a missing file is `NotFound`, never empty content), `geectl gitea commit-statuses OWNER REPO SHA` for a commit's CI states. There is no generic API command: a read the typed commands do not cover is a missing leaf, not a workaround.
+- **No geectl leaf — the user's step:** reading a reviewer's inline review comments, replying inside their thread and resolving it ("Responding to a PR review" below), and any Gitea other than src.opensuse.org (Codeberg: "Upstreaming patches" below). Hand the user what the step needs — the PR, the thread, the text — and go on once they say it is done; never fall back to curl or a token.
 
 ## Command mapping (classic checkout → git workflow)
 
@@ -86,7 +88,7 @@ Checked against `tea <cmd> --help` of tea 0.15.1. `<login>` is a name from `tea 
 Two ways, and the difference matters:
 
 - **`geectl branch create --project <devel-project> --package <pkg> --live`** (recommended) — branches a git-backed package in one step: the Gitea fork (`<youruser>/<pkg>`) plus the OBS fork into a test project (`home:<you>:branches:<devel-project>`) with the source project's repositories. Use this when you want OBS to build your changes before/without a PR. The two steps separately are `geectl gitea repo-fork <owner> <pkg> --live` + `geectl branch branch-package --project <devel-project> --package <pkg> --live` (the OBS-only branch, for when the Gitea fork already exists).
-- **`tea repos fork --login <login> --repo <owner>/<pkg>`** (or `geectl gitea repo-fork <owner> <pkg> --live`) — Gitea-only fork, **no** OBS build branch. Sufficient when you'll rely on a local `geectl local-build build` plus the post-PR autogits bot build (below). Lighter weight; no OBS home project left behind to clean up.
+- **`geectl gitea repo-fork <owner> <pkg> --live`** — Gitea-only fork, **no** OBS build branch. Sufficient when you'll rely on a local `geectl local-build build` plus the post-PR autogits bot build (below). Lighter weight; no OBS home project left behind to clean up.
 
 ## Local build in a git checkout — the gotchas
 
@@ -102,19 +104,16 @@ Two ways, and the difference matters:
 Contributors send **pull requests on Gitea**, not OBS submit requests. **Target the devel-project repo** (`<devel-project>/<pkg>`, base branch `main`) — never `pool`:
 
 ```
-# after git commit + git push to your fork:
+# after git commit + git push to your fork, in a git-backed working copy:
 geectl pull-request submit --base main --title "..." --body "..."         # dry run: check the plan
 geectl pull-request submit --base main --title "..." --body "..." --live  # files it
-# or tea (no dry run; every value given, stdin closed):
-#   tea pulls create --login <login> --repo <devel-project>/<pkg> --head <youruser>:<branch> --base main --title "..." --description "..." < /dev/null
-# or the Gitea web UI.
+# from a plain clone, name the repository and the head:
+#   geectl pull-request submit --repo <devel-project>/<pkg> --head <youruser>:<branch> --base main --title "..." --body "..." [--live]
 ```
 
 On PR opening, `geectl gitea build-comment --project <test-project> --package <pkg> gitea:<owner>/<repo>#<N> --live` posts the build-link comment on the Gitea PR (the OBS build results for the test project and package, as a link plus a one-line per-instance summary) — posted once, on opening; there is no polling, no live update, and no edit. An OBS handle is refused (the build link belongs on the Gitea PR).
 
 The description follows the SR message rule: `references/request-text.md` "SR and PR messages".
-
-If `tea` fails to read a fresh checkout (`core.repositoryformatversion does not support extension: objectformat`, seen with older builds), run it from outside the checkout with `--login` and `--repo` spelled out, or use `geectl pull-request submit --base main --title "..." --body "..."` (dry run), then the same with `--live`. Never fall back to curl with a token taken from the tea config; `geectl pull-request submit` covers what `tea` cannot file.
 
 ## Merging your own devel PR
 
@@ -125,9 +124,9 @@ The bot merges a devel PR: a maintainer's own on a successful build, anyone else
 - you maintain the package and `scripts/autoforward-gate.sh` would call it ELIGIBLE: no reviewer role, no `workflow.config` `Reviewers` ("Forwarding to Factory" below);
 - no review is requested from anyone, nobody's last review asks for changes, and the base branch's protection has the approvals it requires (official ones by someone else, not stale or dismissed);
 - the call runs in your clone at the PR head (`HEAD` is the head, `git status` shows no change, no index flag hides one), and a `scripts/gate.sh` stamp with the change review's PASS and a GREEN build has exactly the files the clone tracks, with their md5 — gate.sh stamps a git working copy that names its project and package in git config `geectl.project` / `geectl.package`;
-- the merge is the agent's own command, alone in its call, under the default login and instance (no tea `--login`/`--remote`, git-obs `-G`/`--gitea-config` or geectl `--instance`): a push or commit beside it could move the head first. Nothing pins the head the tools merge, so a push still running from an earlier call can move it after the check: let none run.
+- the merge is the agent's own command, alone in its call, under the default login and instance (no git-obs `-G`/`--gitea-config` or geectl `--instance`): a push or commit beside it could move the head first. Nothing pins the head the tools merge, so a push still running from an earlier call can move it after the check: let none run.
 
-The form: `geectl pull-request merge gitea:<owner>/<repo>#<N> --no-forward --live`. Without `--no-forward` geectl forwards the merged PR itself, which pr-guard refuses: the forward is a request of its own. The merge leaves of tea and git-obs pass the same checks (git-obs only as an immediate merge: otherwise it schedules the merge for whatever head the PR has once its checks pass), but the deny lists in `contrib/harness/` still refuse them. Once merged and synced, the Factory forward follows as for an accepted OBS devel request: "Forwarding to Factory" below.
+The form: `geectl pull-request merge gitea:<owner>/<repo>#<N> --no-forward --live`. Without `--no-forward` geectl forwards the merged PR itself, which pr-guard refuses: the forward is a request of its own. git-obs's merge passes the same checks (only as an immediate merge: otherwise it schedules the merge for whatever head the PR has once its checks pass), but the deny lists in `contrib/harness/` still refuse them. Once merged and synced, the Factory forward follows as for an accepted OBS devel request: "Forwarding to Factory" below.
 
 ## Forwarding to Factory
 
@@ -151,7 +150,7 @@ run `scripts/gate.sh`, let the changes review record its `--review`, add `--obs-
 - **`git push --no-verify` skips the hook that uploads LFS objects**, so only the pointer arrives: the reviewer sees a file "not uploaded to LFS" and OBS fails with *"Unable to find source for object …"*. After any such push of an LFS-tracked file, push exactly the objects of the pushed commit, unpiped, against the SSH remote: `git lfs push --object-id <remote> $(git lfs ls-files -l | awk '{print $1}')`. Not `--all`: it walks the whole history and dies on objects long pruned from old branches (`references/leap-slfo.md` "LFS gotchas"). A pointer-only push that is not your own PR head — someone else's branch, a shared one — is not yours to repair: tell its owner, or open a PR that carries the object.
 - **Prove it from a fresh clone of the branch** (under `/var/tmp`, not in the checkout): `git lfs ls-files` must mark the file `*` (full object), not `-` (pointer only), and `git lfs fsck` must pass. A `raw/` URL returns the pointer and proves nothing.
 - **Uploading LFS objects alone does not trigger the OBS sync, and force-pushing the same sha is a no-op.** To make OBS or the PR bot pick the objects up, amend the commit (a new sha) and `git push --force-with-lease` — only onto your own PR head branch (your fork's feature branch), never a shared one (`factory`, `leap-*`, `main`); never an empty commit, which stays in the package history. A Leap pool PR's head moves only through `scripts/pool-pr.sh`.
-- **Answer the reviewer inside their thread** (`tea pulls reply`, "Gitea CLI — tea 0.15.1 cheat sheet"), and apply the same fix to every sibling PR or SR carrying that file — both Leap branches, the Factory SR.
+- **Have the reviewer answered inside their thread** (the user's step: "Responding to a PR review" below), and apply the same fix to every sibling PR or SR carrying that file — both Leap branches, the Factory SR.
 
 What happens after the PR opens:
 - The **`autogits-devel` bot** automatically opens a second PR against the project's `_ObsPrj` repo.
@@ -167,37 +166,25 @@ Before submitting, confirm the merge actually synced into OBS — `geectl remote
 
 **Skip `geectl build results` before the forward for git-tracked packages.** When the package lives in a git-based devel project (the Git packaging workflow), build verification is the PR/autogits bot's job — it already built the change and posted results on the Gitea PR before it merged. Polling `geectl build results <obs-devel-project> --package <pkg>` before filing the forward is therefore the wrong check for git-tracked packages; skip it and go straight from "merge synced into OBS" to filing the forward. (The pre-forward `geectl build results` poll still applies to **classic-checkout** devel projects, where OBS is the only thing that built your commit.)
 
-## Responding to a PR review — `tea` does what the REST API cannot
+## Responding to a PR review — the reply and the resolve are the user's
 
 A reviewer's **inline review comment** (as opposed to an issue comment) has to be
 replied to and **marked resolved**, or a `REQUEST_CHANGES` review sits there
 blocking the merge even after you've pushed the fix.
 
-**The Gitea REST API has no resolve-conversation endpoint.** Don't hunt for one:
+**No geectl leaf reads, replies to or resolves an inline review thread, and the
+Gitea REST API has no resolve-conversation endpoint.** Don't hunt for one:
 `swagger.v1.json` is `403` to anonymous *and* token requests on
 `src.opensuse.org`, and the web route the browser uses
 (`POST /{owner}/{repo}/pulls/{n}/files/reviews/resolve_conversation`) answers
-**404 to a token** — it is a session+CSRF route, not an API. **`tea` is the
-supported path**, and it wraps calls the plain REST surface doesn't expose:
+**404 to a token** — it is a session+CSRF route, not an API. So:
 
-```
-tea pulls review-comments --repo <org>/<pkg> --login <login> <n>   # id, path, line, body, reviewer, RESOLVER
-tea pulls reply   --repo <org>/<pkg> --login <login> <n> <comment-id> "<text>"
-tea pulls resolve --repo <org>/<pkg> --login <login> <comment-id>   # also: unresolve
-```
-
-- **Always pass `--repo` and `--login` explicitly.** A package checkout that has both an
-  `origin` (base repo) and a `fork` remote gives `tea` two candidates and it can
-  pick the wrong one; naming the slug and the login removes the guess.
-- **Verify** by re-running `review-comments` and confirming the `RESOLVER`
-  column is populated — a resolve that silently no-ops looks identical to
-  success on the command line.
+- Push the fix, then hand the user the thread (file, line, reviewer), the reply
+  text and the commit that addresses it; the user replies and resolves it.
 - Reply *and* resolve. Resolving a change-request with no explanation reads as
   dismissal, and the reviewer still has to diff the branch to see what changed.
-
-(Real case: a `typescript-go` PR whose reviewer objected to installing into the
-shared `/usr/lib/node_modules`; the fix was pushed, then replied to and resolved
-with `tea pulls reply` / `tea pulls resolve`.)
+- A thread left unresolved, or a review that still asks for changes, keeps the
+  merge blocked: ask the user, don't read it as done.
 
 **A reviewer reporting `smudge filter lfs failed` is not automatically your
 bug.** Gitea's LFS content store is shared across a repo and its forks, so a
@@ -259,7 +246,7 @@ Routing AND mechanics live in `references/leap-slfo.md` (single home). One orien
 When a downstream patch is upstream-eligible (see the Patches section in `references/specfile-guidelines.md` for the `PATCH-FIX-UPSTREAM` tag format and the one-issue-one-PR rule), actually open the upstream PR/MR:
 
 - **Actually file the upstream PR/MR when the fix is a genuine upstream bug (e.g. a build-system defect every packager hits), then reference it.** Keep the patch **minimal and faithful** to the one real bug (don't bundle unrelated cleanups), and **verify the bug still exists on the upstream default/development branch** before opening it — sometimes part of your fix is already merged post-release (`gh api repos/<o>/<r>/contents/<path>?ref=<default-branch> --jq .content | base64 -d`), so narrow the patch to only what's still broken. Mechanics via the GitHub API (works without a local clone of a huge repo): `gh repo fork <o>/<r> --clone=false`; `gh repo sync <you>/<r> --branch <default>`; create a branch ref (`gh api -X POST repos/<you>/<r>/git/refs -f ref=refs/heads/<branch> -f sha=<HEAD>`); commit the edited file via `gh api -X PUT repos/<you>/<r>/contents/<path> -f message=… -f content=<base64> -f sha=<filesha> -f branch=<branch>`; `gh pr create --repo <o>/<r> --base <default> --head <you>:<branch>`. **DCO gotcha: the `Signed-off-by:` email must match the commit *author* email** (the API sets the author from your GitHub account's git email) — a mismatch fails the project's DCO check. If they differ, reset the branch ref to HEAD and re-commit with a matching sign-off. Then add the patch downstream as `# PATCH-FIX-UPSTREAM <file> gh#<o>/<r>#<PR> -- <reason>`. (Real case: Mbed-TLS/mbedtls#10777 — `install(FILES …)` → `install(PROGRAMS …)` so the libmbedcrypto compat shared object is installed executable; the DESTDIR half of the original bug was already fixed on `development`, so the MR was narrowed to just the executable-bit fix.)
-- **Non-GitHub upstreams: use the matching forge CLI.** **Codeberg/any Gitea** → `tea` (the same client used for `src.opensuse.org`): check `tea logins list`; if the upstream forge isn't there, *the user* adds it — `tea logins add` without arguments asks interactively (a token with `write:repository`+`write:issue` scopes), so the secret never passes through you. Then `tea repos fork --login <login> --repo <o>/<r>`, push the branch over SSH (the user's key registered on that forge), and `tea pulls create --login <login> --repo <o>/<r> --head <you>:<branch> --base <default>`. **GitLab** → `glab`. Take your fork's user name from `tea logins list` (it may differ from your OBS/codeberg display name). (Real case: dnkl/yambar#497 opened on codeberg via `tea`.)
+- **Non-GitHub upstreams: use the matching forge CLI.** **Codeberg/any other Gitea** → the user's step: geectl reaches only src.opensuse.org's Gitea. Prepare the commit (the patch, a message that follows the upstream's conventions) and the PR title and text, and hand them over; the user forks, pushes and opens the PR, then gives you its number for the `PATCH-FIX-UPSTREAM` reference. **GitLab** → `glab`.
 
 ## AGit workflow (no fork)
 
