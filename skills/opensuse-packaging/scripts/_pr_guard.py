@@ -306,13 +306,30 @@ TEA_SUBS = (
 # A tea or osc invocation in program text, which is refused: the tool with an
 # option or a subcommand after spaces (osc's, any word that is no URL), or as
 # the first element of an argument list (["osc", "-A", url, ...], ['tea'] +
-# [...], execFileSync('tea', [...])) followed by one. A bare word is prose.
+# [...], execFileSync('tea', [...])) followed by one; or a quoted tea with one
+# of its main subcommands later on the line, however the program joins them
+# ("tea" + " pulls merge", t = "tea"; run([t, "pulls", ...])). A bare word is prose.
 NEXT_ARG = r"""["']\s*(?:,\s*[\[(]?|[\])]\s*\+\s*[\[(])\s*[bBrRuUfF]{0,2}["']"""
+TEA_MAIN = r"pulls?|pr|issues?|comments?|api|logins?"
 RETIRED = Rx(
     r"\bosc\b[\"']?[ \t]+[\"']?(?:-[-\w]|[A-Za-z][\w.-]*(?![\w.-]*://))"
     rf"|\btea\b[\"']?[ \t]+[\"']?(?:-[-\w]|(?:{TEA_SUBS})(?![\w.-]))"
     rf"""|["'](?:[^"'\s]*/)?osc{NEXT_ARG}(?:-[-\w]|[A-Za-z])"""
     rf"""|["'](?:[^"'\s]*/)?tea{NEXT_ARG}(?:-[-\w]|(?:{TEA_SUBS})["'])"""
+    rf"""|["'](?:[^"'\s\n]*/)?tea["'][^\n]*?(?<![\w.-])(?:{TEA_MAIN})(?![\w.-])"""
+)
+# The arguments of a command whose name only the shell knows that run as tea's
+# would: past global options, a write or login verb of its PR, issue and login
+# groups, a comment, or an api write or merge.
+OPT_SKIP = r"(?:-\S+(?:\s+[^-\s]\S*)?\s+)*"
+TEA_ARGV = Rx(
+    rf"^{OPT_SKIP}(?:(?:pulls?|pr)\s+{OPT_SKIP}(?:merge|m|create|c|edit|e|close"
+    r"|reopen|open|approve|lgtm|a|reject|review|reply|resolve|unresolve|checkout"
+    rf"|clean)|(?:issues?|i)\s+{OPT_SKIP}(?:create|c|edit|e|close|reopen|open)"
+    r"|logins?\s+(?:helper|git-credential|edit|e|add|delete|default)"
+    r"|comments?(?=\s+\S)"
+    r"|api(?=\s.*(?:/merge\b|(?:-X|--method)[\s=]*(?!GET\b|HEAD\b)\w"
+    r"|(?<![\w-])-[fFd](?![\w-])|--(?:field|Field|data)\b)))(?![\w.-])"
 )
 # geectl's filing leaves that take a target project: a request into
 # openSUSE:Backports:SLE-16.x is refused (scmsync'd from pool). A request
@@ -4461,6 +4478,63 @@ def maintained_requests(ids, ctx, comment=None):
 OWNER_REPO = Rx(r"([A-Za-z0-9][\w.-]*)/([A-Za-z0-9_][\w.+-]*)")
 
 
+def gitea_item(owner, repo, n, ctx, text=None):
+    """Why a comment on src.opensuse.org issue or PR owner/repo#n needs the
+    user's go; empty when this account opened it, or maintains the repository
+    (its project's _maintainership.json) and the item's incoming review
+    recorded this comment, text (stamped_comment()). Someone else's on pool
+    always asks, after the maintainer check of Factory's devel project."""
+    user = obs_user(ctx)
+    if not user:
+        return "the account is unknown (geectl config show failed)"
+    ok, item = gitea_get(f"repos/{owner}/{repo}/issues/{n}", ctx)
+    if not ok:
+        return f"cannot read {item}"
+    if not isinstance(item, dict):
+        return f"{owner}/{repo}#{n} does not exist"
+    # Gitea matches owner and name in any case: judge the canonical ones.
+    full = (item.get("repository") or {}).get("full_name") or ""
+    if full.lower() != f"{owner}/{repo}".lower() or not OWNER_REPO.fullmatch(full):
+        return f"cannot tell which repository {owner}/{repo}#{n} is in"
+    owner, repo = full.split("/")
+    poster = item.get("user")
+    login = poster.get("login") if isinstance(poster, dict) else None
+    if login == user:
+        return ""
+    if owner == "pool":
+        ok, meta = obs_get(f"/source/openSUSE:Factory/{repo}/_meta", ctx)
+        root = xml_root(meta) if ok and meta else None
+        dev = root.find("devel") if root is not None else None
+        if dev is None or not dev.get("project"):
+            return f"pool/{repo} has no Factory devel project to read"
+        ok, why = maintains(dev.get("project"), dev.get("package") or repo, ctx)
+        if not ok:
+            return f"pool/{repo}: {why}"
+        return f"pool/{repo}#{n} was opened by {login or 'no one named'}"
+    ok, maints = git_maintainers(owner, "_ObsPrj", repo, ctx)
+    if not ok:
+        return maints
+    if user not in maints:
+        return (
+            f"{owner}/{repo} is maintained by {', '.join(sorted(maints)) or 'nobody'}"
+        )
+    return stamped_comment(
+        "gitea", f"{owner}/{repo}#{n}", login or "no one named", text
+    )
+
+
+def lone_command(ctx):
+    """Whether the call is one geectl command and nothing else: no other
+    command, wrapper, pipe or redirection."""
+    items = list(commands(arrays(tokenize(ctx.command or ""))))
+    return (
+        len(items) == 1
+        and isinstance(items[0][0], list)
+        and items[0][0][:1] == ["geectl"]
+        and not items[0][1]
+    )
+
+
 def gitea_get(path, ctx, raw=False):
     """(True, data) for an anonymous src.opensuse.org API GET of path (raw: its
     text, not parsed as JSON), (True, None) for a 404, (False, what failed)
@@ -4691,6 +4765,17 @@ def comment_rules(name, run, ctx, cwd, lit=None):
                         if why:
                             ask(ctx, "comment", f"geectl pull-request comment: {why}")
                             continue
+                    m = re.fullmatch(r"gitea:([^/]+)/([^#]+)#(\d+)", ref or "")
+                    if m:
+                        why = (
+                            gitea_item(*m.groups(), ctx, text)
+                            if ctx.depth == 0 and lone_command(ctx)
+                            else "it is not one geectl command alone"
+                        )
+                        if not why:
+                            continue
+                        ask(ctx, "comment", f"geectl pull-request comment: {why}")
+                        continue
                     ask(ctx, "comment", "geectl pull-request comment")
         return
     if name != "git-obs":
@@ -7668,6 +7753,8 @@ def guess(run, ctx, cwd, own=False):
             and re.search(rx, run[0])
             or any(os.path.basename(h) == t for h in held or ())
         ]
+        if "tea" not in retired and TEA_ARGV.match(" ".join(rest)):
+            retired.append("tea")
         if geectl:
             geectl_request_args(["geectl", *rest], ctx, cwd)
             geectl_message(["geectl", *rest], None, ctx, cwd)

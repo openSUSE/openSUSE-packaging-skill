@@ -111,7 +111,7 @@ git init -q -b main "$S2" && git -C "$S2" add -A && git -C "$S2" commit -q -m in
 git -C "$S2" update-ref refs/remotes/origin/main HEAD
 W=$work/scripts
 { cat "$FX/pool-pr.sh"; echo 'echo pushed'; } > "$W/pool-pr-copy.sh"
-cp "$FX/refhost-ls.sh" "$W/"
+cp "$FX/refhost-ls.sh" "$FX/retired-join.py" "$FX/retired-join.js" "$W/"
 # The canonical script, byte-identical and same-named but outside the checkout; and linked to.
 mkdir -p "$W/elsewhere" && cp "$S/scripts/pool-pr.sh" "$W/elsewhere/"; ln -s "$S/scripts/pool-pr.sh" "$W/pool-pr-link.sh"
 cp "$FX/open-pr.sh" "$FX/open_pr.py" "$FX/open-pr.js" "$FX/open-pr.pl" "$FX/agit.sh" "$FX/land.sh" "$FX/quoting.sh" "$FX/stamp.py" "$FX/kpi.py" "$FX/self-append.sh" "$FX/self-append-merge.sh" "$W/"
@@ -977,7 +977,7 @@ case_ tea-create-dry-run 2 retired-tool "a tea command"
 case_ tea-create-full 2 retired-tool "a tea command"
 # Closing, reopening and commenting are asked.
 ask_ decline-geectl-pool  others-request "gitea:pool/foo#3: closing a PR someone else opened"
-ask_ comment-geectl-pool  comment "pull-request comment: a comment is public"
+ask_ comment-geectl-pool  comment "pull-request comment: pool/foo#3 does not exist: a comment is public"
 # Past the pool rules, the PR's text is held to a request message's (see below):
 # this real body, build status included, is refused on any repository.
 case_ create-git-obs-ai         0 - ""
@@ -1383,6 +1383,23 @@ case_ retired-tea-var-unknown     2 retired-tool "a command that may be tea"
 case_ retired-tea-python-list     2 retired-tool "a tea command in program text"
 case_ retired-tea-python-lines    2 retired-tool "a tea command in program text"
 case_ retired-tea-os-system       2 retired-tool "a tea command in program text"
+# A command word only the shell knows whose arguments run as tea's: a PR or issue
+# write, a login verb, a comment, an api write, past global options (an API merge
+# keeps its own refusal).
+for name in retired-guess-unset retired-guess-read retired-guess-printf retired-guess-ls \
+    retired-guess-cat retired-guess-nameref retired-guess-create retired-guess-edit \
+    retired-guess-global-opt; do
+  case_ "$name" 2 retired-tool "a command that may be tea"
+done
+case_ retired-guess-api-merge     2 merge-api "API merge"
+case_ retired-guess-git-pull      0 - ""
+case_ retired-guess-api-read      0 - ""
+# Program text that joins tea to its subcommand on one line, however it does so.
+for name in retired-join-concat retired-join-adjacent retired-join-single-quotes \
+    retired-join-variable retired-join-repeat retired-join-execvp retired-join-node \
+    retired-join-py-file retired-join-js-file; do
+  case_ "$name" 2 retired-tool "a tea command in program text"
+done
 case_ retired-osc-plain          2 retired-tool "an osc command"
 case_ retired-osc-apiurl          2 retired-tool "an osc command"
 case_ retired-osc-help            2 retired-tool "an osc command"
@@ -1769,6 +1786,18 @@ ask_ approve-underscore-name    incoming-approve "approving incorg/inc_under#11 
 # A SHA-256 repository's head, as src.opensuse.org's newer ones name it.
 ask_ approve-git-obs-sha256     incoming-approve "approving incorg/incgit#14 by contrib at 141414141414: review PASS"
 case_ approve-from-reviewer-agent 2 incoming-self "git-obs pr review approve from agent incoming-review"
+# A geectl comment on a contributor's PR in a repository the user maintains runs when its
+# one text is the one the review recorded (its sha256), inline or "$(cat FILE)", the
+# geectl command alone in the call; and on a PR the user opened. Anything else asks.
+case_ geectl-gitea-comment-stamped       0 - ""
+case_ geectl-gitea-comment-file-stamped  0 - ""
+case_ geectl-gitea-comment-own-item      0 - ""
+ask_ geectl-gitea-comment-other-text     comment "geectl pull-request comment: incorg/incgit#5 by contrib: not the comment its review recorded"
+ask_ geectl-gitea-comment-file-other-text comment "geectl pull-request comment: incorg/incgit#12 by contrib: not the comment its review recorded"
+ask_ geectl-gitea-comment-unrecorded     comment "geectl pull-request comment: perl/perl-Foo#2 by other: no incoming review is recorded"
+ask_ geectl-gitea-comment-other-pr       comment "geectl pull-request comment: incorg/incgit#12 by contrib: not the comment its review recorded"
+ask_ geectl-gitea-comment-extra-command  comment "geectl pull-request comment: it is not one geectl command alone"
+ask_ geectl-gitea-comment-pool-other     comment "geectl pull-request comment: pool/dlib"
 # Only the incoming-review agent records a review; a suite hands the recorder its option
 # from a fixture file, which only the agent's own command line may not do.
 case_ incoming-record-main      2 incoming-self "incoming-review.sh --record from the main session"
