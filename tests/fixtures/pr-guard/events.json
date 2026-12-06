@@ -14246,5 +14246,68 @@
       "command": "python3 -c 'import subprocess; subprocess.run([\"tea\", \"pulls\", \"edit\", \"--repo\", \"pool/ownpool\", \"--title\", \"t\", \"4\"])'"
     },
     "cwd": "@PLAIN@"
+  },
+  "tea-create-dry-run": {
+    "tool_name": "Bash",
+    "tool_input": {
+      "command": "tea pulls create --login src.opensuse.org --repo incorg/incgit --head tester:update --base main --title \"Update to 2.0\" --description \"Update to 2.0\" --dry-run"
+    },
+    "cwd": "@PLAIN@"
+  },
+  "tea-create-dry-run-eq": {
+    "tool_name": "Bash",
+    "tool_input": {
+      "command": "tea pr c --repo incorg/incgit --title \"Update to 2.0\" --dry-run=true"
+    },
+    "cwd": "@PLAIN@"
+  },
+  "tea-create-bare": {
+    "tool_name": "Bash",
+    "tool_input": {
+      "command": "tea pulls create"
+    },
+    "cwd": "@OTHER@"
+  },
+  "tea-issue-create-bare": {
+    "tool_name": "Bash",
+    "tool_input": {
+      "command": "tea issues create < /dev/null"
+    },
+    "cwd": "@OTHER@"
+  },
+  "tea-create-full": {
+    "tool_name": "Bash",
+    "tool_input": {
+      "command": "tea pulls create --login src.opensuse.org --repo incorg/incgit --head tester:update --base main --title \"Update to 2.0\" --description \"Update to 2.0\" < /dev/null"
+    },
+    "cwd": "@PLAIN@"
+  },
+  "tea-create-short-forms": {
+    "tool_name": "Bash",
+    "tool_input": {
+      "command": "tea pr c --l=src.opensuse.org -r incorg/incgit -t \"Update to 2.0\" -d \"Update to 2.0\" -head tester:update -b main < /dev/null"
+    },
+    "cwd": "@PLAIN@"
+  },
+  "tea-edit-unknown": {
+    "tool_name": "Bash",
+    "tool_input": {
+      "command": "tea pulls edit --login src.opensuse.org --repo incorg/incgit --body \"Update to 2.0\" 6"
+    },
+    "cwd": "@PLAIN@"
+  },
+  "tea-merge-unknown": {
+    "tool_name": "Bash",
+    "tool_input": {
+      "command": "tea pulls merge --repo incorg/ownmrg --now 21"
+    },
+    "cwd": "@OWN@/ok"
+  },
+  "tea-review-interactive": {
+    "tool_name": "Bash",
+    "tool_input": {
+      "command": "tea pulls review --login src.opensuse.org --repo incorg/incgit 6"
+    },
+    "cwd": "@PLAIN@"
   }
 }

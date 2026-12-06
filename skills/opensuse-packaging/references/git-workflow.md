@@ -62,7 +62,7 @@ Checked against `tea <cmd> --help` of tea 0.15.1. `<login>` is a name from `tea 
 
 - **`--login` and `--repo` belong to each subcommand**, not to `tea` (`tea --login …` is a usage error). Without `--login`, tea takes the login matching the checkout's remote, else its default one; on the wrong instance a lookup fails with *"The target couldn't be found"*, which reads like a missing repo. Pass both, long forms: in `tea pulls edit`, `-r` also means `--add-reviewers`.
 - Fork: `tea repos fork --login <login> --repo <owner>/<pkg>` (`--owner <org>` forks into an organisation).
-- Open a PR: `tea pulls create --login <login> --repo <owner>/<pkg> --head <you>:<branch> --base main --title "<title>" --description "<text>"`.
+- Open a devel-repo PR, non-interactively — every value given, stdin closed: `tea pulls create --login <login> --repo <devel-project>/<pkg> --head <you>:<branch> --base main --title "<title>" --description "<text>" < /dev/null`. **tea has no dry run**: an option tea does not have (`--dry-run` was one) can leave it waiting on input for hours, so pr-guard refuses a tea write verb with any option its `--help` does not list, a create with no options (tea's prompts) and the interactive `tea pulls review`. A `pool/` PR is opened and updated only by `scripts/pool-pr.sh`, never tea (`references/leap-slfo.md` "The pool PR gate — build, review, open, watch").
 - Read a PR with its comments: `tea pulls --comments --login <login> --repo <owner>/<pkg> <n>`.
 - Edit its title or description: `tea pulls edit --login <login> --repo <owner>/<pkg> --title "<title>" --description "<text>" <n>` — not on `pool/`, where pr-guard refuses it as it refuses an API PATCH: `scripts/pool-pr.sh` alone updates a pool PR.
 - Comment on it: `tea comments --login <login> --repo <owner>/<pkg> <n> "<text>"`, or a text of several lines written to FILE in an earlier call: `... <n> "$(cat FILE)"`, the command alone; `tea comments list` with the same options reads them (without `list` it adds one: `references/request-text.md` "Comments: reading them, posting an approved one").
@@ -105,7 +105,8 @@ Contributors send **pull requests on Gitea**, not OBS submit requests. **Target 
 # after git commit + git push to your fork:
 geectl pull-request submit --base main --title "..." --body "..."         # dry run: check the plan
 geectl pull-request submit --base main --title "..." --body "..." --live  # files it
-# or use tea:  tea pulls create --login <login> --repo <devel-project>/<pkg> --head <youruser>:<branch> --base main
+# or tea (no dry run; every value given, stdin closed):
+#   tea pulls create --login <login> --repo <devel-project>/<pkg> --head <youruser>:<branch> --base main --title "..." --description "..." < /dev/null
 # or the Gitea web UI.
 ```
 
