@@ -14196,5 +14196,55 @@
       "command": "bash @WORK@/own-merge.sh"
     },
     "cwd": "@OWN@/ok"
+  },
+  "tea-edit-pool-own": {
+    "tool_name": "Bash",
+    "tool_input": {
+      "command": "tea pulls edit --login src.opensuse.org --repo pool/ownpool --title \"Update to 2.0\" 4"
+    },
+    "cwd": "@PLAIN@"
+  },
+  "tea-edit-pool-others": {
+    "tool_name": "Bash",
+    "tool_input": {
+      "command": "tea pulls edit --login src.opensuse.org --repo pool/dlib --description \"Update to 2.0\" 9"
+    },
+    "cwd": "@PLAIN@"
+  },
+  "tea-edit-pool-alias": {
+    "tool_name": "Bash",
+    "tool_input": {
+      "command": "tea pr e -r pool/ownpool -t \"Update to 2.0\" 4"
+    },
+    "cwd": "@PLAIN@"
+  },
+  "tea-edit-pool-clone": {
+    "tool_name": "Bash",
+    "tool_input": {
+      "command": "tea pulls edit --title \"Update to 2.0\" 3"
+    },
+    "cwd": "@CLONE@"
+  },
+  "tea-edit-own-devel": {
+    "tool_name": "Bash",
+    "tool_input": {
+      "command": "tea pulls edit --login src.opensuse.org --repo incorg/incgit --description \"Update to 2.0\" 6"
+    },
+    "cwd": "@PLAIN@"
+  },
+  "write-script-tea-edit-pool": {
+    "tool_name": "Write",
+    "tool_input": {
+      "file_path": "@WORK@/edit-pr.sh",
+      "content": "tea pulls edit --repo pool/ownpool --title t 4\n"
+    },
+    "cwd": "@PLAIN@"
+  },
+  "prog-python-tea-edit-pool": {
+    "tool_name": "Bash",
+    "tool_input": {
+      "command": "python3 -c 'import subprocess; subprocess.run([\"tea\", \"pulls\", \"edit\", \"--repo\", \"pool/ownpool\", \"--title\", \"t\", \"4\"])'"
+    },
+    "cwd": "@PLAIN@"
   }
 }
