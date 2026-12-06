@@ -52,7 +52,7 @@ print(lines[-1] if lines else "no error text")' "$gerr")" >&2
 }
 
 if [ -z "$repo" ]; then
-  meta="$(geectl remote project-meta "$prj" 2>"$gerr")" || nolookup "remote project-meta $prj" $?
+  meta="$(geectl remote project-meta "$prj" --format json 2>"$gerr")" || nolookup "remote project-meta $prj" $?
   repo="$(printf '%s' "$meta" | python3 -I -c '
 import sys, json
 try:
@@ -65,7 +65,7 @@ if repos: print(repos[0].get("name", ""))
   [ -n "$repo" ] || { echo "no repository in $prj meta — pass one explicitly" >&2; exit 3; }
 fi
 
-res="$(geectl build results "$prj" --repository "$repo" --arch "$arch" 2>"$gerr")" || nolookup "build results $prj" $?
+res="$(geectl build results "$prj" --repository "$repo" --arch "$arch" --format json 2>"$gerr")" || nolookup "build results $prj" $?
 [ -n "$res" ] || { echo "no build result for $prj $repo/$arch" >&2; exit 3; }
 
 # Parse the JSON results (attribute-order-independent), classify, print, and
@@ -124,7 +124,7 @@ for code, pkg in unknown:
 def geectl_json(cmd):
     """A geectl JSON read, or None when it fails or does not parse."""
     try:
-        out = subprocess.run(["geectl"] + cmd, capture_output=True, text=True,
+        out = subprocess.run(["geectl"] + cmd + ["--format", "json"], capture_output=True, text=True,
                              timeout=30).stdout
         return json.loads(out)
     except (subprocess.TimeoutExpired, OSError, json.JSONDecodeError):

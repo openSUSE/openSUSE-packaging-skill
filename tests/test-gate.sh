@@ -102,6 +102,10 @@ export GEECTL_OBS_USERNAME=jpackager
 mkdir -p "$work/bin" "$work/factory"
 cat > "$work/bin/geectl" <<'EOF'
 #!/bin/bash
+# Every read names its format: a configured default must not change what the script parses.
+_a=(); _f=""; while [ $# -gt 0 ]; do case $1 in --format) _f=$2; [ "$2" = json ] || _a+=("$1" "$2"); shift 2 ;; *) _a+=("$1"); shift ;; esac; done
+[ -n "$_f" ] || { echo "fake geectl: no --format: ${_a[*]}" >&2; exit 99; }
+set -- "${_a[@]}"
 # TARGET_SPEC=v<version>: the target's spec carries that Version
 tspec() { printf 'Name: foo\n'; case ${TARGET_SPEC:-} in v*) printf 'Version: %s\n' "${TARGET_SPEC#v}" ;; esac; }
 case "$1 $2" in
@@ -760,6 +764,10 @@ mkdir -p "$work/obin"
 cat > "$work/obin/geectl" <<'EOF'
 #!/bin/bash
 [ -n "${GEO_LOG:-}" ] && printf '%s\n' "$*" >> "$GEO_LOG"
+# Every read names its format: a configured default must not change what the script parses.
+_a=(); _f=""; while [ $# -gt 0 ]; do case $1 in --format) _f=$2; [ "$2" = json ] || _a+=("$1" "$2"); shift 2 ;; *) _a+=("$1"); shift ;; esac; done
+[ -n "$_f" ] || { echo "fake geectl: no --format: ${_a[*]}" >&2; exit 99; }
+set -- "${_a[@]}"
 case "$1" in
   changelog)
     case "$2" in
@@ -1127,6 +1135,10 @@ P='home:<you>:branches:devel:example'
 mkdir -p "$work/obbin" "$work/ob"
 cat > "$work/obbin/geectl" <<'EOF'
 #!/bin/bash
+# Every read names its format: a configured default must not change what the script parses.
+_a=(); _f=""; while [ $# -gt 0 ]; do case $1 in --format) _f=$2; [ "$2" = json ] || _a+=("$1" "$2"); shift 2 ;; *) _a+=("$1"); shift ;; esac; done
+[ -n "$_f" ] || { echo "fake geectl: no --format: ${_a[*]}" >&2; exit 99; }
+set -- "${_a[@]}"
 P='home:<you>:branches:devel:example'
 SRC=0123456789abcdef0123456789abcdef
 case "$1" in

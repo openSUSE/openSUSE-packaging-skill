@@ -52,7 +52,7 @@ if [ "${1:-}" = --rpms ]; then
 fi
 
 # --- where do build roots live? The local-build cache's build-roots. ----------
-CACHE=$(geectl config show 2>/dev/null | python3 -I -c \
+CACHE=$(geectl config show --format json 2>/dev/null | python3 -I -c \
   'import json,sys; print(json.loads(sys.stdin.read() or "{}").get("build_cache_dir") or "")')
 : "${CACHE:=${XDG_CACHE_HOME:-$HOME/.cache}/geectl}"
 BASE="$CACHE/build-roots"

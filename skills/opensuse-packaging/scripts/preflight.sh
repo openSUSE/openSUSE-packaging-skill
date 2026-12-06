@@ -117,6 +117,7 @@ sanitize() {
 # Sets: G_OUT (stdout), G_404 (0/1). Returns 0 on success or 404, 1 otherwise.
 gapi() {
   local err rc
+  case " $* " in *" --format "*) ;; *) set -- "$@" --format json ;; esac
   G_OUT="$(timeout 30 geectl "$@" 2>"$errf")"; rc=$?
   err="$(cat "$errf" 2>/dev/null || true)"
   G_404=0
@@ -132,7 +133,7 @@ gapi() {
 jout() { if [ "$G_404" = 1 ]; then printf ''; else printf '%s' "$G_OUT"; fi; }
 
 # ---- 1. resolve the devel project (devel-of.sh logic inline) ----------------
-devel="$(timeout 30 geectl remote devel-project "$pkg" --target-project "$target" 2>/dev/null \
+devel="$(timeout 30 geectl remote devel-project "$pkg" --target-project "$target" --format json 2>/dev/null \
   | python3 -I -c 'import json,sys; print(json.load(sys.stdin).get("devel_project") or "")' 2>/dev/null)" || devel=""
 newpkg=0
 if [ -z "$devel" ]; then

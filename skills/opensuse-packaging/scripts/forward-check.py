@@ -120,6 +120,8 @@ def geectl(*args, text=False):
     A failure, a timeout or an unparseable answer is a Lookup; args[1]
     tells a 404 apart (geectl exits 3 for a missing resource)."""
     t = timeout(TIMEOUT)
+    if "--format" not in args:
+        args += ("--format", "text" if text else "json")
     try:
         r = subprocess.run(["geectl", *args], capture_output=True, text=True, timeout=t)
     except subprocess.TimeoutExpired:

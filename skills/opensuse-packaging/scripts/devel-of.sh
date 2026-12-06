@@ -38,7 +38,7 @@ find=0; args=()
 for a in "$@"; do if [ "$a" = --find ]; then find=1; else args+=("$a"); fi; done
 [ "${#args[@]}" -ge 1 ] || { awk 'NR>1 { if (!/^#/) exit; print }' "$0"; exit 2; }
 pkg="${args[0]}" ; target="${args[1]:-openSUSE:Factory}"
-if ! meta="$(geectl remote package-meta "$target" "$pkg" 2>&1)"; then
+if ! meta="$(geectl remote package-meta "$target" "$pkg" --format json 2>&1)"; then
   if grep -q 'not_found' <<<"$meta"; then
     # A miss by this spelling only: Factory shipped python-Authlib while an SR
     # filed python-authlib anew.
@@ -47,7 +47,7 @@ if ! meta="$(geectl remote package-meta "$target" "$pkg" 2>&1)"; then
     [ -z "$cached" ] || { exec 9> "$cached.lock" && flock 9; } || cached=""
     if [ -n "$cached" ] && [ -f "$cached" ]; then
       list="$(cat "$cached")"
-    elif ! list="$(geectl remote list-packages "$target" 2>&1 | python3 -I -c '
+    elif ! list="$(geectl remote list-packages "$target" --format json 2>&1 | python3 -I -c '
 import sys, json
 try:
     payload = json.load(sys.stdin)
@@ -99,9 +99,9 @@ if [ -n "$devel" ]; then
 fi
 echo "IN $target, no devel project set"
 [ "$find" = 1 ] || exit 4
-accepted="$(geectl request search --target-project "$target" --target-package "$pkg" --type submit --state accepted 2>&1)" \
+accepted="$(geectl request search --target-project "$target" --target-package "$pkg" --type submit --state accepted --format json 2>&1)" \
   || { echo "ERROR: cannot search the accepted requests into $target/$pkg: $(head -n 1 <<<"$accepted")" >&2; exit 5; }
-holders="$(geectl remote search-packages --exact "$pkg" 2>&1)" \
+holders="$(geectl remote search-packages --exact "$pkg" --format json 2>&1)" \
   || { echo "ERROR: cannot search the projects holding $pkg: $(head -n 1 <<<"$holders")" >&2; exit 5; }
 cands="$(python3 -I -c '
 import json, re, sys

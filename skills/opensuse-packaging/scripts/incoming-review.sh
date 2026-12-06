@@ -258,6 +258,8 @@ def geectl(args, text=False, missing_ok=False, empty_ok=False):
     """A geectl read: the parsed JSON payload, or the raw bytes when text.
     missing_ok: a 404 is None; every other failure, and an empty answer
     unless empty_ok, is a Lookup."""
+    if "--format" not in args:
+        args = args + ["--format", "text" if text else "json"]
     rc, out, err = run(["geectl"] + args)
     if rc == 0:
         if not out.strip() and not empty_ok:

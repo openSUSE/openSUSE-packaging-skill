@@ -40,7 +40,10 @@ notfound() {
   printf '%s' '{"error":{"code":"not_found","context":"fake 404"}}' >&2
   exit 3
 }
-f="$FIX/$(printf '%s' "$*" | tr -c 'A-Za-z0-9' '_')"
+# Every read names its format: a configured default must not change what the guard parses.
+case " $* " in *" --format json "*|*" --format text "*) ;; *) echo "fake geectl: no --format: $*" >&2; exit 9 ;; esac
+key="$*"; key="${key/ --format json/}"
+f="$FIX/$(printf '%s' "$key" | tr -c 'A-Za-z0-9' '_')"
 [ -f "$f" ] || notfound "$@"
 [ "$(cat "$f")" = @ERR6 ] && { printf 'error: server error\nremediation: retry\n' >&2; exit 6; }
 cat "$f"

@@ -107,13 +107,13 @@ trap 'rm -rf "$TMP"' EXIT
 
 # No limit on your own set: a capped answer would turn every request past the
 # cap into a RESOLVE line.
-geectl request search --creator "$OBSUSER" --state new --state review \
+geectl request search --creator "$OBSUSER" --state new --state review --format json \
     >"$TMP/obs.json" 2>"$TMP/obs.err"
 OBS_RC=$?
 
 INCOMING_RC=1
 if [ "$NO_INCOMING" = 0 ]; then
-  geectl request search --reviewer "$OBSUSER" --state new --state review \
+  geectl request search --reviewer "$OBSUSER" --state new --state review --format json \
       >"$TMP/incoming.json" 2>"$TMP/incoming.err"
   INCOMING_RC=$?
 fi
@@ -271,7 +271,7 @@ def final_states(ids):
     ids = sorted(ids, key=int)
     reqs = []
     for i in range(0, len(ids), 50):  # 50 ids per call keeps the argv short
-        args = ["geectl", "request", "search"]
+        args = ["geectl", "request", "search", "--format", "json"]
         for rid in ids[i:i + 50]:
             args += ["--request-id", rid]
         try:

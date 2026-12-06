@@ -65,7 +65,7 @@ obs_out="" ; git_out="" ; git_projects=""
 # carry no role are verified one by one against their package meta (the
 # package's own persons, not project-inherited ones).
 if [ "$source_sel" != git ]; then
-  if ! resp="$(geectl remote search-packages-by-person "$user" 2>&1)"; then
+  if ! resp="$(geectl remote search-packages-by-person "$user" --format json 2>&1)"; then
     echo "ERROR: geectl remote search-packages-by-person failed for user '$user':" >&2
     echo "$resp" >&2
     exit 2
@@ -106,7 +106,7 @@ for e in entries:
       printf 'obs\t%s\t%s\n' "$prj" "$pkg"
     elif [ -z "$role" ]; then
       # No role on the entry: the package meta decides (its own persons).
-      if meta="$(geectl remote package-meta "$prj" "$pkg" 2>/dev/null)" && \
+      if meta="$(geectl remote package-meta "$prj" "$pkg" --format json 2>/dev/null)" && \
          python3 -I -c '
 import sys, json
 meta = json.load(sys.stdin)

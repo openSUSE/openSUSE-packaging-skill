@@ -165,6 +165,20 @@ expect "a log without findings: none listed" 0 '(no post-build check findings)' 
 # osc configuration or an osc working-copy directory.
 ! grep -nE 'oscrc|\.osc(/|\b)' "$BS" && pass "no osc configuration or .osc/ read" \
   || fail "build-summary.sh still names an osc configuration or .osc/"
+# A config whose format is text answers config show in text unless the call names JSON.
+cat > "$work/bin/geectl" <<'EOF'
+#!/bin/bash
+[ "$1 $2" = "config show" ] || { echo "fake geectl: unexpected $*" >&2; exit 9; }
+case " $* " in
+  *" --format json "*) printf '{"build_cache_dir": "%s", "format": "text"}\n' "$GCACHE" ;;
+  *) printf 'build_cache_dir: %s (config)\nformat: text (config)\n' "$GCACHE" ;;
+esac
+EOF
+chmod +x "$work/bin/geectl"
+last="$(GCACHE="$work/gcache" PATH="$work/bin:$PATH" bash "$BS" --list 2>&1)"
+grep -qF "## Build roots under $work/gcache/build-roots" <<<"$last" \
+  && pass "build roots from config show's build_cache_dir, whatever the configured format" \
+  || fail "build roots not from config show: $last"
 
 echo "---"; [ "$fails" = 0 ] && echo "all build-summary checks passed" || echo "$fails FAILED"
 exit $((fails > 0))

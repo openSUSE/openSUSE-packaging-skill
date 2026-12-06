@@ -33,7 +33,7 @@ needle="$1"; project="${2:-openSUSE:Factory}"; repo="${3:-standard}"; arch="${4:
 # so the substring match runs client-side over every package's dependencies.
 # whatdependson takes one exact package and cannot do the substring pass.
 gerr="$(mktemp)"; trap 'rm -f "$gerr"' EXIT
-deps="$(geectl build dependson "$project" "$repo" "$arch" 2>"$gerr")"; rc=$?
+deps="$(geectl build dependson "$project" "$repo" "$arch" --format json 2>"$gerr")"; rc=$?
 if [ $rc -ne 0 ]; then
   echo "UNKNOWN: geectl build dependson $project $repo $arch failed (exit $rc): $(python3 -I -c '
 import json, sys

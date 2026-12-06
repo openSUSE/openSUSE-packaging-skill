@@ -78,6 +78,8 @@ def late(*_):
 def geectl(*args, text=False, missing=None):
     """A geectl read: the parsed JSON payload, or the raw text when text;
     `missing` instead when OBS answers 404 and the caller allows it."""
+    if "--format" not in args:
+        args += ("--format", "text" if text else "json")
     try:
         r = subprocess.run(
             ("geectl",) + args, capture_output=True, text=True, timeout=DEADLINE

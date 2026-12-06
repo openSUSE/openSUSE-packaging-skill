@@ -83,7 +83,7 @@ def run(cmd):
 def geectl_json(args, what):
     """The parsed JSON payload of a geectl read; exit 2 on any failure,
     never an empty answer."""
-    r = run(["geectl"] + args)
+    r = run(["geectl"] + args + ["--format", "json"])
     if r.returncode != 0:
         sys.stderr.write(
             f"ERROR: geectl {' '.join(args)} failed (rc={r.returncode}): {r.stderr.strip()}\n"
@@ -100,7 +100,7 @@ def gitea_json(args):
     """The parsed JSON payload of a soft geectl read for bucket C; None on
     any failure (no Gitea token, network, bad JSON), with a WARNING, so the
     caller can skip bucket C cleanly."""
-    r = run(["geectl"] + args)
+    r = run(["geectl"] + args + ["--format", "json"])
     if r.returncode != 0:
         sys.stderr.write(
             f"WARNING: geectl {' '.join(args)} failed: {r.stderr.strip()}\n"
@@ -129,7 +129,7 @@ def whois_user():
     user = os.environ.get("GEECTL_OBS_USERNAME", "").strip()
     if user:
         return user
-    r = run(["geectl", "remote", "whois"])
+    r = run(["geectl", "remote", "whois", "--format", "json"])
     try:
         user = json.loads(r.stdout).get("login") if r.returncode == 0 else None
     except (ValueError, AttributeError):
