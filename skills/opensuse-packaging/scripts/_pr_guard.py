@@ -1061,6 +1061,10 @@ MESSAGES = {
     "tea-interactive": "{0}: it opens tea's prompts, which wait for input that never "
     "comes. Give the options instead (a PR: --title, --description, --base, --head), "
     "stdin closed (< /dev/null).",
+    "skill-pin": "{0}: the skill checkout's pin is set by its real origin; ask the "
+    "user. A trusted skill checkout (~/.claude/skills or ~/.agents/skills) moves "
+    "only by a plain git fetch or git pull --ff-only from its origin, and no "
+    "command plants, moves or removes one or writes its scripts/.",
     "merge-sequence": "{0}. The guard judges the PR head before the call runs, so a "
     "push or commit in the same call can merge a tree nobody checked: merge in a "
     "call of its own.",
@@ -7979,6 +7983,7 @@ def git_command(argv, ctx, cwd, lit=None, before=None):
                 gargs.append(a)
             i += 1
     sub = argv[i:]
+    pin_git(sub, gargs, ctx, cwd)
     if sub[:1] in (["push"], ["send-pack"]):
         ctx.pushed = True
         push_dynamic(ctx)
@@ -8675,6 +8680,167 @@ def harness_touch(name, run, ctx, cwd, before=()):
     return None
 
 
+# Where the guard looks for the skill checkouts it trusts (skill_dirs()):
+# their origin's ref pins them, so no command may move that pin or plant,
+# move or remove a checkout there.
+TRUSTED_SKILLS = (
+    "~/.claude/skills/opensuse-packaging",
+    "~/.agents/skills/opensuse-packaging",
+    *QE_SKILL_DIRS,
+)
+# git config's forms that only read.
+CONFIG_READS = {"--get", "--get-all", "--get-regexp", "--get-urlmatch", "-l"}
+CONFIG_READS |= {"--list", "get", "list"}
+SKILLS_TEXT = Rx(r"\.(?:claude|agents)/+skills(?![\w.-])")
+PIN_REF_WORD = Rx(r"(?:refs/)?remotes/origin(?:/|$)|origin/")
+
+
+def trust_roots():
+    """The trusted skill locations, as written and resolved through links."""
+    locs = [os.path.expanduser(c) for c in TRUSTED_SKILLS]
+    if os.environ.get("PR_GUARD_SKILL_DIR"):
+        locs.append(os.environ["PR_GUARD_SKILL_DIR"])
+    return {q for loc in locs for q in (os.path.normpath(loc), os.path.realpath(loc))}
+
+
+def in_trust_root(path, parents=False):
+    """Whether a placed path is a trusted skill location, a directory above
+    one below HOME (parents: any directory above one), or lies in one's
+    scripts/."""
+    tops = homes()
+    for p in {os.path.normpath(path), os.path.realpath(path)}:
+        for root in trust_roots():
+            if p == root or within(p, os.path.join(root, "scripts")):
+                return True
+            if root.startswith(p.rstrip("/") + "/") and (
+                parents or any(p.startswith(h + "/") for h in tops)
+            ):
+                return True
+    return False
+
+
+def repo_gitdir(d):
+    """The resolved common git directory of the repository around d, or None."""
+    if not isinstance(d, str) or isinstance(d, Dirs) or not d:
+        return None
+    out = git(d, (), "rev-parse", "--path-format=absolute", "--git-common-dir")
+    return os.path.realpath(out) if out else None
+
+
+def skill_gitdirs(ctx):
+    """The git directories of the trusted skill checkouts that exist."""
+    key = ("skill-gitdirs",)
+    if key not in ctx.devel:
+        dirs = (repo_gitdir(r) for r in trust_roots() if os.path.isdir(r))
+        ctx.devel[key] = {gd for gd in dirs if gd}
+    return ctx.devel[key]
+
+
+def pin_file(path, ctx):
+    """Whether a placed path is what pins a trusted checkout: its origin's
+    remote-tracking refs, its packed-refs or its config."""
+    for gd in skill_gitdirs(ctx):
+        pins = (os.path.join(gd, "packed-refs"), os.path.join(gd, "config"))
+        origin = os.path.join(gd, "refs", "remotes", "origin")
+        for p in {os.path.normpath(path), os.path.realpath(path)}:
+            if p in pins or within(p, origin):
+                return True
+    return False
+
+
+def trust_word(word, ctx, cwd, parents=False):
+    """Whether a word a command writes to plants, moves or removes a trusted
+    skill checkout or writes its scripts/ (in_trust_root()), or writes its
+    pin (pin_file()); one only the shell can place counts when the call names
+    a skills directory."""
+    for alt in braces(word) or [word]:
+        for d in cwd.dirs if isinstance(cwd, Dirs) else [cwd]:
+            paths = locate(alt, ctx, d)[0]
+            if paths is None and SKILLS_TEXT.search(flat(ctx.command or "")):
+                return True
+            for p in paths or ():
+                if in_trust_root(p, parents) or pin_file(p, ctx):
+                    return True
+    return False
+
+
+def trust_touch(name, run, ctx, cwd):
+    """The word a command plants, moves or removes a trusted skill checkout
+    by, or writes its scripts/ or its pin by, or None: the targets of cp, mv,
+    install, mkdir, rm, tar, tee, ln, dd, sort -o and rsync (of rm and mv,
+    any directory above one too), and the words of a command that changes
+    files in place (sed -i, chmod, touch ...). git is pin_git()'s."""
+    if name == "git" or reads_only(name, run, ctx, cwd) or name in LOOKERS:
+        return None
+    words = write_words(name, run[1:])
+    if words is not None:
+        parents = name in ("rm", "mv")
+        return next((w for w in words if trust_word(w, ctx, cwd, parents)), None)
+    if name in HARNESS_WRITERS:
+        args = [a for a in run[1:] if a[:1] != "-"]
+        return next((w for w in args if trust_word(w, ctx, cwd)), None)
+    return None
+
+
+def pin_moves(sub, gargs):
+    """Whether git sub (its options gargs) can move an origin pin: an
+    update-ref of origin's refs (or from stdin), a fetch or pull whose
+    refspec writes them, a remote add, set-url, rename or removal of origin,
+    or a write of remote.origin.* or url.* (git config, or -c)."""
+    pos = [a for a in sub[1:] if a[:1] != "-"]
+    keys = [gargs[k + 1] for k, a in enumerate(gargs[:-1]) if a == "-c"]
+    if sub[:1] == ["config"] and not CONFIG_READS & set(sub[1:]):
+        keys += pos[:1]
+    if any(k.lower().startswith(("remote.origin.", "url.")) for k in keys):
+        return True
+    if sub[:1] == ["update-ref"]:
+        return "--stdin" in sub or any(PIN_REF_WORD.match(a) for a in pos)
+    if sub[:1] == ["remote"] and pos[:1]:
+        return pos[0] in ("add", "set-url", "rename", "remove", "rm") and (
+            "origin" in pos[1:3]
+        )
+    if sub[:1] in (["fetch"], ["pull"]):
+        refs = [a.partition("=")[2] if a.startswith("--refmap") else a for a in sub]
+        dsts = [r.partition(":")[2].lstrip("+") for r in refs if ":" in r]
+        return any(PIN_REF_WORD.match(d) for d in dsts)
+    return False
+
+
+def pin_git(sub, gargs, ctx, cwd):
+    """A git command that moves a trusted checkout's pin (pin_moves()) in
+    such a checkout -- the working directory, -C, --git-dir or --work-tree;
+    on the agent's own command line also one it cannot place, or any with
+    git config's --global or --system -- or clones, inits or adds a worktree
+    into a trusted location."""
+    what = " ".join(["git", *sub[:2]])
+    pos = [a for a in sub[1:] if a[:1] != "-"]
+    if sub[:1] in (["clone"], ["init"]) or sub[:2] == ["worktree", "add"]:
+        words = pos[1:] if sub[0] == "worktree" else pos
+        if sub[0] == "clone" and len(pos) == 1:
+            words = [re.sub(r"\.git/*$", "", pos[0].rstrip("/")).rsplit("/", 1)[-1]]
+        for w in words or ["."]:
+            if trust_word(w, ctx, cwd):
+                block("skill-pin", f"{what} {shown(w)}")
+        return
+    if not pin_moves(sub, gargs):
+        return
+    if {"--global", "--system"} & set(sub) and not ctx.depth:
+        block("skill-pin", f"{what}: it sets every checkout's origin")
+    places = [cwd]
+    for k, a in enumerate(gargs):
+        if a in ("--git-dir", "--work-tree") and k + 1 < len(gargs):
+            places.append(resolve(gargs[k + 1], cwd)[0])
+        elif a.startswith(("--git-dir=", "--work-tree=")):
+            places.append(resolve(a.partition("=")[2], cwd)[0])
+    for d in places:
+        gd = repo_gitdir(d)
+        # a script's own scratch repositories are often unplaced: there only a
+        # trusted checkout refuses
+        if gd is None and not ctx.depth or gd in skill_gitdirs(ctx):
+            where = d if gd else "a checkout the guard cannot place"
+            block("skill-pin", f"{what} in {where}")
+
+
 UNPLACED = "a write the guard cannot place, in a call naming the state directory"
 
 
@@ -8884,6 +9050,8 @@ def one_command(argv, redirs, stdin, ctx, cwd, depth, lit=(None, None)):
             state_block(ctx, "a redirection into the state directory")
         if harness_word(t, ctx, cwd):
             block("harness-write", f"a redirection to {shown(t)}", "harness")
+        if trust_word(t, ctx, cwd):
+            block("skill-pin", f"a redirection to {shown(t)}")
         if ctx.state_named and unplaced(t, ctx, cwd):
             state_block(ctx, f"{UNPLACED} (a redirection)", "state-unplaced")
         note_written(t, ctx, cwd)
@@ -8993,6 +9161,9 @@ def one_command(argv, redirs, stdin, ctx, cwd, depth, lit=(None, None)):
     hit = harness_touch(name, run, ctx, here, wrapped)
     if hit is not None:
         block("harness-write", f"{name} {shown(hit)}", "harness")
+    hit = trust_touch(name, run, ctx, here)
+    if hit is not None:
+        block("skill-pin", f"{name} {shown(hit)}")
     touched = state_touch(name, run, ctx, here, xargs, wrapped)
     if touched:
         state_block(ctx, *touched)
@@ -9816,6 +9987,8 @@ def check_write(path, content, ctx):
         block("stamp-write", f"a write to {path}", "state")
     if in_harness(os.path.normpath(placed)):
         block("harness-write", f"a write to {path}", "harness")
+    if in_trust_root(os.path.normpath(placed)) or pin_file(placed, ctx):
+        block("skill-pin", f"a write to {path}")
     # Docs quote the wrong forms on purpose; scripts are where a POST hides.
     if not path.lower().endswith(DOCS):
         lines = "\n".join(code_lines(content))
