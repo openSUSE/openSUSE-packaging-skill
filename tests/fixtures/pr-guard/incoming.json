@@ -30,9 +30,10 @@
   "gitea": {
     "devel": "devel:incgit",
     "owner": "incorg",
-    "maintainers": {"incgit": ["tester"], "increv": ["tester"], "incmis": ["tester"], "inc_under": ["tester"], "incgitfac": ["tester"]},
+    "maintainers": {"incgit": ["tester"], "increv": ["tester"], "incmis": ["tester"], "inc_under": ["tester"], "incgitfac": ["tester"],
+      "ownmrg": ["tester"], "ownrev": ["tester"], "ownnot": ["someone"], "ownprot": ["tester"]},
     "scmsync_owner": {"incmis": "elsewhere"},
-    "reviewer": {"increv": "qa"},
+    "reviewer": {"increv": "qa", "ownrev": "qa"},
     "prs": [
       {"repo": "incgit", "number": 5, "author": "contrib", "head": "5555555555555555555555555555555555555555", "verdict": "PASS", "comment": "Thanks, applied."},
       {"repo": "incgit", "number": 6, "author": "tester", "head": "6666666666666666666666666666666666666666", "verdict": "PASS"},

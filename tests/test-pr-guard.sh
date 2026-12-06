@@ -398,6 +398,52 @@ for name, target in s["links"].items():
 put(os.path.join(work, "badhome", sd, "incoming", "obs", "1391099.json"), "{")
 put(os.path.join(work, "listless", sd, "incoming", "obs"), "not a directory\n")
 PY
+# Devel PRs the account opened, which a merge may land: a clone at each one's head,
+# gate.sh's stamp of its tree, and what Gitea answers of the PR, its reviews and its
+# base branch, from fixtures/pr-guard/own-merge.json (the packages are incoming.json's).
+python3 - "$FX/own-merge.json" "$FX/stamped.json" "$work" "$HOME" "$W" <<'PY'
+import hashlib, json, os, subprocess, sys
+spec, stamped, work, home, scripts = sys.argv[1:]
+s = json.load(open(spec))
+state = os.path.join(home, json.load(open(stamped))["state_dir"], "gate", "obs")
+def gstub(path, obj):
+    text = obj if isinstance(obj, str) else json.dumps(obj)
+    open(os.path.join(work, "gitea", path.replace("/", "_")), "w").write(text)
+def git(d, *a):
+    return subprocess.run(["git", "-C", d, *a], check=True, capture_output=True, text=True).stdout.strip()
+O, P = s["owner"], s["paths"]
+for p in s["prs"]:
+    r, n, base = p["repo"], p["number"], p.get("base", "main")
+    d = os.path.join(work, "own", p["name"])
+    os.makedirs(d)
+    git(d, "init", "-q", "-b", "main")
+    text = p.get("content", f"Name: {r}\n")
+    open(os.path.join(d, r + ".spec"), "w").write(text)
+    git(d, "add", "-A")
+    git(d, "commit", "-q", "-m", "update")
+    for k, v in p.get("remotes", {}).items():
+        git(d, "remote", "add", k, v)
+    if p.get("dirty"):
+        open(os.path.join(d, r + ".spec"), "a").write("# edited\n")
+    head = "f" * 40 if p.get("moved") else git(d, "rev-parse", "HEAD")
+    if p.get("stamp"):
+        os.makedirs(os.path.join(state, r), exist_ok=True)
+        st = {"project": "devel:incgit", "package": r, "verdict": "GREEN", "tree": "0" * 64,
+              "files": {r + ".spec": hashlib.md5(text.encode()).hexdigest()}}
+        if p["stamp"] == "pass":
+            st["review"] = {"verdict": "PASS"}
+        json.dump(st, open(os.path.join(state, r, p["name"] + ".json"), "w"))
+    gstub(P["pr"].format(o=O, r=r, n=n), {
+        "number": n, "state": "open", "merged": False, "user": {"login": p.get("author", "tester")},
+        "head": {"sha": head}, "requested_reviewers": [{"login": x} for x in p.get("requested", [])],
+        "base": {"ref": base, "repo": {"full_name": f"{O}/{r}", "default_branch": "main"}}})
+    gstub(P["reviews"].format(o=O, r=r, n=n), p.get("reviews", []))
+    gstub(P["branch"].format(o=O, r=r, b=base), {"name": base, "protected": True,
+          "required_approvals": p.get("required", 0)})
+open(os.path.join(scripts, "own-merge.sh"), "w").write(s["script"])
+# A directory named like OWNER/REPO, which tea would read as a local clone.
+os.makedirs(os.path.join(work, "own", O, "ownmrg"))
+PY
 # A harmless prog.sh beside lnk, and through lnk's .. (deep/) one that pushes a PR head.
 printf 'echo hi\n' > "$W/prog.sh"
 printf 'git -C %s/clone push fork tess-88053-16.0\n' "$work" > "$W/deep/prog.sh"
@@ -415,7 +461,7 @@ print(text)' "$1" "$FX/events.json" CLONE="$work/clone" TRACK="$work/track" \
     REFSPEC="$work/refspec" ONPR="$work/onpr" PDEF="$work/pdef" PLAIN="$work/plain" \
     WORK="$W" SKILL="$S" SKILL2="$S2" BARE="$work/barerepo" TOKENED="$work/tokened" OSC="$work/osc" \
     DEVEL="$work/devel" MSGS="$FX/messages" HOME="$HOME" LINKS="$work/links" \
-    HTTPS="$work/https" TOKFORK="$work/tokfork" REPO="$REPO"
+    HTTPS="$work/https" TOKFORK="$work/tokfork" REPO="$REPO" OWN="$work/own"
 }
 
 # case_ <event> <rc> <rule|-> <detail> [VAR=value ...]
@@ -627,7 +673,7 @@ case_ push-live-lookup 0 - ""                                "${N[@]}" NET_STUB=
 case_ push-live-lookup 2 push-unknown "could not list the open PRs of pool/tesseract-ocr" "${N[@]}" NET_STUB=500
 
 echo "--- merges"
-case_ merge-gitoxide            2 merge-tea     "not even their own"
+case_ merge-gitoxide            2 merge-tea     "never merge a pool PR or someone else's"
 case_ merge-gitoxide-pulls      2 merge-tea     "sr-status.py --pr"
 case_ merge-smoke-pool          2 merge-tea     "tea PR merge"
 case_ merge-no-repo-pool-clone  2 merge-tea     "tea PR merge"
@@ -758,6 +804,39 @@ case_ list-git-obs-merge-fstring 2 merge-git-obs "git-obs PR merge"
 case_ list-git-obs-merge-owner-placeholder 2 merge-git-obs "git-obs PR merge"
 case_ list-tea-merge-fstring-ai 2 merge-tea      "tea PR merge"
 case_ list-tea-create-fstring-ai 0 - ""
+
+echo "--- own devel PR merges"
+# The account's own devel PR merges only when every check holds: its PR, open, onto
+# the default branch of the repository Factory's devel project syncs from, a package
+# it maintains with no reviewer role, no review pending, the approvals the branch
+# requires given, run in a clone at the PR head whose tree gate.sh stamped GREEN with
+# the review's PASS, and nothing else in the call that writes.
+case_ own-merge-geectl          0 - ""
+case_ own-merge-geectl-dry      0 - ""
+case_ own-merge-tea             0 - ""
+case_ own-merge-git-obs         0 - ""
+case_ own-merge-approved        0 - ""
+case_ own-merge-geectl-forward  2 merge "pass --no-forward"
+case_ own-merge-git-obs-later   2 merge-git-obs "give --now and no other option"
+case_ own-merge-tea-no-repo     2 merge-tea "names no one literal OWNER/REPO#N"
+case_ own-merge-tea-path-repo   2 merge-tea "names no one literal OWNER/REPO#N"
+case_ own-merge-pool            2 merge "a pool PR is never an agent's to merge"
+case_ own-merge-other           2 merge "opened by contrib, not by tester"
+case_ own-merge-not-maintainer  2 merge "devel:incgit/ownnot is maintained by someone"
+case_ own-merge-reviewer        2 merge "a reviewer role is set (qa)"
+case_ own-merge-requested       2 merge "a review is requested from qa"
+case_ own-merge-approvals       2 merge "main requires 1 approval(s), it has 0"
+case_ own-merge-stale           2 merge "main requires 1 approval(s), it has 0"
+case_ own-merge-changes         2 merge "maint2 requested changes"
+case_ own-merge-unstamped       2 merge "no GREEN gate.sh run with a review PASS has the tree of"
+case_ own-merge-unreviewed      2 merge "no GREEN gate.sh run with a review PASS has the tree of"
+case_ own-merge-moved           2 merge "not the PR head"
+case_ own-merge-dirty           2 merge "differs from its HEAD"
+case_ own-merge-elsewhere       2 merge "the call runs in no git clone"
+case_ own-merge-branch          2 merge "it targets leap-16.0, not the default branch of incorg/ownmrg"
+case_ own-merge-reviews-err     2 merge "cannot read its reviews"
+case_ own-merge-push-first      2 merge-sequence "this call also runs git push"
+case_ own-merge-script          2 merge "only the agent's own command merges, never a script"
 
 echo "--- text a command only carries is not a command"
 case_ carried-echo-merge          0 - ""
@@ -3100,9 +3179,9 @@ case_ ansi-c-desync-pid        2 credential-read "cat reads ~/.config/tea/config
 # An escaped space, or the ) of a $(...), is part of a word: a # after it starts
 # no comment. After a group's ) it does, and a quote in that comment quotes nothing.
 case_ comment-escaped-space     2 credential-read "cat reads ~/.config/tea/config.yml"
-case_ comment-after-substitution 2 merge-tea    "not even their own"
+case_ comment-after-substitution 2 merge-tea    "never merge a pool PR or someone else's"
 case_ comment-after-substitution-bsnl 2 credential-read "cat reads ~/.config/tea/config.yml"
-case_ comment-after-group-quote 2 merge-tea     "not even their own"
+case_ comment-after-group-quote 2 merge-tea     "never merge a pool PR or someone else's"
 case_ comment-in-quoted-substitution 2 credential-read "cat reads ~/.config/tea/config.yml"
 # Nesting as bash reads it: a backtick ends at the next one, ${...} at its },
 # a # in either is no comment, nor a << after a # a heredoc.
@@ -3117,7 +3196,7 @@ case_ heredoc-in-comment        2 credential-read "cat reads ~/.config/tea/confi
 case_ case-in-quoted-substitution 2 undecided   "a case inside (...) or \$(...) is not read"
 case_ case-top-level            0 - ""
 case_ case-word-in-substitution 0 - ""
-case_ heredoc-escaped           2 merge-tea     "not even their own"
+case_ heredoc-escaped           2 merge-tea     "never merge a pool PR or someone else's"
 # A quoted case or esac is a command, not the keyword: the rules would read the
 # lines after it as patterns. Refused where a command's name stands.
 case_ case-quoted-dq            2 undecided     "a quoted case runs as a command"

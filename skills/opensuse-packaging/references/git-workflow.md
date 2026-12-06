@@ -115,6 +115,19 @@ The description follows the SR message rule: `references/request-text.md` "SR an
 
 If `tea` fails to read a fresh checkout (`core.repositoryformatversion does not support extension: objectformat`, seen with older builds), run it from outside the checkout with `--login` and `--repo` spelled out, or use `geectl pull-request submit --base main --title "..." --body "..."` (dry run), then the same with `--live`. Never fall back to curl with a token taken from the tea config; `geectl pull-request submit` covers what `tea` cannot file.
 
+## Merging your own devel PR
+
+The bot merges a devel PR: a maintainer's own on a successful build, anyone else's on a maintainer's approval. **An agent never merges a `pool/` PR or a PR someone else opened.** Its own devel PR it may merge when the bot does not, and pr-guard lets that merge through only when every check holds, refusing it otherwise:
+
+- the PR is open, opened by your account (pr-guard's OBS account, `geectl config show`), onto its repository's default branch;
+- the repository's owner is the organisation Factory's devel project of the package syncs from (the `<scmsync>` of that project's `_meta`): never `pool`, never a product;
+- you maintain the package and `scripts/autoforward-gate.sh` would call it ELIGIBLE: no reviewer role, no `workflow.config` `Reviewers` ("Forwarding to Factory" below);
+- no review is requested from anyone, nobody's last review asks for changes, and the base branch's protection has the approvals it requires (official ones by someone else, not stale or dismissed);
+- the call runs in your clone at the PR head (`HEAD` is the head, `git status` shows no change, no index flag hides one), and a `scripts/gate.sh` stamp with the change review's PASS has exactly the files the clone tracks, with their md5 — gate.sh stamps a git working copy that names its project and package in git config `geectl.project` / `geectl.package`;
+- the merge is the agent's own command, alone in its call: a push or commit beside it could move the head first.
+
+The form: `geectl pull-request merge gitea:<owner>/<repo>#<N> --no-forward --live`. Without `--no-forward` geectl forwards the merged PR itself, which pr-guard refuses: the forward is a request of its own. The merge leaves of tea and git-obs pass the same checks (git-obs only as an immediate merge: otherwise it schedules the merge for whatever head the PR has once its checks pass), but the deny lists in `contrib/harness/` still refuse them. Once merged and synced, the Factory forward follows as for an accepted OBS devel request: "Forwarding to Factory" below.
+
 ## Forwarding to Factory
 
 Once the PR merged and OBS synced it into the devel project, the Factory step is a request from that project, gated like any other: in a `geectl checkout <devel-project> <pkg> --live` checkout (scmsync: `.osc/_scm` beside the git tree)

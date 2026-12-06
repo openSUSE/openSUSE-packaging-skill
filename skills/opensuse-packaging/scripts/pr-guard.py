@@ -5,7 +5,12 @@ Reads one tool-call event on stdin and refuses (exit 2) a call that would open,
 update or merge a pool/ PR outside pool-pr.sh, merge any src.opensuse.org PR
 (tea, git-obs, a merge or approve by geectl's pull-request leaves in program
 code or a written script, a merge URL on pool, or elsewhere an API call that does not
-provably only read; gh is not judged), push to a branch that heads an open pool
+provably only read; gh is not judged) but the user's own devel PR (the agent's own
+tea, immediate git-obs or geectl --no-forward command, alone in its call, in a clone at
+the PR head whose tree gate.sh stamped GREEN with the review's PASS: a PR the account
+opened, open, onto the default branch of the organisation Factory's devel project
+syncs from, a package autoforward-gate.sh would call ELIGIBLE, no review requested
+or asking for changes, the base branch's required approvals given), push to a branch that heads an open pool
 PR (where git runs and where a GIT_DIR or GIT_WORK_TREE assigned on git itself
 places it; any other setting of those, GIT_COMMON_DIR or GIT_CONFIG* in the
 call, any variable set by a name not written out, or a nameref, allexport, an

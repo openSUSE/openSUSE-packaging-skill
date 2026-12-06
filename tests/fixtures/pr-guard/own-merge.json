@@ -1,0 +1,33 @@
+{
+  "owner": "incorg",
+  "paths": {
+    "pr": "repos/{o}/{r}/pulls/{n}",
+    "reviews": "repos/{o}/{r}/pulls/{n}/reviews?limit=50",
+    "branch": "repos/{o}/{r}/branches/{b}"
+  },
+  "script": "geectl pull-request merge gitea:incorg/ownmrg#21 --no-forward --live\n",
+  "prs": [
+    {"name": "ok", "repo": "ownmrg", "number": 21, "stamp": "pass",
+     "remotes": {"fork": "gitea@src.opensuse.org:tester/ownmrg.git"}},
+    {"name": "other", "repo": "ownmrg", "number": 22, "author": "contrib", "stamp": "pass"},
+    {"name": "notmaint", "repo": "ownnot", "number": 23, "stamp": "pass"},
+    {"name": "reviewer", "repo": "ownrev", "number": 24, "stamp": "pass"},
+    {"name": "requested", "repo": "ownmrg", "number": 25, "stamp": "pass", "requested": ["qa"]},
+    {"name": "approvals", "repo": "ownprot", "number": 26, "stamp": "pass", "required": 1},
+    {"name": "approved", "repo": "ownprot", "number": 27, "stamp": "pass", "required": 1,
+     "reviews": [{"user": {"login": "tester"}, "state": "APPROVED", "official": true, "stale": false, "dismissed": false},
+                 {"user": {"login": "maint2"}, "state": "COMMENT", "official": true, "stale": false, "dismissed": false},
+                 {"user": {"login": "maint2"}, "state": "APPROVED", "official": true, "stale": false, "dismissed": false}]},
+    {"name": "stale", "repo": "ownprot", "number": 35, "stamp": "pass", "required": 1,
+     "reviews": [{"user": {"login": "maint2"}, "state": "APPROVED", "official": true, "stale": true, "dismissed": false}]},
+    {"name": "changes", "repo": "ownmrg", "number": 28, "stamp": "pass",
+     "reviews": [{"user": {"login": "maint2"}, "state": "APPROVED", "official": true, "stale": false, "dismissed": false},
+                 {"user": {"login": "maint2"}, "state": "REQUEST_CHANGES", "official": true, "stale": false, "dismissed": false}]},
+    {"name": "unstamped", "repo": "ownmrg", "number": 29, "content": "Name: ownmrg\nVersion: 3\n"},
+    {"name": "unreviewed", "repo": "ownmrg", "number": 30, "stamp": "noreview", "content": "Name: ownmrg\nVersion: 2\n"},
+    {"name": "moved", "repo": "ownmrg", "number": 31, "stamp": "pass", "moved": true},
+    {"name": "dirty", "repo": "ownmrg", "number": 32, "stamp": "pass", "dirty": true},
+    {"name": "branch", "repo": "ownmrg", "number": 33, "stamp": "pass", "base": "leap-16.0"},
+    {"name": "reviewserr", "repo": "ownmrg", "number": 34, "stamp": "pass", "reviews": "@ERR"}
+  ]
+}

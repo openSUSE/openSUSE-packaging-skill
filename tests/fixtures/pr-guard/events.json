@@ -14014,5 +14014,187 @@
       "command": "osc ls home:tester"
     },
     "cwd": "@PLAIN@"
+  },
+  "own-merge-geectl": {
+    "tool_name": "Bash",
+    "tool_input": {
+      "command": "geectl pull-request merge gitea:incorg/ownmrg#21 --no-forward --live"
+    },
+    "cwd": "@OWN@/ok"
+  },
+  "own-merge-geectl-dry": {
+    "tool_name": "Bash",
+    "tool_input": {
+      "command": "geectl pull-request merge gitea:incorg/ownmrg#21"
+    },
+    "cwd": "@OWN@/ok"
+  },
+  "own-merge-tea": {
+    "tool_name": "Bash",
+    "tool_input": {
+      "command": "tea pulls merge --login src.opensuse.org --repo incorg/ownmrg --style merge 21"
+    },
+    "cwd": "@OWN@/ok"
+  },
+  "own-merge-git-obs": {
+    "tool_name": "Bash",
+    "tool_input": {
+      "command": "git-obs -G src.opensuse.org pr merge --now incorg/ownmrg#21"
+    },
+    "cwd": "@OWN@/ok"
+  },
+  "own-merge-approved": {
+    "tool_name": "Bash",
+    "tool_input": {
+      "command": "geectl pull-request merge gitea:incorg/ownprot#27 --no-forward --live"
+    },
+    "cwd": "@OWN@/approved"
+  },
+  "own-merge-geectl-forward": {
+    "tool_name": "Bash",
+    "tool_input": {
+      "command": "geectl pull-request merge gitea:incorg/ownmrg#21 --live"
+    },
+    "cwd": "@OWN@/ok"
+  },
+  "own-merge-git-obs-later": {
+    "tool_name": "Bash",
+    "tool_input": {
+      "command": "git-obs pr merge incorg/ownmrg#21"
+    },
+    "cwd": "@OWN@/ok"
+  },
+  "own-merge-tea-no-repo": {
+    "tool_name": "Bash",
+    "tool_input": {
+      "command": "tea pulls merge 21"
+    },
+    "cwd": "@OWN@/ok"
+  },
+  "own-merge-tea-path-repo": {
+    "tool_name": "Bash",
+    "tool_input": {
+      "command": "tea pulls merge --repo incorg/ownmrg 21"
+    },
+    "cwd": "@OWN@"
+  },
+  "own-merge-pool": {
+    "tool_name": "Bash",
+    "tool_input": {
+      "command": "geectl pull-request merge gitea:pool/ownmrg#21 --no-forward --live"
+    },
+    "cwd": "@OWN@/ok"
+  },
+  "own-merge-other": {
+    "tool_name": "Bash",
+    "tool_input": {
+      "command": "geectl pull-request merge gitea:incorg/ownmrg#22 --no-forward --live"
+    },
+    "cwd": "@OWN@/other"
+  },
+  "own-merge-not-maintainer": {
+    "tool_name": "Bash",
+    "tool_input": {
+      "command": "geectl pull-request merge gitea:incorg/ownnot#23 --no-forward --live"
+    },
+    "cwd": "@OWN@/notmaint"
+  },
+  "own-merge-reviewer": {
+    "tool_name": "Bash",
+    "tool_input": {
+      "command": "geectl pull-request merge gitea:incorg/ownrev#24 --no-forward --live"
+    },
+    "cwd": "@OWN@/reviewer"
+  },
+  "own-merge-requested": {
+    "tool_name": "Bash",
+    "tool_input": {
+      "command": "geectl pull-request merge gitea:incorg/ownmrg#25 --no-forward --live"
+    },
+    "cwd": "@OWN@/requested"
+  },
+  "own-merge-approvals": {
+    "tool_name": "Bash",
+    "tool_input": {
+      "command": "geectl pull-request merge gitea:incorg/ownprot#26 --no-forward --live"
+    },
+    "cwd": "@OWN@/approvals"
+  },
+  "own-merge-stale": {
+    "tool_name": "Bash",
+    "tool_input": {
+      "command": "geectl pull-request merge gitea:incorg/ownprot#35 --no-forward --live"
+    },
+    "cwd": "@OWN@/stale"
+  },
+  "own-merge-changes": {
+    "tool_name": "Bash",
+    "tool_input": {
+      "command": "geectl pull-request merge gitea:incorg/ownmrg#28 --no-forward --live"
+    },
+    "cwd": "@OWN@/changes"
+  },
+  "own-merge-unstamped": {
+    "tool_name": "Bash",
+    "tool_input": {
+      "command": "geectl pull-request merge gitea:incorg/ownmrg#29 --no-forward --live"
+    },
+    "cwd": "@OWN@/unstamped"
+  },
+  "own-merge-unreviewed": {
+    "tool_name": "Bash",
+    "tool_input": {
+      "command": "geectl pull-request merge gitea:incorg/ownmrg#30 --no-forward --live"
+    },
+    "cwd": "@OWN@/unreviewed"
+  },
+  "own-merge-moved": {
+    "tool_name": "Bash",
+    "tool_input": {
+      "command": "geectl pull-request merge gitea:incorg/ownmrg#31 --no-forward --live"
+    },
+    "cwd": "@OWN@/moved"
+  },
+  "own-merge-dirty": {
+    "tool_name": "Bash",
+    "tool_input": {
+      "command": "geectl pull-request merge gitea:incorg/ownmrg#32 --no-forward --live"
+    },
+    "cwd": "@OWN@/dirty"
+  },
+  "own-merge-elsewhere": {
+    "tool_name": "Bash",
+    "tool_input": {
+      "command": "geectl pull-request merge gitea:incorg/ownmrg#21 --no-forward --live"
+    },
+    "cwd": "@PLAIN@"
+  },
+  "own-merge-branch": {
+    "tool_name": "Bash",
+    "tool_input": {
+      "command": "geectl pull-request merge gitea:incorg/ownmrg#33 --no-forward --live"
+    },
+    "cwd": "@OWN@/branch"
+  },
+  "own-merge-reviews-err": {
+    "tool_name": "Bash",
+    "tool_input": {
+      "command": "geectl pull-request merge gitea:incorg/ownmrg#34 --no-forward --live"
+    },
+    "cwd": "@OWN@/reviewserr"
+  },
+  "own-merge-push-first": {
+    "tool_name": "Bash",
+    "tool_input": {
+      "command": "git push fork main && geectl pull-request merge gitea:incorg/ownmrg#21 --no-forward --live"
+    },
+    "cwd": "@OWN@/ok"
+  },
+  "own-merge-script": {
+    "tool_name": "Bash",
+    "tool_input": {
+      "command": "bash @WORK@/own-merge.sh"
+    },
+    "cwd": "@OWN@/ok"
   }
 }

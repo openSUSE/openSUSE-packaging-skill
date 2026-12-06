@@ -1042,8 +1042,16 @@ ROUTE = (
     "{s}/target-gate.sh DIR is green and reviewed for that tree"
 )
 MESSAGES = {
-    "merge": "{0}: agents never merge a PR, not even their own. Watch it "
-    "instead: {s}/sr-status.py --pr <owner>/<pkg>#<n>.",
+    "merge": "{0}. Agents never merge a pool PR or someone else's; their own "
+    "devel PR only as their own command, in a clone at its head whose tree "
+    "{s}/gate.sh stamped GREEN with the review's PASS, in the organisation "
+    "Factory's devel project syncs from, a package autoforward-gate.sh calls "
+    "ELIGIBLE, with no review pending and the required approvals given: geectl "
+    "pull-request merge gitea:OWNER/REPO#N --no-forward --live. Otherwise watch it: "
+    "{s}/sr-status.py --pr <owner>/<pkg>#<n>.",
+    "merge-sequence": "{0}. The guard judges the PR head before the call runs, so a "
+    "push or commit in the same call can merge a tree nobody checked: merge in a "
+    "call of its own.",
     "act-geectl": "{0}: run it as a geectl call of its own, where the guard reads "
     "which request it takes and whether it is live.",
     "create": "{0}: " + ROUTE + ".",
@@ -1382,6 +1390,7 @@ class Ctx:
         self.pushed = False  # a git push or send-pack was judged
         self.push_word = False  # a command has the word push or send-pack
         self.fd_vars = set()  # descriptors a {name}> redirection allocates
+        self.depth = 0  # of the command judged: 0, the agent's own
 
 
 def git(cwd, gargs, *args):
@@ -1455,19 +1464,76 @@ def code_lines(text):
     return out
 
 
-def tool_rules(ln, ctx, cwd, argv=False):
+TEA_MERGE_VALUED = {"--style", "-s", "--title", "-t", "--message", "-m"}
+TEA_MERGE_VALUED |= {"--repo", "-r", "--remote", "-R", "--login", "-l"}
+TEA_MERGE_VALUED |= {"--output", "-o"}
+
+
+def tea_merge(args, ctx, cwd):
+    """A command line of tea's PR merge (args: tea's, long options as --):
+    own_merge() of the PR its one literal --repo OWNER/REPO and index name;
+    False for any other tea command."""
+    if not TEA_MERGE_ARGV.match(" ".join(["tea", *args])):
+        return False
+    repos, pos, i = [], [], 0
+    while i < len(args):
+        a = args[i]
+        i += 1
+        if a == "--":
+            pos += args[i:]
+            break
+        k, eq, v = a.partition("=")
+        if a[:1] == "-" and a != "-":
+            if k in TEA_MERGE_VALUED and not eq:
+                v, i = (args[i] if i < len(args) else ""), i + 1
+            elif k not in TEA_MERGE_VALUED and k not in ("--debug", "--vvv"):
+                repos.append("")  # an option the merge may not have
+            if k in ("--repo", "-r"):
+                repos.append(v)
+        else:
+            pos.append(a)
+    repo = repos[0] if len(repos) == 1 else ""
+    if VARIABLE.search(repo) or cwd and os.path.exists(os.path.join(cwd, repo or "/")):
+        repo = ""  # tea reads a local path as a clone, whose remote it picks
+    idx = pos[2:]
+    one = len(idx) == 1 and idx[0].isdigit()
+    item = f"{repo}#{idx[0]}" if repo and one else ""
+    own_merge("merge-tea", "tea", item, ctx, cwd)
+    return True
+
+
+def git_obs_merge(args, ctx, cwd):
+    """A command line of git-obs's PR merge: own_merge() of the one PR it
+    names, with --now (without it git-obs schedules the merge for whatever
+    head the PR has once its checks pass); False for any other git-obs
+    command."""
+    rest = git_obs_rest(args)
+    words = [a for a in rest if a[:1] != "-"]
+    if words[:1] != ["pr"] or words[1:2] != ["merge"]:
+        return False
+    what = "a git-obs PR merge"
+    if [a for a in rest if a[:1] == "-"] != ["--now"]:
+        block("merge-git-obs", f"{what}: give --now and no other option", "merge")
+    ids = words[2:]
+    item = ids[0] if len(ids) == 1 and not VARIABLE.search(ids[0]) else ""
+    own_merge("merge-git-obs", "git-obs", item, ctx, cwd)
+    return True
+
+
+def tool_rules(ln, ctx, cwd, argv=False, own=False):
     """tea and git-obs, on one command line or one line of a program. argv:
-    a command line, whose tea subcommand is its first word after options."""
+    a command line, whose tea subcommand is its first word after options.
+    own: a merge own_merge() let through."""
     merge, create = (
         (TEA_MERGE_ARGV, TEA_CREATE_ARGV) if argv else (TEA_MERGE, TEA_CREATE)
     )
     tea = "match" if argv else "search"
-    if getattr(merge, tea)(ln):
+    if getattr(merge, tea)(ln) and not own:
         block("merge-tea", "a tea PR merge")
     m = GIT_OBS.search(ln)
     # A PR id or repository held in a variable names no owner.
     held = bool(m) and bool(VAR_WORD.search(ln[m.end() :]))
-    if m and m.group(1) == "merge":
+    if m and m.group(1) == "merge" and not own:
         block("merge-git-obs", "a git-obs PR merge")
     if m and m.group(1) == "create":
         if not GIT_OBS_TARGET.search(ln) or pool_or_unknown(ln, ctx, cwd, True):
@@ -3312,9 +3378,10 @@ def geectl_pull_verbs(leaf, args, ctx, cwd):
     """accept_forward's rules on a geectl pull-request verb, by the reference
     it names: obs:<id> is an OBS request, judged as one; gitea:<owner>/<repo>#<n>
     is a Gitea PR. Approving a Gitea PR this way is refused, --commit or not
-    (git-obs pr review approve --commit SHA is the reviewed route); merging a
-    PR is never an agent's, and a live merge of an OBS request also forwards
-    it (accept-forwards). cancel-review-request
+    (git-obs pr review approve --commit SHA is the reviewed route); a Gitea PR
+    is merged only as own_merge() allows, live only with --no-forward, and a
+    live merge of an OBS request also forwards it (accept-forwards).
+    cancel-review-request
     cancels review requests only, changes no state, and is not judged."""
     if leaf == "pull-request cancel-review-request":
         return
@@ -3372,7 +3439,19 @@ def geectl_pull_verbs(leaf, args, ctx, cwd):
                     f"approving {ref} with geectl: approve it with git-obs at the head reviewed",
                 )
             if leaf == "pull-request merge":
-                block("merge", f"geectl {leaf} {ref}")
+                if "--live" in keys and "--no-forward" not in keys:
+                    block(
+                        "merge",
+                        f"geectl {leaf} {ref} --live forwards the merged PR itself: "
+                        "pass --no-forward, and file the forward as a request of its own",
+                    )
+                own_merge(
+                    "merge",
+                    "geectl",
+                    "/".join(m.groups()[:2]) + "#" + m.group(3),
+                    ctx,
+                    cwd,
+                )
             if leaf == "pull-request request-changes":
                 reviewer_acts(ctx, "geectl pull-request request-changes")
                 ask(
@@ -4071,6 +4150,163 @@ def git_obs_approve(rest, ctx, cwd):
         "incoming-approve",
         f"{what} by {author} at {shas[0][:12]}: {facts}; checked again now: the "
         f"head as reviewed, {devel} syncs from {owner}, yours, no reviewer role",
+    )
+
+
+def head_files(d, head):
+    """({name: md5} of the files git tracks in the clone around d, as gate.sh
+    keys them (no _link or _service:*), with the working copy's md5, "") when
+    its HEAD is head and git sees no change to a tracked file and no index flag
+    hides one; else (None, why)."""
+    import hashlib
+
+    top = git(d, (), "rev-parse", "--show-toplevel") if isinstance(d, str) else None
+    if not top:
+        return None, "the call runs in no git clone"
+    at = git(top, (), "rev-parse", "--verify", "-q", "HEAD")
+    if not at or at.lower() != head.lower():
+        return (
+            None,
+            f"the clone {top} is at {(at or 'no commit')[:12]}, not the PR head",
+        )
+    flags = git(top, (), "ls-files", "-v")
+    changed = git(top, (), "status", "--porcelain", "--untracked-files=no")
+    names = git(top, ("-c", "core.quotepath=off"), "ls-files")
+    if flags is None or changed is None or names is None:
+        return None, f"git cannot read the clone {top}"
+    if changed or any(not ln.startswith("H ") for ln in flags.splitlines()):
+        return None, f"the clone {top} differs from its HEAD"
+    files = {}
+    for n in names.splitlines():
+        if not n or n == "_link" or n.startswith("_service:"):
+            continue
+        h = hashlib.md5()
+        try:
+            with open(os.path.join(top, n), "rb") as fh:
+                for chunk in iter(lambda: fh.read(1 << 20), b""):
+                    h.update(chunk)
+        except OSError:
+            return None, f"cannot read {n} in the clone {top}"
+        files[n] = h.hexdigest()
+    return files, ""
+
+
+def latest_reviews(reviews):
+    """{login: their last review that decides} of a PR's review list: an
+    approval, a change request or a review request."""
+    out = {}
+    for r in reviews:
+        login = field(r, "user", "login")
+        if (
+            r.get("state") in ("APPROVED", "REQUEST_CHANGES", "REQUEST_REVIEW")
+            and login
+        ):
+            out[login] = r
+    return out
+
+
+def own_merge(rule, tool, item, ctx, cwd):
+    """A merge of src.opensuse.org PR item (owner/repo#N) by tool, refused
+    under rule unless every check holds: the agent's own command; a PR this
+    account opened, open, onto its repository's default branch; the
+    repository of the organisation Factory's devel project of the package
+    syncs from (never pool); a package maintains() and eligible() pass (no
+    reviewer role); no review requested or changes asked, and the approvals
+    the base branch's protection requires given; run in a clone at the PR
+    head whose tree gate.sh stamped GREEN with the change review's PASS. Let
+    through only by judge(), when the call holds no other writer."""
+    import glob
+
+    what = f"a {tool} PR merge of {item or 'a PR'}"
+
+    def refuse(why):
+        block(rule, f"{what}: {why}", "merge")
+
+    if ctx.depth:
+        refuse("only the agent's own command merges, never a script")
+    m = GIT_OBS_ID.fullmatch(item or "")
+    if not m:
+        refuse("it names no one literal OWNER/REPO#N")
+    owner, repo, n = m.groups()
+    if owner.lower() == "pool":
+        refuse("a pool PR is never an agent's to merge")
+    user = obs_user(ctx)
+    if not user:
+        refuse("the account is unknown (geectl config show failed)")
+    ok, pr = gitea_get(f"repos/{owner}/{repo}/pulls/{n}", ctx)
+    full = field(pr, "base", "repo", "full_name")
+    if not ok or not isinstance(full, str) or full.lower() != f"{owner}/{repo}".lower():
+        refuse(f"cannot read the PR ({pr if not ok else 'no such PR'})")
+    if not OWNER_REPO.fullmatch(full):
+        refuse(f"cannot tell which repository {item} is in")
+    owner, repo = full.split("/")
+    if owner.lower() == "pool":
+        refuse("a pool PR is never an agent's to merge")
+    author = field(pr, "user", "login")
+    if author != user:
+        refuse(f"opened by {author or 'no one named'}, not by {user}")
+    if pr.get("state") != "open" or pr.get("merged"):
+        refuse("it is not open")
+    base = field(pr, "base", "ref")
+    if not isinstance(base, str) or not GIT_REF.fullmatch(base):
+        refuse("its base branch is unknown")
+    if base != field(pr, "base", "repo", "default_branch"):
+        refuse(f"it targets {base}, not the default branch of {full}")
+    try:
+        devel = factory_devel(repo, ctx)
+    except Blocked:
+        refuse(f"cannot read openSUSE:Factory/{repo}/_meta")
+    if not devel or PRODUCT.search(devel):
+        refuse(f"openSUSE:Factory names no devel project for {repo}")
+    ok, text = obs_get(f"/source/{devel}/_meta", ctx)
+    pmeta = xml_root(text) if ok and text else None
+    org = project_git(pmeta, text) if pmeta is not None else None
+    if not org or not org[0] or org[0].lower() != owner.lower():
+        refuse(f"{owner} is not the organisation {devel} syncs from")
+    for check in (maintains, eligible):
+        ok, why = check(devel, repo, ctx)
+        if not ok:
+            refuse(why)
+    asked = [
+        field(r, "login") or field(r, "name")
+        for r in (pr.get("requested_reviewers") or [])
+        + (pr.get("requested_reviewers_teams") or [])
+    ]
+    if asked:
+        refuse(f"a review is requested from {', '.join(map(str, asked))}")
+    ok, reviews = gitea_get(f"repos/{owner}/{repo}/pulls/{n}/reviews?limit=50", ctx)
+    if not ok or not isinstance(reviews, list):
+        refuse(f"cannot read its reviews ({reviews if not ok else 'none listed'})")
+    if len(reviews) >= 50 or not all(isinstance(r, dict) for r in reviews):
+        refuse("cannot read all of its reviews")
+    approvals = 0
+    for login, r in latest_reviews(reviews).items():
+        if r.get("dismissed"):
+            continue
+        if r["state"] == "REQUEST_CHANGES":
+            refuse(f"{login} requested changes")
+        if r["state"] == "REQUEST_REVIEW":
+            refuse(f"a review is requested from {login}")
+        if login != user and r.get("official") is True and not r.get("stale"):
+            approvals += 1
+    ok, branch = gitea_get(f"repos/{owner}/{repo}/branches/{base}", ctx)
+    need = field(branch, "required_approvals")
+    if not ok or field(branch, "name") != base or type(need) is not int:
+        why = branch if not ok else "no such branch"
+        refuse(f"cannot read the protection of {base} ({why})")
+    if branch.get("protected") is not False and approvals < need:
+        refuse(f"{base} requires {need} approval(s), it has {approvals}")
+    head = field(pr, "head", "sha")
+    if not isinstance(head, str) or not GIT_SHA.fullmatch(head):
+        refuse("its head is unknown")
+    files, why = head_files(cwd, head)
+    if files is None:
+        refuse(f"{why}: run the merge in a clone at the PR head")
+    stamps = os.path.join(os.path.expanduser(GATE_STAMPS), glob.escape(repo), "*.json")
+    if not any(reviewed(p, files) for p in glob.glob(stamps)):
+        refuse(f"no GREEN gate.sh run with a review PASS has the tree of {head[:12]}")
+    ctx.gate_pending.append(
+        ("merge", what, None, ctx.seq, tuple(ctx.loops), ctx.cur_pipe)
     )
 
 
@@ -5431,6 +5667,8 @@ def gate_writers(ctx):
     for kind, what, co, seq, loops, pipe in ctx.gate_pending:
 
         def counts(ws, wh, targets, wl, wp):
+            if kind == "merge":  # a push or commit anywhere may move the PR head
+                return ws != seq
             if kind == "commit":
                 return (
                     wh != "geectl commit"
@@ -5457,7 +5695,7 @@ def gate_writers(ctx):
         if w:
             more = ", ".join(w[:3]) + (", …" if len(w) > 3 else "")
             block(
-                "gate-sequence",
+                "merge-sequence" if kind == "merge" else "gate-sequence",
                 f"{what}: this call also runs {more}, which can change the files first",
             )
 
@@ -8504,6 +8742,7 @@ def one_command(argv, redirs, stdin, ctx, cwd, depth, lit=(None, None)):
     """Check one simple command: (the working directory after it, what it
     writes to a pipe). lit: its argv and stdin as literal-aware text."""
     ctx.seq += 1
+    ctx.depth = depth
     if argv[:1] == ["coproc"]:  # it runs in the background
         ctx.bg.add(ctx.seq)
         ctx.any_bg = True
@@ -8665,7 +8904,8 @@ def one_command(argv, redirs, stdin, ctx, cwd, depth, lit=(None, None)):
         wide = " ".join(["tea", *args, *expansions(args, ctx, here)])
         reads = only_reads("tea", args)
         tea_api_merge(wide, ctx, here, reads)
-        tool_rules(" ".join(["tea", *args]), ctx, here, argv=True)
+        own = tea_merge(args, ctx, here)
+        tool_rules(" ".join(["tea", *args]), ctx, here, argv=True, own=own)
         largs = lrun and [TEA_LONG.sub("--", a) for a in lrun[1:]]
         pr_message("tea", args, largs, ctx, here)
         ltea = largs and ["tea", *largs]
@@ -8676,7 +8916,7 @@ def one_command(argv, redirs, stdin, ctx, cwd, depth, lit=(None, None)):
                 block("create-tea-api", "a tea api write to pool pulls")
         comment_rules("tea", ["tea", *args], ctx, here, ltea)
     elif name == "git-obs":
-        tool_rules(joined, ctx, here)
+        tool_rules(joined, ctx, here, own=git_obs_merge(run[1:], ctx, here))
         pr_message("git-obs", run[1:], lrun and lrun[1:], ctx, here)
         bot_directives("git-obs", run, (lrun, lit[1]), ctx, here)
         close_rules("git-obs", run[1:], ctx, here)

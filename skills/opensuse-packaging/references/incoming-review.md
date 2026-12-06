@@ -153,7 +153,7 @@ that is no stamp, removes nothing (exit 5). `--show` and `--record` prune first.
   `git-obs -G src.opensuse.org pr review approve --commit <head-sha> <owner>/<repo>#<N>`,
   never with `--reviewer` — the one approve pr-guard accepts (it refuses `geectl pull-request
   approve` on a `gitea:` reference). A head that moved needs a new review.
-- Agents never merge a PR, a contributor's or the user's own.
+- Agents never merge a contributor's PR; the user's own devel PR only as `references/git-workflow.md` "Merging your own devel PR" says.
 - Leap `pool/` PRs are untouched: not reviewed, commented on, approved or declined here.
 
 ## Posting the comment, accepting, declining
