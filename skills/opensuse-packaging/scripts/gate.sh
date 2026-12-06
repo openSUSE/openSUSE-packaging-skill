@@ -14,7 +14,7 @@
 # changes-range.py runs as a note that is never red: the versions the new
 # .changes entries describe that the target's .changes already does.
 #
-# Usage: gate.sh [DIR] [--entries N] [--amend-top AUTHOR] [--squash-mine AUTHOR] [--target PRJ[/PKG]]
+# Usage: gate.sh [DIR] [--entries N] [--amend-top AUTHOR] [--squash-mine AUTHOR] [--rewrap-mine AUTHOR] [--target PRJ[/PKG]]
 #                [--git-base REF] [--build-log FILE] [--cleaner-deviation REASON]
 #                [--no-entry REASON] [--full]
 #        gate.sh [DIR] --review FILE
@@ -34,6 +34,9 @@
 #   --amend-top  the .changes top entry is yours and still unaccepted (changes-guard)
 #   --squash-mine  the new top entry folds the run of your own unaccepted entries
 #                under it into one, when the user asks for it (changes-guard)
+#   --rewrap-mine  an older entry of yours Factory lacks may be rewrapped, format
+#                only (changes-guard); only when the target is Factory's devel
+#                project, so Factory is where the change goes next
 #   --target     the SR target (default: Factory's devel project, devel-of.sh; for a
 #                link into another openSUSE:/SUSE: project, that maintenance
 #                project; for a package Factory lacks, the link origin, else the
@@ -2326,17 +2329,18 @@ py() { python3 -I -X pycache_prefix="$PYTHONPYCACHEPREFIX" -c "$PY" "$@"; }
 # realpath -m is GNU-only (BSD realpath needs the path to exist): python's
 # realpath canonicalises a path that does not exist yet, on either.
 canon() { python3 -I -c 'import os,sys; print(os.path.realpath(sys.argv[-1]))' -- "$1"; }
-dir=.; entries=1; amend=""; squash=""; target=""; gitbase=""; buildlogs=(); deviation=""; noentry=""; full=0; review=""; nopts=0
+dir=.; entries=1; amend=""; squash=""; rewrap=""; target=""; gitbase=""; buildlogs=(); deviation=""; noentry=""; full=0; review=""; nopts=0
 obsbuild=0; repos=""; arches=""
 while [ $# -gt 0 ]; do
-  case "$1" in --entries|--amend-top|--squash-mine|--target|--git-base|--build-log|--cleaner-deviation|--no-entry|--review|--repos|--arches) [ $# -ge 2 ] || { echo "$1 needs a value" >&2; exit 2; };; esac
-  case "$1" in --entries|--amend-top|--squash-mine|--git-base|--build-log|--cleaner-deviation|--no-entry|--full) nopts=$((nopts+1)) ;; esac
+  case "$1" in --entries|--amend-top|--squash-mine|--rewrap-mine|--target|--git-base|--build-log|--cleaner-deviation|--no-entry|--review|--repos|--arches) [ $# -ge 2 ] || { echo "$1 needs a value" >&2; exit 2; };; esac
+  case "$1" in --entries|--amend-top|--squash-mine|--rewrap-mine|--git-base|--build-log|--cleaner-deviation|--no-entry|--full) nopts=$((nopts+1)) ;; esac
   case "$1" in
     -h|--help) awk 'NR>1 { if (!/^#/) exit; print }' "$0" | sed 's/^# \{0,1\}//'; exit 0 ;;
     --entries) [[ $2 =~ ^[1-9][0-9]*$ ]] || { echo "gate.sh: --entries takes a positive integer, got '$2'" >&2; exit 2; }
                entries=$2; shift 2 ;;
     --amend-top) amend=$2; shift 2 ;;
     --squash-mine) squash=$2; shift 2 ;;
+    --rewrap-mine) rewrap=$2; shift 2 ;;
     --target) target=$2; shift 2 ;;
     --git-base) gitbase=$2; shift 2 ;;
     --build-log) if [ -e "$2" ]; then buildlogs+=("$(realpath -- "$2")"); else buildlogs+=("$2"); fi; shift 2 ;;
@@ -2792,6 +2796,16 @@ if [ -e "${changes[0]}" ]; then
   fi
   show changelog-validate $rc "$log/changelog-validate.txt"
   guard=(); [ -n "$amend" ] && guard+=(--amend-top "$amend"); [ -n "$squash" ] && guard+=(--squash-mine "$squash")
+  # changes-guard checks a rewrap against Factory only: allowed only when the
+  # target is Factory's devel project, so Factory is where the change goes next.
+  norewrap=(--no-rewrap)
+  if [ -n "$rewrap" ]; then
+    guard+=(--rewrap-mine "$rewrap")
+    if [ -n "$own" ] && [ -n "$tprj" ]; then
+      [ "$drc" -ge 0 ] || devel_of
+      [ "$drc" -eq 0 ] && [ "${devel%%/*}" = "$tprj" ] && norewrap=()
+    fi
+  fi
   if [ -n "$tprj" ] && [ "$tprj" != "$own" ]; then
     # Against the target's copy, not the checkout's own committed one: a branch
     # commits its base, so its own copy is no evidence of what the target has.
@@ -2799,16 +2813,16 @@ if [ -e "${changes[0]}" ]; then
     for ch in "${changes[@]}"; do
       if timeout 60 geectl remote cat "$tprj" "$tpkg" "$ch" --format text > "$log/target-base/$ch" 2> "$log/target-base/$ch.err"; then
         echo "### $ch vs $tprj/$tpkg" >> "$log/changes-guard.txt"
-        "$HERE/changes-guard.sh" "${guard[@]+"${guard[@]}"}" --base "$log/target-base/$ch" --base-is-target "$ch" >> "$log/changes-guard.txt" 2>&1 || rc=1
+        "$HERE/changes-guard.sh" "${guard[@]+"${guard[@]}"}" --base "$log/target-base/$ch" --no-rewrap "$ch" >> "$log/changes-guard.txt" 2>&1 || rc=1
       elif grep -q -e 'not_found' -e 'returned 404' -e 'returned 410' "$log/target-base/$ch.err"; then
         echo "### $ch: not in $tprj/$tpkg, vs the committed copy" >> "$log/changes-guard.txt"
-        "$HERE/changes-guard.sh" "${guard[@]+"${guard[@]}"}" "$ch" >> "$log/changes-guard.txt" 2>&1 || rc=1
+        "$HERE/changes-guard.sh" "${guard[@]+"${guard[@]}"}" "${norewrap[@]+"${norewrap[@]}"}" "$ch" >> "$log/changes-guard.txt" 2>&1 || rc=1
       else
         echo "UNKNOWN: geectl remote cat $tprj $tpkg $ch failed: $(head -n 1 "$log/target-base/$ch.err")" >> "$log/changes-guard.txt"; rc=1
       fi
     done
   else
-    "$HERE/changes-guard.sh" "${guard[@]+"${guard[@]}"}" "${changes[@]}" > "$log/changes-guard.txt" 2>&1; rc=$?
+    "$HERE/changes-guard.sh" "${guard[@]+"${guard[@]}"}" "${norewrap[@]+"${norewrap[@]}"}" "${changes[@]}" > "$log/changes-guard.txt" 2>&1; rc=$?
   fi
   show changes-guard $rc "$log/changes-guard.txt"
 else

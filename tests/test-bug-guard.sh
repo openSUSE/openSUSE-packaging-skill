@@ -42,6 +42,8 @@ notfound() {
 }
 # Every read names its format: a configured default must not change what the guard parses.
 case " $* " in *" --format json "*|*" --format text "*) ;; *) echo "fake geectl: no --format: $*" >&2; exit 9 ;; esac
+n=0; for a in "$@"; do [ "$a" != --format ] || n=$((n+1)); done
+[ "$n" = 1 ] || { echo "error: the argument '--format <FORMAT>' cannot be used multiple times" >&2; exit 2; }
 key="$*"; key="${key/ --format json/}"
 f="$FIX/$(printf '%s' "$key" | tr -c 'A-Za-z0-9' '_')"
 [ -f "$f" ] || notfound "$@"

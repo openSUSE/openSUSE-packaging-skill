@@ -193,12 +193,18 @@ stacking a twentieth entry.
 separators, line wrapping may move) passes when that is the entry's only change and at least one
 new entry is prepended to carry it; the same reference without a new entry is red.
 
-**A format-only rewrap of an older entry the SR target lacks** passes and is reported
-(`rewrapped only (same words): <header>`): the header and the words stay identical, only
-whitespace and bullet markers (`-`, `*`, `+`) move. The target is Factory's copy (`geectl remote
-cat`, or `--released DIR`); an entry it holds stays insertion-only, and so does every entry under
-`--base-is-target` (gate.sh passes it when the baseline is the target's own `.changes`). gpsd's
-own unsubmitted entry, rewrapped, was refused as an edit of history.
+**`--rewrap-mine "<Your Name>"` — rewrap your OWN older entry the SR target lacks.** A
+format-only rewrap passes and is reported (`rewrapped only (same words): <header>`): the header
+stays identical, and so do the entry's bullets, in order, each at its nesting level with its
+words; only line breaks and indentation inside a bullet, and the marker character (`-`, `*`, `+`)
+at the same level, change. A bullet moved into or out of a sub-list, two bullets merged, a blank
+line added or removed, or the file's last newline dropped is red. Each rewrapped entry passes the
+`--amend-top` checks: its header carries AUTHOR and names the resolved geectl identity, and
+Factory's copy (read as `--amend-top` reads it) lacks it; another packager's entry is
+never rewrapped. `--no-rewrap` refuses every rewrap: gate.sh passes it when the baseline is the
+target's own `.changes`, and whenever the target is not Factory's devel project (Factory is then
+not where the change goes next, and the guard checks Factory only). gpsd's own unsubmitted entry,
+rewrapped, was refused as an edit of history.
 
 **Empty or whitespace-only lines removed at the very end of the committed file** pass and are
 reported: `geectl changelog validate` and `geectl commit` refuse a `.changes` that ends in them
@@ -337,7 +343,7 @@ a judgement, not a check, and stays outside this script.
 changes-range.py runs as a note that is never red: the versions the new .changes
 entries describe that the target's .changes already does, or a checkout older than its target.
 
-Usage: gate.sh [DIR] [--entries N] [--amend-top AUTHOR] [--squash-mine AUTHOR] [--target PRJ[/PKG]]
+Usage: gate.sh [DIR] [--entries N] [--amend-top AUTHOR] [--squash-mine AUTHOR] [--rewrap-mine AUTHOR] [--target PRJ[/PKG]]
                [--git-base REF] [--build-log FILE] [--cleaner-deviation REASON]
                [--no-entry REASON] [--full]
        gate.sh [DIR] --review FILE
@@ -357,6 +363,9 @@ Usage: gate.sh [DIR] [--entries N] [--amend-top AUTHOR] [--squash-mine AUTHOR] [
   --amend-top  the .changes top entry is yours and still unaccepted (changes-guard)
   --squash-mine  the new top entry folds the run of your own unaccepted entries
                under it into one, when the user asks for it (changes-guard)
+  --rewrap-mine  an older entry of yours Factory lacks may be rewrapped, format
+               only (changes-guard); only when the target is Factory's devel
+               project, so Factory is where the change goes next
   --target     the SR target (default: Factory's devel project, devel-of.sh; for a
                link into another openSUSE:/SUSE: project, that maintenance
                project; for a package Factory lacks, the link origin, else the

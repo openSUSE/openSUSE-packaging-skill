@@ -19,7 +19,7 @@ cat > "$work/bin/geectl" <<'EOF'
 #!/bin/bash
 echo "geectl $*" >> "$FIX/calls"; readlink "/proc/$$/fd/2" >> "$FIX/stderr-paths"
 # Every read names its format: a configured default must not change what the script parses.
-_a=(); fmt=""; while [ $# -gt 0 ]; do case $1 in --format) fmt=$2; [ "$2" = json ] || _a+=("$1" "$2"); shift 2 ;; *) _a+=("$1"); shift ;; esac; done
+_a=(); fmt=""; while [ $# -gt 0 ]; do case $1 in --format) [ -z "$fmt" ] || { echo "error: the argument '--format <FORMAT>' cannot be used multiple times" >&2; exit 2; }; fmt=$2; [ "$2" = json ] || _a+=("$1" "$2"); shift 2 ;; *) _a+=("$1"); shift ;; esac; done
 [ -n "$fmt" ] || { echo "fake geectl: no --format: ${_a[*]}" >&2; exit 99; }
 set -- "${_a[@]}"
 case "$*" in
