@@ -10195,5 +10195,215 @@
       "command": "bash @WORK@/refhost-ls.sh"
     },
     "cwd": "@PLAIN@"
+  },
+  "retired-guess-unset": {
+    "tool_name": "Bash",
+    "tool_input": {
+      "command": "$X pulls merge 5"
+    },
+    "cwd": "@PLAIN@"
+  },
+  "retired-guess-read": {
+    "tool_name": "Bash",
+    "tool_input": {
+      "command": "read -r c <<< x; $c pr m 3"
+    },
+    "cwd": "@PLAIN@"
+  },
+  "retired-guess-printf": {
+    "tool_name": "Bash",
+    "tool_input": {
+      "command": "$(printf t; printf ea) pulls merge 5"
+    },
+    "cwd": "@PLAIN@"
+  },
+  "retired-guess-ls": {
+    "tool_name": "Bash",
+    "tool_input": {
+      "command": "c=$(ls /usr/bin | head -1); $c pulls merge 5"
+    },
+    "cwd": "@PLAIN@"
+  },
+  "retired-guess-cat": {
+    "tool_name": "Bash",
+    "tool_input": {
+      "command": "\"$(cat name)\" pulls merge 5"
+    },
+    "cwd": "@PLAIN@"
+  },
+  "retired-guess-nameref": {
+    "tool_name": "Bash",
+    "tool_input": {
+      "command": "declare -n r=q; q=tea; $r pulls merge 5"
+    },
+    "cwd": "@PLAIN@"
+  },
+  "retired-guess-create": {
+    "tool_name": "Bash",
+    "tool_input": {
+      "command": "read -r c <<< x; $c pulls create --repo pool/x --title t"
+    },
+    "cwd": "@PLAIN@"
+  },
+  "retired-guess-edit": {
+    "tool_name": "Bash",
+    "tool_input": {
+      "command": "read -r c <<< x; $c pulls edit 3 --repo pool/x --title t"
+    },
+    "cwd": "@PLAIN@"
+  },
+  "retired-guess-api-merge": {
+    "tool_name": "Bash",
+    "tool_input": {
+      "command": "read -r c <<< x; $c api -X POST repos/pool/x/pulls/1/merge"
+    },
+    "cwd": "@PLAIN@"
+  },
+  "retired-guess-global-opt": {
+    "tool_name": "Bash",
+    "tool_input": {
+      "command": "read -r c <<< x; $c --debug pulls --login l merge 5"
+    },
+    "cwd": "@PLAIN@"
+  },
+  "retired-guess-git-pull": {
+    "tool_name": "Bash",
+    "tool_input": {
+      "command": "read -r g <<< x; $g pull --ff-only origin"
+    },
+    "cwd": "@PLAIN@"
+  },
+  "retired-guess-api-read": {
+    "tool_name": "Bash",
+    "tool_input": {
+      "command": "read -r c <<< x; $c -G src.opensuse.org api /repos/x/y"
+    },
+    "cwd": "@PLAIN@"
+  },
+  "retired-join-concat": {
+    "tool_name": "Bash",
+    "tool_input": {
+      "command": "python3 -c 'import subprocess; subprocess.run(\"tea\" + \" pulls merge 5\", shell=True)'"
+    },
+    "cwd": "@PLAIN@"
+  },
+  "retired-join-adjacent": {
+    "tool_name": "Bash",
+    "tool_input": {
+      "command": "python3 -c 'import subprocess; subprocess.run(\"tea\" \" pulls merge 5\", shell=True)'"
+    },
+    "cwd": "@PLAIN@"
+  },
+  "retired-join-single-quotes": {
+    "tool_name": "Bash",
+    "tool_input": {
+      "command": "python3 -c \"import subprocess; subprocess.run('tea' +' pr merge 5', shell=True)\""
+    },
+    "cwd": "@PLAIN@"
+  },
+  "retired-join-variable": {
+    "tool_name": "Bash",
+    "tool_input": {
+      "command": "python3 -c 'import subprocess; t=\"tea\"; subprocess.run([t,\"pulls\",\"create\",\"--repo\",\"pool/x\"])'"
+    },
+    "cwd": "@PLAIN@"
+  },
+  "retired-join-repeat": {
+    "tool_name": "Bash",
+    "tool_input": {
+      "command": "python3 -c 'import subprocess; subprocess.run([\"tea\"] * 1 + [\"pulls\",\"merge\"])'"
+    },
+    "cwd": "@PLAIN@"
+  },
+  "retired-join-execvp": {
+    "tool_name": "Bash",
+    "tool_input": {
+      "command": "python3 -c 'import os; os.execvp(\"tea\", (\"x\",\"pulls\",\"merge\",\"5\"))'"
+    },
+    "cwd": "@PLAIN@"
+  },
+  "retired-join-node": {
+    "tool_name": "Bash",
+    "tool_input": {
+      "command": "node -e 'const t=\"tea\"; require(\"child_process\").execFileSync(t, [\"pulls\",\"merge\",\"5\"])'"
+    },
+    "cwd": "@PLAIN@"
+  },
+  "retired-join-py-file": {
+    "tool_name": "Bash",
+    "tool_input": {
+      "command": "python3 @WORK@/retired-join.py"
+    },
+    "cwd": "@PLAIN@"
+  },
+  "retired-join-js-file": {
+    "tool_name": "Bash",
+    "tool_input": {
+      "command": "node @WORK@/retired-join.js"
+    },
+    "cwd": "@PLAIN@"
+  },
+  "geectl-gitea-comment-stamped": {
+    "tool_name": "Bash",
+    "tool_input": {
+      "command": "geectl pull-request comment gitea:incorg/incgit#5 --comment 'Thanks, applied.' --live"
+    },
+    "cwd": "@PLAIN@"
+  },
+  "geectl-gitea-comment-file-stamped": {
+    "tool_name": "Bash",
+    "tool_input": {
+      "command": "geectl pull-request comment gitea:incorg/incgit#12 --comment \"$(cat comment-12.txt)\" --live"
+    },
+    "cwd": "@WORK@"
+  },
+  "geectl-gitea-comment-own-item": {
+    "tool_name": "Bash",
+    "tool_input": {
+      "command": "geectl pull-request comment gitea:AI/mistral-vibe#7 --comment 'Fixed in the new revision.' --live"
+    },
+    "cwd": "@PLAIN@"
+  },
+  "geectl-gitea-comment-other-text": {
+    "tool_name": "Bash",
+    "tool_input": {
+      "command": "geectl pull-request comment gitea:incorg/incgit#5 --comment 'Thanks!' --live"
+    },
+    "cwd": "@PLAIN@"
+  },
+  "geectl-gitea-comment-file-other-text": {
+    "tool_name": "Bash",
+    "tool_input": {
+      "command": "geectl pull-request comment gitea:incorg/incgit#12 --comment \"$(cat comment-other.txt)\" --live"
+    },
+    "cwd": "@WORK@"
+  },
+  "geectl-gitea-comment-unrecorded": {
+    "tool_name": "Bash",
+    "tool_input": {
+      "command": "geectl pull-request comment gitea:perl/perl-Foo#2 --comment ok --live"
+    },
+    "cwd": "@PLAIN@"
+  },
+  "geectl-gitea-comment-other-pr": {
+    "tool_name": "Bash",
+    "tool_input": {
+      "command": "geectl pull-request comment gitea:incorg/incgit#12 --comment 'Thanks, applied.' --live"
+    },
+    "cwd": "@PLAIN@"
+  },
+  "geectl-gitea-comment-extra-command": {
+    "tool_name": "Bash",
+    "tool_input": {
+      "command": "geectl pull-request comment gitea:incorg/incgit#5 --comment 'Thanks, applied.' --live; ls"
+    },
+    "cwd": "@PLAIN@"
+  },
+  "geectl-gitea-comment-pool-other": {
+    "tool_name": "Bash",
+    "tool_input": {
+      "command": "geectl pull-request comment gitea:pool/dlib#9 --comment ok --live"
+    },
+    "cwd": "@PLAIN@"
   }
 }

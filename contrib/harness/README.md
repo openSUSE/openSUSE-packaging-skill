@@ -536,7 +536,11 @@ session. It asks before:
   `/comments/request/N`). On a contributor's request whose every target package you
   maintain (a person entry, not a group), only `geectl request add-comment --comment TEXT N`
   whose one text has the sha256 its incoming review's stamp recorded runs: a `$(cat FILE)`
-  substitution is read now. Anything else there asks. A FILE the same call writes, or one
+  substitution is read now. `geectl pull-request comment gitea:OWNER/REPO#N` runs on a PR
+  you opened, and on a contributor's PR in a repository `<owner>/_ObsPrj`'s
+  `_maintainership.json` lists you for when its one text has the sha256 that PR's stamp
+  recorded, the geectl command alone in the call; someone else's on `pool/<pkg>` always
+  asks. Anything else there asks. A FILE the same call writes, or one
   whose path or a link on the way passes through `/proc` or `/dev` (`/proc/self/cwd` is the
   guard's own directory, not the shell's), cannot be read now and is refused; a relative
   FILE is joined to the event's directory as the kernel resolves it, so a `..` after a link
