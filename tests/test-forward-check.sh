@@ -32,6 +32,9 @@ fmt = [args[i + 1] for i, a in enumerate(args[:-1]) if a == "--format"]
 if not fmt:
     sys.stderr.write("fake geectl: no --format: %s\n" % " ".join(args))
     sys.exit(99)
+if len(fmt) > 1:
+    sys.stderr.write("error: the argument '--format <FORMAT>' cannot be used multiple times\n")
+    sys.exit(2)
 if fmt == ["json"]:
     i = args.index("--format")
     del args[i:i + 2]

@@ -103,7 +103,7 @@ mkdir -p "$work/bin" "$work/factory"
 cat > "$work/bin/geectl" <<'EOF'
 #!/bin/bash
 # Every read names its format: a configured default must not change what the script parses.
-_a=(); _f=""; while [ $# -gt 0 ]; do case $1 in --format) _f=$2; [ "$2" = json ] || _a+=("$1" "$2"); shift 2 ;; *) _a+=("$1"); shift ;; esac; done
+_a=(); _f=""; while [ $# -gt 0 ]; do case $1 in --format) [ -z "$_f" ] || { echo "error: the argument '--format <FORMAT>' cannot be used multiple times" >&2; exit 2; }; _f=$2; [ "$2" = json ] || _a+=("$1" "$2"); shift 2 ;; *) _a+=("$1"); shift ;; esac; done
 [ -n "$_f" ] || { echo "fake geectl: no --format: ${_a[*]}" >&2; exit 99; }
 set -- "${_a[@]}"
 # TARGET_SPEC=v<version>: the target's spec carries that Version
@@ -765,7 +765,7 @@ cat > "$work/obin/geectl" <<'EOF'
 #!/bin/bash
 [ -n "${GEO_LOG:-}" ] && printf '%s\n' "$*" >> "$GEO_LOG"
 # Every read names its format: a configured default must not change what the script parses.
-_a=(); _f=""; while [ $# -gt 0 ]; do case $1 in --format) _f=$2; [ "$2" = json ] || _a+=("$1" "$2"); shift 2 ;; *) _a+=("$1"); shift ;; esac; done
+_a=(); _f=""; while [ $# -gt 0 ]; do case $1 in --format) [ -z "$_f" ] || { echo "error: the argument '--format <FORMAT>' cannot be used multiple times" >&2; exit 2; }; _f=$2; [ "$2" = json ] || _a+=("$1" "$2"); shift 2 ;; *) _a+=("$1"); shift ;; esac; done
 [ -n "$_f" ] || { echo "fake geectl: no --format: ${_a[*]}" >&2; exit 99; }
 set -- "${_a[@]}"
 case "$1" in
@@ -894,10 +894,30 @@ grep -qF "## target: rc=0" <<<"$out" && grep -qF "the checkout is based on devel
 # newest entry, which Factory lacks, is still an edit of the target's history.
 co "$work/t-rewrap" 'home:<you>:branches:devel:example' devel:example "$O/devel:example/foo"
 sed -i 's/^- Update to 0\.9\.8$/- Update to\n  0.9.8/' "$work/t-rewrap/foo.changes"
-og "$work/t-rewrap"
-grep -qF "## changes-guard: rc=1" <<<"$out" && grep -qF "already in the SR target" "$work/gate-foo/changes-guard.txt" \
+og "$work/t-rewrap" --rewrap-mine 'Jane Packager'
+grep -qF "## changes-guard: rc=1" <<<"$out" && grep -qF "no rewrap is allowed here" "$work/gate-foo/changes-guard.txt" \
   && pass "branch of the devel project, devel's entry rewrapped: changes-guard red against the target's copy" \
   || { fail "branch of the devel project, devel's entry rewrapped"; printf '%s\n' "$out" | sed 's/^/    /'; }
+# --rewrap-mine reaches changes-guard: a direct commit in Factory's devel project may
+# rewrap its own entry Factory lacks, since Factory is where the change goes next.
+co "$work/t-rw-devel" devel:example - "$O/devel:example/foo"
+sed -i 's/^- Update to 0\.9\.8$/- Update to\n  0.9.8/' "$work/t-rw-devel/foo.changes"
+og "$work/t-rw-devel" --rewrap-mine 'Jane Packager'
+grep -qF "## changes-guard: rc=0" <<<"$out" && grep -qF "rewrapped only" "$work/gate-foo/changes-guard.txt" \
+  && pass "direct commit in the devel project, --rewrap-mine: its own unreleased entry rewrapped, changes-guard green" \
+  || { fail "direct commit in the devel project, --rewrap-mine"; printf '%s\n' "$out" | sed 's/^/    /'; }
+og "$work/t-rw-devel"
+grep -qF "## changes-guard: rc=1" <<<"$out" \
+  && pass "direct commit in the devel project, no --rewrap-mine: the rewrap is red" \
+  || { fail "direct commit in the devel project, no --rewrap-mine"; printf '%s\n' "$out" | sed 's/^/    /'; }
+# No devel project in Factory (devel-of exit 4): the target is the checkout's own
+# project, Factory is not next, and the guard checks Factory only: no rewrap.
+mv "$O/devel/foo" "$O/devel/foo.off"
+og "$work/t-rw-devel" --rewrap-mine 'Jane Packager'
+mv "$O/devel/foo.off" "$O/devel/foo"
+grep -qF "## changes-guard: rc=1" <<<"$out" && grep -qF "no rewrap is allowed here" "$work/gate-foo/changes-guard.txt" \
+  && pass "no devel project in Factory, --rewrap-mine: the rewrap is red (fail closed)" \
+  || { fail "no devel project in Factory, --rewrap-mine"; printf '%s\n' "$out" | sed 's/^/    /'; }
 # Patch tags against the target: a patch the target ships unchanged only gets
 # a note, the same patch edited is red, and without the target's files (a new
 # package there, or a failed listing) every patch counts as changed.
@@ -1136,7 +1156,7 @@ mkdir -p "$work/obbin" "$work/ob"
 cat > "$work/obbin/geectl" <<'EOF'
 #!/bin/bash
 # Every read names its format: a configured default must not change what the script parses.
-_a=(); _f=""; while [ $# -gt 0 ]; do case $1 in --format) _f=$2; [ "$2" = json ] || _a+=("$1" "$2"); shift 2 ;; *) _a+=("$1"); shift ;; esac; done
+_a=(); _f=""; while [ $# -gt 0 ]; do case $1 in --format) [ -z "$_f" ] || { echo "error: the argument '--format <FORMAT>' cannot be used multiple times" >&2; exit 2; }; _f=$2; [ "$2" = json ] || _a+=("$1" "$2"); shift 2 ;; *) _a+=("$1"); shift ;; esac; done
 [ -n "$_f" ] || { echo "fake geectl: no --format: ${_a[*]}" >&2; exit 99; }
 set -- "${_a[@]}"
 P='home:<you>:branches:devel:example'

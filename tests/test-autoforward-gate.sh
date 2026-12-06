@@ -21,7 +21,7 @@ cat > "$work/bin/geectl" <<'EOF'
 #!/bin/bash
 echo "geectl $*" >> "$FIX/calls"
 # Every read names its format: a configured default must not change what the script parses.
-_a=(); _f=""; while [ $# -gt 0 ]; do case $1 in --format) _f=$2; [ "$2" = json ] || _a+=("$1" "$2"); shift 2 ;; *) _a+=("$1"); shift ;; esac; done
+_a=(); _f=""; while [ $# -gt 0 ]; do case $1 in --format) [ -z "$_f" ] || { echo "error: the argument '--format <FORMAT>' cannot be used multiple times" >&2; exit 2; }; _f=$2; [ "$2" = json ] || _a+=("$1" "$2"); shift 2 ;; *) _a+=("$1"); shift ;; esac; done
 [ -n "$_f" ] || { echo "fake geectl: no --format: ${_a[*]}" >&2; exit 99; }
 set -- "${_a[@]}"
 if [ "$1 $2" = "gitea raw-file" ]; then

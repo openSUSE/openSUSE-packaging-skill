@@ -15,12 +15,11 @@
 # file. That holds iff all new bytes are prepended above the old content —
 # a deletion or a mid-file insertion shifts the suffix and trips it.
 #
-# Usage: changes-guard.sh [--base FILE] [--base-is-target] [--amend-top AUTHOR] [--squash-mine AUTHOR] [--released DIR] <pkg>.changes [...]
+# Usage: changes-guard.sh [--base FILE] [--no-rewrap] [--amend-top AUTHOR] [--squash-mine AUTHOR] [--rewrap-mine AUTHOR] [--released DIR] <pkg>.changes [...]
 #   --base FILE  compare against FILE instead of the auto-detected baseline
 #                (useful outside a checkout, or to diff two arbitrary versions)
-#   --base-is-target
-#                the baseline is the SR target's copy: every entry in it is in
-#                the target, so none may be rewrapped (see below)
+#   --no-rewrap  refuse every rewrap, --rewrap-mine or not: the baseline is the
+#                SR target's own copy, or Factory is not the next target
 #   --amend-top AUTHOR
 #                Also allow the TOPMOST committed entry to be amended — grown,
 #                reworded, or rewritten, date refreshed — provided BOTH the
@@ -47,9 +46,14 @@
 #                for each), and every entry below the folded run stays
 #                byte-for-byte identical. Another packager's entry is never
 #                folded (swift-lang: a rewrite of the whole file deleted them).
+#   --rewrap-mine AUTHOR
+#                Also allow a format-only rewrap of an older entry (see below)
+#                whose header carries AUTHOR (YOUR own name) and names the
+#                resolved geectl identity, and which openSUSE:Factory does not
+#                hold yet (the --amend-top checks, for each rewrapped entry).
 #   --released DIR
 #                openSUSE:Factory's copy of each .changes, by file name, for the
-#                --amend-top, --squash-mine and rewrap checks (offline/tests; a file missing there = not in
+#                --amend-top, --squash-mine and --rewrap-mine checks (offline/tests; a file missing there = not in
 #                Factory; the identity check still runs). Default: `geectl remote cat openSUSE:Factory <pkg> <file> --format text`, the
 #                package from .osc/_package or the git checkout's directory name;
 #                a 404 means a new package.
@@ -74,11 +78,14 @@
 # The entry's separator and body, and every other entry, stay byte-identical;
 # a well-formed header that changed, or a repair with any other change, fails.
 #
-# A format-only rewrap of an older entry the SR target (openSUSE:Factory, or
-# --released DIR) does not hold yet passes and is reported: its header and its
-# words stay identical, only whitespace and bullet markers (-, *, +) move. An
-# entry the target holds, or any entry under --base-is-target, stays
-# insertion-only.
+# Under --rewrap-mine, a format-only rewrap of your own older entry the SR
+# target (openSUSE:Factory, or --released DIR) does not hold yet passes and is
+# reported: the header stays identical, and so do the entry's bullets, in order,
+# each at its nesting level with its words; only line breaks and indentation
+# inside a bullet, and the marker character (-, *, +) at the same level, may
+# change. A blank line, or the file's last newline, is no rewrap whitespace.
+# Another packager's entry, an entry the target holds, or any entry under
+# --no-rewrap stays insertion-only.
 #
 # Empty or whitespace-only lines removed at the very END of the committed file
 # pass and are reported (`geectl changelog validate` and `geectl commit` refuse
@@ -88,22 +95,24 @@
 #   Exit: 0 = insertion-only (or an allowed --amend-top, --squash-mine, reference,
 #         header-repair or rewrap edit, or new file), 1 = a prior entry was modified, 2 = usage error,
 #         3 = an input (a .changes file or the --base FILE) is unreadable, or
-#         --amend-top/--squash-mine cannot tell whose an entry is or whether
+#         --amend-top/--squash-mine/--rewrap-mine cannot tell whose an entry is or whether
 #         Factory has it (wins over 1: the run is incomplete).
 set -euo pipefail
 
 base_override=""
-base_is_target=""
+no_rewrap=""
+rewrap_author=""
 amend_author=""
 squash_author=""
 released_dir=""
 while :; do
-  case "${1:-}" in --base|--amend-top|--squash-mine|--released) [ $# -ge 2 ] || { echo "$1 needs a value" >&2; exit 2; };; esac
+  case "${1:-}" in --base|--amend-top|--squash-mine|--rewrap-mine|--released) [ $# -ge 2 ] || { echo "$1 needs a value" >&2; exit 2; };; esac
   case "${1:-}" in
     -h|--help) awk 'NR>1 { if (!/^#/) exit; print }' "$0" | sed 's/^# \{0,1\}//'; exit 0 ;;
     "") awk 'NR>1 { if (!/^#/) exit; print }' "$0" | sed 's/^# \{0,1\}//'; exit 2 ;;
     --base) base_override=$2; shift 2 ;;
-    --base-is-target) base_is_target=1; shift ;;
+    --no-rewrap) no_rewrap=1; shift ;;
+    --rewrap-mine) rewrap_author=$2; shift 2 ;;
     --amend-top) amend_author=$2; shift 2 ;;
     --squash-mine) squash_author=$2; shift 2 ;;
     --released) released_dir=$2; shift 2 ;;
@@ -321,9 +330,10 @@ PY
 }
 
 # Every baseline entry survives below the new ones, byte-for-byte or with only
-# its body rewrapped: the same words once each line's leading bullet marker is
-# dropped. Prints the rewrapped entries' header lines; exit 1 otherwise, or
-# when nothing was rewrapped.
+# its body rewrapped: the same blank lines and bullets in the same order, each
+# bullet at the same nesting level (the rank of its marker's indentation) with
+# the same words. Prints the rewrapped entries' header lines; exit 1 otherwise,
+# or when nothing was rewrapped.
 rewrap_only() {                    # $1 = work, $2 = base
   python3 -I - "$1" "$2" <<'PY'
 import sys
@@ -335,18 +345,28 @@ def entries(path):
         elif not out: return None
         else: out[-1].append(line)
     return out
-def words(body):
+MARK = ("-", "*", "+")
+def shape(body):
+    indent = lambda line: len(line) - len(line.lstrip())
+    levels = sorted({indent(l) for l in body if l.split() and l.split()[0] in MARK})
     out = []
     for line in body:
         w = line.split()
-        out += w[1:] if w and w[0] in ("-", "*", "+") else w
-    return out
+        if not w:
+            out.append(("blank", line))
+        elif w[0] in MARK:
+            out.append(["bullet", levels.index(indent(line)), w[1:]])
+        elif out and out[-1][0] != "blank":
+            out[-1][2] = out[-1][2] + w
+        else:
+            out.append(["text", None, w])
+    return [tuple(t) if t[0] == "blank" else (t[0], t[1], tuple(t[2])) for t in out]
 work, base = entries(sys.argv[1]), entries(sys.argv[2])
 if not work or not base or len(work) < len(base): sys.exit(1)
 heads = []
 for b, w in zip(base, work[len(work) - len(base):]):
     if b == w: continue
-    if len(b) < 2 or b[:2] != w[:2] or words(b[2:]) != words(w[2:]): sys.exit(1)
+    if len(b) < 2 or b[:2] != w[:2] or shape(b[2:]) != shape(w[2:]): sys.exit(1)
     heads.append(b[1])
 print("\n".join(heads))
 sys.exit(0 if heads else 1)
@@ -418,14 +438,22 @@ for work in "$@"; do
            "also prepend a new entry documenting it (e.g. '- Reference boo#N for CVE-…')." >&2
       rc=1
     fi
-  elif heads=$(rewrap_only "$work" "$base"); then
+  elif [ -n "$rewrap_author" ] && heads=$(rewrap_only "$work" "$base"); then
     mapfile -t hl <<<"$heads"
-    if [ -n "$base_is_target" ]; then
-      echo "$work: ERROR — a rewrapped older entry is already in the SR target ('${hl[0]}'):" \
-           "it is history. Restore it byte-for-byte." >&2
+    if [ -n "$no_rewrap" ]; then
+      echo "$work: ERROR — an older entry was rewrapped, and no rewrap is allowed here (the" \
+           "baseline is the SR target's copy, or Factory is not the next target): '${hl[0]}'." \
+           "Restore it byte-for-byte." >&2
       rc=1
     else
-      r=0; top_released "$work" "a rewrapped entry" "${hl[@]}" || r=$?
+      r=0
+      for h in "${hl[@]}"; do
+        case "$h" in *"$rewrap_author"*) ;; *)
+          echo "$work: ERROR — a rewrapped entry is not yours ('$h' does not name $rewrap_author):" \
+               "another packager's entry is history. Restore it byte-for-byte." >&2
+          r=1 ;; esac
+      done
+      [ $r != 0 ] || { top_mine "$work" "a rewrapped entry" "${hl[@]}" && top_released "$work" "a rewrapped entry" "${hl[@]}"; } || r=$?
       if [ $r = 0 ]; then
         for h in "${hl[@]}"; do echo "$work: rewrapped only (same words): $h"; done
         echo "$work: OK — older entries the SR target lacks changed only by rewrapping"

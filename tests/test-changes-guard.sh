@@ -118,33 +118,74 @@ case_ ref-rewrapped 0 "only by added bug/CVE references" --base "$work/rewrap/ba
 
 mk reflow; mkdir -p "$work/reflow/factory"; { old1; old2; } | tee "$work/reflow/factory/foo.changes" > "$work/reflow/base/foo.changes"
 { new1; old1 | sed 's/^  \* cramfsck/    * cramfsck/'; old2; } > "$work/reflow/foo.changes"
-case_ old-entry-reindented 1 "already in openSUSE:Factory" --released "$work/reflow/factory" \
+case_ old-entry-reindented 1 "not an exact suffix" --rewrap-mine 'Other Person' --released "$work/reflow/factory" \
   --base "$work/reflow/base/foo.changes" "$work/reflow/foo.changes"
 
-# A format-only rewrap (the same words; whitespace and bullet markers moved) of
-# an entry the SR target lacks passes (gpsd); one the target has does not.
-RW="rewrapped only"
+# --rewrap-mine: a format-only rewrap of YOUR OWN entry the SR target lacks
+# passes (gpsd): every bullet keeps its place, nesting level and words; only line
+# breaks, indentation inside a bullet and the marker character at the same level
+# move. Another packager's entry, one the target has, or no opt-in: refused.
+RW="rewrapped only"; RM=(--rewrap-mine 'Jane Packager')
 draft() { entry "Sat Oct 17 08:00:00 UTC 2026" "$JANE" "- Update to 3.27" \
   "  * gpsd: fix a crash when a receiver reports more satellites than" "    the buffer holds" "  * docs updates"; }
 redraft() { entry "Sat Oct 17 08:00:00 UTC 2026" "$JANE" "- Update to 3.27" \
   "  + gpsd: fix a crash when a receiver reports more satellites than the buffer holds" "  + docs" "    updates"; }
 mk rw; mkdir -p "$work/rw/factory"; { old1; old2; } > "$work/rw/factory/foo.changes"
 { draft; old1; old2; } > "$work/rw/base/foo.changes"; { new1; redraft; old1; old2; } > "$work/rw/foo.changes"
-case_ rewrap-unreleased 0 "$RW" --released "$work/rw/factory" --base "$work/rw/base/foo.changes" "$work/rw/foo.changes"
+case_ rewrap-unreleased 0 "$RW" "${RM[@]}" --released "$work/rw/factory" --base "$work/rw/base/foo.changes" "$work/rw/foo.changes"
+case_ rewrap-without-opt-in 1 "not an exact suffix" --released "$work/rw/factory" --base "$work/rw/base/foo.changes" "$work/rw/foo.changes"
 mkdir -p "$work/rw/top"; { redraft; old1; old2; } > "$work/rw/top/foo.changes"
-case_ rewrap-unreleased-no-new-entry 0 "$RW" --released "$work/rw/factory" --base "$work/rw/base/foo.changes" "$work/rw/top/foo.changes"
-CAT_MODE=404 case_ rewrap-new-package 0 "$RW" --base "$work/rw/base/foo.changes" "$work/rw/foo.changes"
-CAT_MODE=err case_ rewrap-factory-unreadable 3 "cannot tell whether openSUSE:Factory" --base "$work/rw/base/foo.changes" "$work/rw/foo.changes"
-case_ rewrap-base-is-target 1 "already in the SR target" --base-is-target \
+case_ rewrap-unreleased-no-new-entry 0 "$RW" "${RM[@]}" --released "$work/rw/factory" --base "$work/rw/base/foo.changes" "$work/rw/top/foo.changes"
+CAT_MODE=404 case_ rewrap-new-package 0 "$RW" "${RM[@]}" --base "$work/rw/base/foo.changes" "$work/rw/foo.changes"
+CAT_MODE=err case_ rewrap-factory-unreadable 3 "cannot tell whether openSUSE:Factory" "${RM[@]}" --base "$work/rw/base/foo.changes" "$work/rw/foo.changes"
+case_ rewrap-no-rewrap 1 "no rewrap is allowed here" "${RM[@]}" --no-rewrap \
+  --released "$work/rw/factory" --base "$work/rw/base/foo.changes" "$work/rw/foo.changes"
+IDENTITY_MODE=fail case_ rewrap-identity-fails 3 "cannot tell whether a rewrapped entry is yours" "${RM[@]}" \
   --released "$work/rw/factory" --base "$work/rw/base/foo.changes" "$work/rw/foo.changes"
 mkdir -p "$work/rw/word" "$work/rw/head" "$work/rw/both"
 { new1; redraft | sed 's/the buffer holds/the buffer can hold/'; old1; old2; } > "$work/rw/word/foo.changes"
-case_ rewrap-plus-word 1 "not an exact suffix" --released "$work/rw/factory" --base "$work/rw/base/foo.changes" "$work/rw/word/foo.changes"
+case_ rewrap-plus-word 1 "not an exact suffix" "${RM[@]}" --released "$work/rw/factory" --base "$work/rw/base/foo.changes" "$work/rw/word/foo.changes"
 { new1; redraft | sed 's/^Sat Oct 17 08:00:00/Sat Oct 17 08:00:01/'; old1; old2; } > "$work/rw/head/foo.changes"
-case_ rewrap-plus-header 1 "not an exact suffix" --released "$work/rw/factory" --base "$work/rw/base/foo.changes" "$work/rw/head/foo.changes"
-{ new1; redraft; old1 | sed 's/^  \* cramfsck/    * cramfsck/'; old2; } > "$work/rw/both/foo.changes"
-case_ rewrap-plus-released-rewrap 1 "already in openSUSE:Factory" --released "$work/rw/factory" \
+case_ rewrap-plus-header 1 "not an exact suffix" "${RM[@]}" --released "$work/rw/factory" --base "$work/rw/base/foo.changes" "$work/rw/head/foo.changes"
+{ new1; redraft; old1 | awk '/separators or$/ { print "  * cramfsck: reject dirent names containing path separators or traversal"; next }
+  /^    traversal components\.$/ { print "    components."; next } { print }'; old2; } > "$work/rw/both/foo.changes"
+case_ rewrap-plus-foreign-rewrap 1 "is not yours" "${RM[@]}" --released "$work/rw/factory" \
   --base "$work/rw/base/foo.changes" "$work/rw/both/foo.changes"
+# Another packager's entry, unreleased: never rewrapped, even under --rewrap-mine.
+mk rwo; mkdir -p "$work/rwo/factory"; old2 > "$work/rwo/factory/foo.changes"
+{ old1; old2; } > "$work/rwo/base/foo.changes"
+{ new1; old1 | awk '/separators or$/ { print "  * cramfsck: reject dirent names containing path separators or traversal"; next }
+  /^    traversal components\.$/ { print "    components."; next } { print }'; old2; } > "$work/rwo/foo.changes"
+case_ rewrap-foreign-entry 1 "is not yours" "${RM[@]}" --released "$work/rwo/factory" --base "$work/rwo/base/foo.changes" "$work/rwo/foo.changes"
+mkdir -p "$work/rwo/as-other"; cp "$work/rwo/foo.changes" "$work/rwo/as-other/"
+case_ rewrap-foreign-entry-named 1 "is not yours" --rewrap-mine "$OTHER" --released "$work/rwo/factory" \
+  --base "$work/rwo/base/foo.changes" "$work/rwo/as-other/foo.changes"
+# The structure is the meaning: a bullet moved into a sub-list, two bullets
+# merged, or an entry's blank lines and the file's last newline dropped.
+own() { entry "Sat Oct 17 08:00:00 UTC 2026" "$JANE" "$@"; }
+rws() {   # rws <name> <base entry lines (\n)> <work entry lines (\n)>
+  mk "$1"; mkdir -p "$work/$1/factory"; old2 > "$work/$1/factory/foo.changes"
+  { own "$2"; old2; } > "$work/$1/base/foo.changes"; { new1; own "$3"; old2; } > "$work/$1/foo.changes"
+}
+rws rwdemote $'- Update to 1.2:\n  * Fix crash in parser\n- Drop fix-cve.patch, merged upstream' \
+  $'- Update to 1.2:\n  * Fix crash in parser\n  * Drop fix-cve.patch, merged upstream'
+case_ rewrap-demotes-a-bullet 1 "not an exact suffix" "${RM[@]}" --released "$work/rwdemote/factory" \
+  --base "$work/rwdemote/base/foo.changes" "$work/rwdemote/foo.changes"
+rws rwmerge $'- Disable tests on s390x\n- Enable LTO' $'- Disable tests on s390x Enable LTO'
+case_ rewrap-merges-bullets 1 "not an exact suffix" "${RM[@]}" --released "$work/rwmerge/factory" \
+  --base "$work/rwmerge/base/foo.changes" "$work/rwmerge/foo.changes"
+rws rwswap $'- Update to 1.2:\n  * Fix crash in parser\n- Drop fix-cve.patch, merged upstream' \
+  $'- Update to 1.2:\n  + Fix crash\n    in parser\n- Drop fix-cve.patch,\n  merged upstream'
+case_ rewrap-marker-swap-same-level 0 "$RW" "${RM[@]}" --released "$work/rwswap/factory" \
+  --base "$work/rwswap/base/foo.changes" "$work/rwswap/foo.changes"
+mk rwnl; mkdir -p "$work/rwnl/factory"; : > "$work/rwnl/factory/foo.changes"
+own "- x" > "$work/rwnl/base/foo.changes"; { new1; printf '%s\n%s - %s\n- x' "$SEP" "Sat Oct 17 08:00:00 UTC 2026" "$JANE"; } > "$work/rwnl/foo.changes"
+case_ rewrap-drops-blank-lines-and-final-newline 1 "not an exact suffix" "${RM[@]}" --released "$work/rwnl/factory" \
+  --base "$work/rwnl/base/foo.changes" "$work/rwnl/foo.changes"
+mk rwbl; mkdir -p "$work/rwbl/factory"; old2 > "$work/rwbl/factory/foo.changes"
+{ own "- x"; old2; } > "$work/rwbl/base/foo.changes"; { new1; own "- x" | sed '$d'; old2; } > "$work/rwbl/foo.changes"
+case_ rewrap-drops-blank-line-between-entries 1 "not an exact suffix" "${RM[@]}" --released "$work/rwbl/factory" \
+  --base "$work/rwbl/base/foo.changes" "$work/rwbl/foo.changes"
 
 # --squash-mine: the run of your own unreleased entries on top folds into ONE
 # new entry; every entry below it stays byte-identical (swift-lang: the first
@@ -182,8 +223,6 @@ case_ squash-new-entry-not-yours 1 "not an exact suffix" --squash-mine 'Jane Pac
 # Blank lines at the very end of the committed file may go (geectl refuses a
 # .changes that ends in them); nothing else is loosened by it.
 TRIM="blank line(s) at the end of the committed .changes trimmed"
-# Factory holds old1 and old2: a whitespace change inside them is no rewrap the guard allows
-mkdir -p "$work/fac"; { old1; old2; } > "$work/fac/foo.changes"; FAC="already in openSUSE:Factory"
 tail3() { { old1; old2; echo; echo; } > "$work/$1/base/foo.changes"; }
 mk trim; tail3 trim; { new1; old1; old2 | sed '$d'; } > "$work/trim/foo.changes"
 case_ trim-eof-blanks 0 "3 $TRIM" --base "$work/trim/base/foo.changes" "$work/trim/foo.changes"
@@ -194,20 +233,20 @@ case_ trim-some-eof-blanks 0 "2 $TRIM" --base "$work/trimpart/base/foo.changes" 
 mk trimedit; tail3 trimedit; { new1; old1 | sed 's/(upstreamed)/(upstream)/'; old2 | sed '$d'; } > "$work/trimedit/foo.changes"
 case_ trim-plus-old-entry-edit 1 "not an exact suffix" --base "$work/trimedit/base/foo.changes" "$work/trimedit/foo.changes"
 mk trimmid; tail3 trimmid; { new1; old1 | sed '$d'; old2 | sed '$d'; } > "$work/trimmid/foo.changes"
-case_ trim-plus-blank-between-entries 1 "$FAC" --released "$work/fac" --base "$work/trimmid/base/foo.changes" "$work/trimmid/foo.changes"
+case_ trim-plus-blank-between-entries 1 "not an exact suffix" --base "$work/trimmid/base/foo.changes" "$work/trimmid/foo.changes"
 mk midonly; { old1; old2; } > "$work/midonly/base/foo.changes"; { new1; old1 | sed '$d'; old2; } > "$work/midonly/foo.changes"
-case_ blank-between-entries-removed 1 "$FAC" --released "$work/fac" --base "$work/midonly/base/foo.changes" "$work/midonly/foo.changes"
+case_ blank-between-entries-removed 1 "not an exact suffix" --base "$work/midonly/base/foo.changes" "$work/midonly/foo.changes"
 mk lastline; tail3 lastline; { new1; old1; old2 | sed '$d' | sed '$d'; } > "$work/lastline/foo.changes"
 case_ trim-plus-last-line-removed 1 "not an exact suffix" --base "$work/lastline/base/foo.changes" "$work/lastline/foo.changes"
 mk nonl; tail3 nonl; { new1; old1; old2 | sed '$d'; } | head -c -1 > "$work/nonl/foo.changes"
-case_ trim-plus-final-newline-removed 1 "$FAC" --released "$work/fac" --base "$work/nonl/base/foo.changes" "$work/nonl/foo.changes"
+case_ trim-plus-final-newline-removed 1 "not an exact suffix" --base "$work/nonl/base/foo.changes" "$work/nonl/foo.changes"
 # geectl counts whitespace-only lines at the end among the blank ones it refuses
 mk wsline; { old1; old2 | sed '$d'; echo '  '; } > "$work/wsline/base/foo.changes"; { new1; old1; old2 | sed '$d'; } > "$work/wsline/foo.changes"
 case_ whitespace-only-last-line-removed 0 "1 $TRIM" --base "$work/wsline/base/foo.changes" "$work/wsline/foo.changes"
 mk wsmix; { old1; old2; printf ' \t\n\n  '; } > "$work/wsmix/base/foo.changes"; { new1; old1; old2 | sed '$d'; } > "$work/wsmix/foo.changes"
 case_ whitespace-and-blank-lines-removed 0 "4 $TRIM" --base "$work/wsmix/base/foo.changes" "$work/wsmix/foo.changes"
 mk wsmid; { old1 | sed '$d'; echo '  '; old2; } > "$work/wsmid/base/foo.changes"; { new1; old1 | sed '$d'; old2; } > "$work/wsmid/foo.changes"
-case_ whitespace-only-line-between-entries-removed 1 "$FAC" --released "$work/fac" --base "$work/wsmid/base/foo.changes" "$work/wsmid/foo.changes"
+case_ whitespace-only-line-between-entries-removed 1 "not an exact suffix" --base "$work/wsmid/base/foo.changes" "$work/wsmid/foo.changes"
 # A malformed header in an older entry is repaired, and reported: geectl commit
 # refuses the whole file on it. Only the header line may change, only a
 # malformed one, and the entry keeps its author and its date.
