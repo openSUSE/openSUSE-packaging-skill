@@ -39,7 +39,7 @@ LABEL org.opencontainers.image.description="opencode with the openSUSE-packaging
 LABEL org.opencontainers.image.source="https://github.com/openSUSE/openSUSE-packaging-skill"
 
 RUN zypper -n in --no-recommends \
-        opencode gitea-tea gh bugwarden spec-cleaner rpmlint \
+        opencode gh bugwarden spec-cleaner rpmlint \
         obs-service-source_validator obs-service-download_files obs-service-obs_scm \
         obs-scm-bridge \
         obs-service-tar obs-service-recompress obs-service-set_version \

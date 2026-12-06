@@ -25,7 +25,7 @@ N=opensuse-packaging
 
 mkdir -p "$tools/bin" "$tools/userbin" "$tools/evilbin" "$FIX/secrets" "$FIX/store/volumes" "$work/home/.config" \
   "$work/ws/bin" "$work/a,b" "$work/a:b" \
-  "$work/planted/ruamel" "$work/config/mcp-bugzilla" "$work/run/sub"
+  "$work/planted" "$work/config/mcp-bugzilla" "$work/run/sub"
 ln -s home "$work/homelink"
 ln -s "$work/ws/bin" "$tools/wslink"
 # A link the agent could repoint: it lies in the work directory and leads out of it.
@@ -361,7 +361,7 @@ EOF
 for f in python3 jq realpath head base64 tr id mkdir seq sleep cat ls cp cmp mktemp rm ln ssh-keygen git rmdir sort; do
   # python3 comes from the system directories, as the launcher uses it in
   # production: the caller's PATH may hold another python3 first (setup-python
-  # in CI), which has no ruamel.yaml, and the launcher never sees it.
+  # in CI), and the launcher never sees it.
   if [ "$f" = python3 ]; then
     real=$(PATH=/usr/local/bin:/usr/bin:/bin command -v python3)
   else
@@ -400,9 +400,7 @@ done
 mkdir -p "$work/ws/usr/bin"
 cp "$work/ws/podman" "$work/ws/usr/bin/env"
 # What an agent could leave in a work directory for the launcher to import.
-for m in ruamel/__init__ sitecustomize; do
-  printf 'import os\nopen(os.environ["FIX"] + "/planted-ran", "w").close()\n' > "$work/planted/$m.py"
-done
+printf 'import os\nopen(os.environ["FIX"] + "/planted-ran", "w").close()\n' > "$work/planted/sitecustomize.py"
 
 printf 'BZ-SECRET-5\n' > "$work/config/mcp-bugzilla/api-key"
 gh_config() { printf '%s\n' "$1" > "$FIX/gh-user"; printf '%s\n' "$2" > "$FIX/gh-token"; }
@@ -572,9 +570,14 @@ out="$(GH_CONFIG_DIR="$FIX/ghalt" sc secrets --model-auth prov 2>&1)"; rc=$?
   && pass "secrets copies the login of the gh config directory the caller names" \
   || fail "secrets with GH_CONFIG_DIR: rc=$rc $(leaks <<<"$out" | wc -l) $(secret github | sed 's/token:.*/token: …/')"
 
+# A tea secret an earlier version made is left alone, unused.
+printf 'old tea login\n' > "$FIX/secrets/$N-tea"
 out="$(sc secrets --model-auth prov 2>&1)"; rc=$?
 [ "$rc" = 0 ] && [ "$out" = "$(printf '%s\n' $N-geectl-obs-username $N-geectl-obs-password $N-geectl-gitea-token $N-github $N-model $N-bugzilla $N-ssh)" ] \
   && pass "secrets prints the seven names only" || fail "secrets: rc=$rc $out"
+[ "$(secret tea)" = "old tea login" ] && pass "secrets leaves an earlier version's tea secret in place" \
+  || fail "the earlier tea secret: $(secret tea | wc -c) bytes"
+rm -f "$FIX/secrets/$N-tea"
 # The SSH key: made by the first run, with no file of it left behind.
 key1="$(secret ssh)"
 grep -q 'BEGIN OPENSSH PRIVATE KEY' <<<"$key1" && [ -z "$(find "$work/run" -name 'tmp.*')" ] \

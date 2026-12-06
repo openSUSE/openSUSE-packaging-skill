@@ -23,11 +23,11 @@ the host lends it a terminal. A draft, like the rest of `contrib/`.
 - The skill as a git repository of root's, with the ref pr-guard pins: the guard lets
   only the pinned `target-gate.sh` and `pool-pr.sh` record a review or open a Leap pool
   PR, and without that the container could do neither.
-- geectl, tea, gh, spec-cleaner, rpmlint, rpmcrab, rpmdevtools, git, git-lfs, ssh, jq, curl,
+- geectl, gh, spec-cleaner, rpmlint, rpmcrab, rpmdevtools, git, git-lfs, ssh, jq, curl,
   wget and the source services `source_validator`, `download_files`, `obs_scm`, `tar`,
   `recompress`, `set_version`, `format_spec_file`, `node_modules`, `cargo_vendor`,
   `go_modules`, with the cargo and go those two call, and `obs_scm_bridge`, which the
-  `obs_scm` service uses for a package kept in git. No osc and no git-obs.
+  `obs_scm` service uses for a package kept in git. No osc, no git-obs and no tea.
 - Three MCP servers: bugzilla (bugwarden), memory, sequentialthinking.
 - socat, for the socket relay the units run: the only way into the server from
   outside its container.
@@ -134,7 +134,9 @@ directory that lies under `/var` on the host therefore needs `--as`.
   its public half from your account. `--ssh-key FILE` copies a key of yours instead, one
   your account already knows. It must have no passphrase and need no hardware token:
   nobody types or touches one in the container. For a key with a passphrase, name a copy
-  without one and remove the copy afterwards. A later run keeps the key too. It prints the secret names. No other server's login is copied. Which GitHub token
+  without one and remove the copy afterwards. A later run keeps the key too. It prints the secret names. No other server's login is copied, and no tea
+  login: an `opensuse-packaging-tea` secret an earlier version made stays unused, and
+  `podman secret rm opensuse-packaging-tea` removes it. Which GitHub token
   the agent gets is yours to choose: `secrets` copies the one gh uses where you run it.
   That is your host login's, with all its scopes, unless `GH_CONFIG_DIR` names another
   gh config directory, whose login is then the one copied, or `GH_TOKEN` or
