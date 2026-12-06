@@ -116,7 +116,11 @@ PY
 }
 printf '{"project": "%s", "package": "foo", "entries": [{"rev": 1, "srcmd5": "%s", "time": 1700000000}]}' "$P" "$SRC" > "$work/ob/pkglog.json"
 gl() { printf '"%s",' "$1"; }   # one green label
-ej() { printf '{"label": "%s", "code": "%s"},' "$1" "$2"; }   # a red / pre-existing / not-judged entry
+ej() { printf '{"label": "%s", "code": "%s"},' "$1" "$2"; }   # a red / not-judged entry
+pj() {   # <label> <code> [origin code, - none] [detail] [origin detail]: a pre-existing entry, as geectl 0.3.3 gives it
+  local oc=${3:-$2} od=${5:-}
+  if [ "$oc" = - ]; then oc=null od=null; else oc="\"$oc\"" od="\"$od\""; fi
+  printf '{"label": "%s", "code": "%s", "detail": "%s", "origin_code": %s, "origin_detail": %s},' "$1" "$2" "${4:-}" "$oc" "$od"; }
 pe() { printf '{"label": "%s", "state": "%s"},' "$1" "$2"; }   # a pending entry
 vd() {   # <verdict> <green> <red> <pending> <pre_existing> <not_judged> [line]: the verdict the fake serves
   local green=${2:-} red=${3:-} pending=${4:-} pre=${5:-} nj=${6:-} line=${7:-}
@@ -211,7 +215,7 @@ blog aarch64 "$SRC" finished '[   90s] foo-1.0-1.1.aarch64.rpm: directories not 
   || { fail "--obs-build red log: rc=$rc"; printf '%s\n' "$out" | sed 's/^/    /'; }
 vdgreen; blog aarch64 "$SRC" finished; ob
 [ "$rc" = 0 ] && [ "$(sv "$SO" build.kind)" = obs ] || { fail "--obs-build: no build recorded to keep"; printf '%s\n' "$out" | sed 's/^/    /'; }
-vd FAILED "" "$(ej openSUSE_Tumbleweed/aarch64 failed)" "" "$(ej 16.1/x86_64 unresolvable)"; ob
+vd FAILED "" "$(ej openSUSE_Tumbleweed/aarch64 failed)" "" "$(pj 16.1/x86_64 unresolvable)"; ob
 [ "$rc" = 1 ] && grep -qF "VERDICT: RED" <<<"$out" && grep -qF "openSUSE_Tumbleweed/aarch64 failed" <<<"$out" \
   && grep -qF "PRE-EXISTING: 16.1/x86_64 unresolvable" <<<"$out" && [ -z "$(sv "$SO" build)" ] \
   && pass "--obs-build: a failed verdict is red and drops the recorded build, its PRE-EXISTING named" \
@@ -411,7 +415,7 @@ LI='<linkinfo project="devel:example" package="foo" srcmd5="1"/>'
 listing "$(md5_ "$work/t-ob/foo.spec")" "$LI"
 orx "$(st_ x86_64 succeeded)$(lpd failed "")$(lpa unresolvable)"
 rx "$(st_ x86_64 succeeded)$(st_ aarch64 succeeded)$(lpd failed "")$(lpa unresolvable)"
-vd GREEN "$(gl openSUSE_Tumbleweed/x86_64)$(gl openSUSE_Tumbleweed/aarch64)" "" "" "$(ej 16.1/aarch64 unresolvable)$(ej 16.1/x86_64 failed)"; ob
+vd GREEN "$(gl openSUSE_Tumbleweed/x86_64)$(gl openSUSE_Tumbleweed/aarch64)" "" "" "$(pj 16.1/aarch64 unresolvable)$(pj 16.1/x86_64 failed)"; ob
 [ "$rc" = 0 ] && grep -qF "PRE-EXISTING" <<<"$out" && grep -qF "VERDICT: GREEN" <<<"$out" \
   && [ "$(sv "$SO" build.preexisting)" = "['16.1/aarch64 unresolvable', '16.1/x86_64 failed']" ] && [ "$(sv "$SO" build.factory)" = True ] \
   && pass "--obs-build: a 16.1 red the link origin has too is PRE-EXISTING, the verdict GREEN, the stamp listing it" \
@@ -422,16 +426,16 @@ printf '<link project="devel:example"/>\n' > "$work/ob/_link"; ob
   && pass "--obs-build: a _link naming no package resolves to this package's name in its project" \
   || { fail "--obs-build package-less _link: rc=$rc"; printf '%s\n' "$out" | sed 's/^/    /'; }
 printf '<link project="devel:example" package="foo"/>\n' > "$work/ob/_link"
-# geectl calls any red the origin has at that repo/arch PRE-EXISTING: only the
-# same code is, an unresolvable only for the same missing names, and on a
-# repo/arch --repos or --arches names only for the same detail.
+# geectl 0.3.3 calls a red PRE-EXISTING only for the origin's same code (an
+# unresolvable: the same missing capabilities) and carries both sides in the
+# payload: the gate takes that without reading the build results again, and on
+# a repo/arch --repos or --arches names asks for the same detail too.
 V1="nothing provides python3dist(foo) >= 1.0 needed by foo"; V2="nothing provides python3dist(foo) >= 2.0 needed by foo"
-vd GREEN "$(gl openSUSE_Tumbleweed/x86_64)$(gl openSUSE_Tumbleweed/aarch64)" "" "" "$(ej 16.1/x86_64 unresolvable)"
-rx "$(st_ x86_64 succeeded)$(st_ aarch64 succeeded)$(lpd unresolvable "$V2")"
-orx "$(st_ x86_64 succeeded)$(lpd unresolvable "$V1")"; ob
+vd GREEN "$(gl openSUSE_Tumbleweed/x86_64)$(gl openSUSE_Tumbleweed/aarch64)" "" "" "$(pj 16.1/x86_64 unresolvable unresolvable "$V2" "$V1")"
+rm -f "$work/ob/results.json" "$work/ob/origin.json"; ob
 [ "$rc" = 0 ] && grep -qF "VERDICT: GREEN" <<<"$out" && grep -qF "PRE-EXISTING, red in devel:example too (reported, not red): 16.1/x86_64 unresolvable" <<<"$out" \
-  && pass "--obs-build: unresolvable with the same missing names, another version token, is PRE-EXISTING" \
-  || { fail "--obs-build same names: rc=$rc"; printf '%s\n' "$out" | sed 's/^/    /'; }
+  && pass "--obs-build: a PRE-EXISTING unresolvable geectl compared is taken from the payload, no build results read" \
+  || { fail "--obs-build same names from the payload: rc=$rc"; printf '%s\n' "$out" | sed 's/^/    /'; }
 for o in "--repos 16\.1" "--arches x86_64"; do
   # shellcheck disable=SC2086  # $o is an option and its value
   ob $o
@@ -439,23 +443,34 @@ for o in "--repos 16\.1" "--arches x86_64"; do
     && pass "--obs-build $o: a repo/arch the user named is not excused by equal names" \
     || { fail "--obs-build $o named: rc=$rc"; printf '%s\n' "$out" | sed 's/^/    /'; }
 done
-rx "$(st_ x86_64 succeeded)$(st_ aarch64 succeeded)$(lpd unresolvable "$V1")"; ob --arches x86_64
+vd GREEN "$(gl openSUSE_Tumbleweed/x86_64)$(gl openSUSE_Tumbleweed/aarch64)" "" "" "$(pj 16.1/x86_64 unresolvable unresolvable "$V1" "$V1")"; ob --arches x86_64
 [ "$rc" = 0 ] && grep -qF "VERDICT: GREEN" <<<"$out" \
   && pass "--obs-build --arches x86_64: the same detail on a named repo/arch is PRE-EXISTING" \
   || { fail "--obs-build named, same detail: rc=$rc"; printf '%s\n' "$out" | sed 's/^/    /'; }
-orx "$(st_ x86_64 succeeded)$(lpd unresolvable "nothing provides python3-bar")"; ob
+vd GREEN "$(gl openSUSE_Tumbleweed/x86_64)$(gl openSUSE_Tumbleweed/aarch64)" "" "" "$(pj 16.1/x86_64 unresolvable broken)"; ob
 [ "$rc" = 1 ] && grep -qF "VERDICT: RED" <<<"$out" && grep -qF "16.1/x86_64 unresolvable" <<<"$out" \
-  && pass "--obs-build: unresolvable in the link origin for other missing names is red" \
-  || { fail "--obs-build origin other names: rc=$rc"; printf '%s\n' "$out" | sed 's/^/    /'; }
-orx "$(st_ x86_64 succeeded)$(lpd broken "")"; ob
-[ "$rc" = 1 ] && grep -qF "VERDICT: RED" <<<"$out" && grep -qF "16.1/x86_64 unresolvable" <<<"$out" \
-  && pass "--obs-build: a red the link origin has with another code is red" \
+  && pass "--obs-build: a PRE-EXISTING entry whose origin code differs is red" \
   || { fail "--obs-build origin other code: rc=$rc"; printf '%s\n' "$out" | sed 's/^/    /'; }
-rx "$(st_ x86_64 succeeded)$(st_ aarch64 succeeded)$(lpd failed "")"; vd PENDING "" "" "$(pe openSUSE_Tumbleweed/aarch64 building)" "$(ej 16.1/x86_64 failed)"
-orx "$(st_ x86_64 succeeded)$(lpd unresolvable "$V1")"; ob
+vd PENDING "" "" "$(pe openSUSE_Tumbleweed/aarch64 building)" "$(pj 16.1/x86_64 failed unresolvable)"; ob
 [ "$rc" = 1 ] && grep -qF "VERDICT: RED" <<<"$out" && grep -qF "16.1/x86_64 failed" <<<"$out" \
   && pass "--obs-build: a failed build the link origin has unresolvable is red, the rest still building or not" \
   || { fail "--obs-build origin unresolvable, mine failed: rc=$rc"; printf '%s\n' "$out" | sed 's/^/    /'; }
+# A red geectl leaves is compared with the origin's build results: other
+# missing names stay red.
+rx "$(st_ x86_64 succeeded)$(st_ aarch64 succeeded)$(lpd unresolvable "$V2")"
+orx "$(st_ x86_64 succeeded)$(lpd unresolvable "nothing provides python3-bar")"
+vd FAILED "" "$(ej 16.1/x86_64 unresolvable)"; ob
+[ "$rc" = 1 ] && grep -qF "VERDICT: RED" <<<"$out" && grep -qF "16.1/x86_64 unresolvable" <<<"$out" \
+  && pass "--obs-build: unresolvable in the link origin for other missing names is red" \
+  || { fail "--obs-build origin other names: rc=$rc"; printf '%s\n' "$out" | sed 's/^/    /'; }
+# geectl 0.3.3 calls a red the origin has no build of PRE-EXISTING (no
+# origin_code): GREEN on its own. The gate judges it as a red geectl leaves:
+# red unless the origin or the stamp's devel project excuses it.
+vd GREEN "$(gl openSUSE_Tumbleweed/x86_64)$(gl openSUSE_Tumbleweed/aarch64)" "" "" "$(pj 16.1/x86_64 unresolvable - "$V2")"
+orx "$(st_ x86_64 succeeded)"; ob
+[ "$rc" = 1 ] && grep -qF "VERDICT: RED" <<<"$out" && grep -qF "16.1/x86_64 unresolvable" <<<"$out" \
+  && pass "--obs-build: a red the link origin never built, GREEN by geectl 0.3.3 alone, is red" \
+  || { fail "--obs-build origin never built: rc=$rc"; printf '%s\n' "$out" | sed 's/^/    /'; }
 # A red on a repo the link origin lacks is compared with the devel project
 # the stamp names, else it stays red.
 stt other:devel/foo
@@ -475,21 +490,22 @@ stt devel:example/foo; ob
   && pass "--obs-build: a stamp naming no devel project leaves the red a red" \
   || { fail "--obs-build no devel project: rc=$rc"; printf '%s\n' "$out" | sed 's/^/    /'; }
 rm -f "$work/ob/devel.json"
-vdgreen; ob; rm -f "$work/ob/origin.json"; vd GREEN "$(gl openSUSE_Tumbleweed/x86_64)$(gl openSUSE_Tumbleweed/aarch64)" "" "" "$(ej 16.1/x86_64 failed)"; ob
+vdgreen; ob; rm -f "$work/ob/origin.json"; vd GREEN "$(gl openSUSE_Tumbleweed/x86_64)$(gl openSUSE_Tumbleweed/aarch64)" "" "" "$(pj 16.1/x86_64 failed -)"; ob
 [ "$rc" = 1 ] && grep -qF "VERDICT: UNKNOWN" <<<"$out" && grep -qF "the link origin" <<<"$out" \
   && pass "--obs-build: a failed lookup of the link origin's results is UNKNOWN" \
   || { fail "--obs-build origin lookup failed: rc=$rc"; printf '%s\n' "$out" | sed 's/^/    /'; }
 orx "$(st_ x86_64 failed)$(st_ aarch64 unresolvable)"; rx "$(st_ x86_64 failed)$(st_ aarch64 unresolvable)"
-vd GREEN "" "" "" "$(ej openSUSE_Tumbleweed/x86_64 failed)$(ej openSUSE_Tumbleweed/aarch64 unresolvable)"; ob
+vd GREEN "" "" "" "$(pj openSUSE_Tumbleweed/x86_64 failed)$(pj openSUSE_Tumbleweed/aarch64 unresolvable)"; ob
 [ "$rc" = 1 ] && grep -qF "VERDICT: UNKNOWN" <<<"$out" && grep -qF "no judged build succeeded" <<<"$out" \
   && [ "$(sv "$SO" build.kind)" = obs ] \
   && pass "--obs-build: GREEN with nothing green, only PRE-EXISTING reds, is UNKNOWN and keeps the recorded build" \
   || { fail "--obs-build only pre-existing: rc=$rc"; printf '%s\n' "$out" | sed 's/^/    /'; }
 # geectl calls a linked package's failed build PRE-EXISTING when no job is
-# recorded for it: it counts only once its job built the current sources.
+# recorded for it, GREEN on its own: it counts only once its job built the
+# current sources (no job: UNKNOWN, older sources: PENDING).
 blog x86_64 "$SRC" finished; blog aarch64 "$SRC" finished
 rx "$(st_ x86_64 succeeded)$(st_ aarch64 succeeded)$(lpd failed "")"; orx "$(st_ x86_64 succeeded)$(st_ aarch64 succeeded)$(lpd failed "")"
-vd GREEN "$(gl openSUSE_Tumbleweed/x86_64)$(gl openSUSE_Tumbleweed/aarch64)" "" "" "$(ej 16.1/x86_64 failed)"
+vd GREEN "$(gl openSUSE_Tumbleweed/x86_64)$(gl openSUSE_Tumbleweed/aarch64)" "" "" "$(pj 16.1/x86_64 failed)"
 : > "$work/ob/nojob-16.1-x86_64"
 for lg in older current; do
   blogr 16.1 x86_64 failed; [ "$lg" = current ] || sed -i "s/$SRC/bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb/" "$work/ob/log-16.1-x86_64-foo"
@@ -604,7 +620,7 @@ vd FAILED "" "$(ej openSUSE_Tumbleweed/aarch64 failed)"; blog aarch64 "$SRC" fai
 blog aarch64 "$SRC" finished
 blogr 16.0 x86_64 finished
 orx "$(st_ x86_64 failed)$(st_ aarch64 unresolvable)"; rx "$(st_ x86_64 failed)$(st_ aarch64 unresolvable)"
-vd GREEN "$(gl 16.0/x86_64)" "" "" "$(ej openSUSE_Tumbleweed/x86_64 failed)$(ej openSUSE_Tumbleweed/aarch64 unresolvable)"; ob
+vd GREEN "$(gl 16.0/x86_64)" "" "" "$(pj openSUSE_Tumbleweed/x86_64 failed)$(pj openSUSE_Tumbleweed/aarch64 unresolvable)"; ob
 [ "$rc" = 0 ] && [ "$(sv "$SO" build.factory)" = False ] && [ "$(sv "$SO" build.others)" = "['16.0']" ] && [ "$(sv "$SO" build.added)" = "[]" ] \
   && pass "--obs-build: Tumbleweed only PRE-EXISTING, 16.0 green: GREEN, but no Tumbleweed build recorded for Factory" \
   || { fail "--obs-build Tumbleweed pre-existing, 16.0 green: rc=$rc"; printf '%s\n' "$out" | sed 's/^/    /'; }
