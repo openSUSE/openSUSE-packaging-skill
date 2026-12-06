@@ -983,6 +983,15 @@ case_ edit-geectl-other            0 - ""
 case_ edit-geectl-python-other     0 - ""
 case_ cancel-review-geectl-other   0 - ""
 case_ cancel-review-geectl-obs     0 - ""
+# tea's PR edit likewise, the account's own pool PR too; elsewhere it passes (or asks
+# for someone else's PR, below).
+case_ tea-edit-pool-own            2 create-tea "a tea PR edit on a pool (or unnamed) repository"
+case_ tea-edit-pool-others         2 create-tea "a tea PR edit on a pool (or unnamed) repository"
+case_ tea-edit-pool-alias          2 create-tea "a tea PR edit on a pool (or unnamed) repository"
+case_ tea-edit-pool-clone          2 create-tea "a tea PR edit on a pool (or unnamed) repository"
+case_ prog-python-tea-edit-pool    2 create-tea "a tea PR edit on a pool (or unnamed) repository"
+case_ write-script-tea-edit-pool   2 create-tea "a script running a tea PR edit on pool"
+case_ tea-edit-own-devel           0 - ""
 # Closing, reopening and commenting are asked, as tea pulls close and tea comment are.
 ask_ decline-geectl-pool  others-request "gitea:pool/foo#3: closing a PR someone else opened"
 ask_ comment-geectl-pool  comment "pull-request comment: a comment is public"

@@ -133,6 +133,7 @@ def tea(sub):
 
 TEA_MERGE, TEA_MERGE_ARGV = tea("merge|m")
 TEA_CREATE, TEA_CREATE_ARGV = tea("create|c")
+TEA_EDIT, TEA_EDIT_ARGV = tea("edit|e")
 # tea's flags parse Go-style: a long option may take a single dash.
 TEA_LONG = Rx(r"^-(?=[A-Za-z][\w-]+(?:=|$))")
 TEA_API = Rx(r"\btea\b.*?(?<![-\w])api(?![-\w])")
@@ -1543,6 +1544,10 @@ def tool_rules(ln, ctx, cwd, argv=False, own=False):
             block("create-git-obs", "a git-obs PR forward on pool")
     if getattr(create, tea)(ln) and pool_or_unknown(ln, ctx, cwd, cmd=True):
         block("create-tea", "a tea PR create on a pool (or unnamed) repository")
+    # an edit writes a pool PR as tea api's PATCH does
+    edit = TEA_EDIT_ARGV if argv else TEA_EDIT
+    if getattr(edit, tea)(ln) and pool_or_unknown(ln, ctx, cwd, cmd=True):
+        block("create-tea", "a tea PR edit on a pool (or unnamed) repository")
     if not argv:  # a command line's own call is judged by its options
         tea_api_merge(ln, ctx, cwd)
         m = GEETL_PR_ACT.search(ln)
@@ -9715,6 +9720,8 @@ def check_write(path, content, ctx):
             verb = geectl_pool_write(ln)
             if verb:
                 block("create-geectl", f"a script running a geectl PR {verb} on pool")
+            if TEA_EDIT.search(ln) and pool_or_unknown(ln, ctx, ctx.cwd, cmd=True):
+                block("create-tea", "a script running a tea PR edit on pool")
         lines = norm_urls(lines)
         if (
             DO_MERGE.search(lines)
