@@ -968,6 +968,17 @@ create must be refused too, the `AI/zzz` create must run, and so must
 - geectl 0.3.2 reads a project's `_meta` through the public route (geectl#875), so the
   guard's project-meta lookups and `target-gate.sh`'s read of the gate project's meta
   see what that route answers, not the authenticated view.
+- A trusted skill checkout's pin still moves through a push whose target is a `file://`
+  URL or `..`, or `git send-pack`, naming the checkout, and through a direct write to
+  `~/.gitconfig` or `~/.config/git/config` (an `insteadOf` there redirects the plain
+  `git fetch origin` the guard allows). In that checkout only the bare `git fetch`,
+  `git fetch origin` and `git pull --ff-only` pass; naming a branch refuses.
+- A fetch the guard allows still runs what `-c core.sshCommand=…`, `-c core.hooksPath=…`
+  or `--upload-pack=…` names.
+- An own devel PR merge judges the account by the command's options, not its
+  environment: `GIT_OBS_LOGIN`, `GIT_OBS_CONFIG`, `GEECTL_HOME`, `GEECTL_DOTENV`,
+  `GEECTL_GITEA_URL`, `GEECTL_GITEA_TOKEN_FILE`, `HOME` or `XDG_CONFIG_HOME` set for the
+  call select another login unseen.
 - A request body option (`--json`, `--data`, `--form`, `--upload-file`) counts only on
   a `curl`, `wget` or `tea api` line, or in the argument list that names the tool. One
   added to that list later (`cmd += ["--json", body]`) is not seen.
