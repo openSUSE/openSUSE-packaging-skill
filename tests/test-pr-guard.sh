@@ -992,6 +992,17 @@ case_ tea-edit-pool-clone          2 create-tea "a tea PR edit on a pool (or unn
 case_ prog-python-tea-edit-pool    2 create-tea "a tea PR edit on a pool (or unnamed) repository"
 case_ write-script-tea-edit-pool   2 create-tea "a script running a tea PR edit on pool"
 case_ tea-edit-own-devel           0 - ""
+# tea has no dry run: an option a write verb does not have is refused (one sat waiting
+# on input for 1.5 h), and so is a form that opens tea's prompts.
+case_ tea-create-dry-run           2 tea-flag "create --dry-run: tea has no such option"
+case_ tea-create-dry-run-eq        2 tea-flag "c --dry-run: tea has no such option"
+case_ tea-edit-unknown             2 tea-flag "edit --body: tea has no such option"
+case_ tea-merge-unknown            2 tea-flag "merge --now: tea has no such option"
+case_ tea-create-bare              2 tea-interactive "create: it opens"
+case_ tea-issue-create-bare        2 tea-interactive "issues create: it opens"
+case_ tea-review-interactive       2 tea-interactive "review: it opens"
+case_ tea-create-full              0 - ""
+case_ tea-create-short-forms       0 - ""
 # Closing, reopening and commenting are asked, as tea pulls close and tea comment are.
 ask_ decline-geectl-pool  others-request "gitea:pool/foo#3: closing a PR someone else opened"
 ask_ comment-geectl-pool  comment "pull-request comment: a comment is public"
@@ -2003,10 +2014,11 @@ case_ comment-own-and-others 2 retired-osc "an osc command"
 case_ comment-tea-comments-list 0 - ""
 case_ comment-tea-list-read       0 - ""
 case_ comment-tea-review-comments 0 - ""
-# Without a subcommand tea adds a comment, so a read spelled that way asks, and the
-# ask says how to read; a comment that carries its body gets no such hint.
-ask_ comment-tea-issue-flag       comment "tea comments: tea's option --issue is not judged"
-ask_ comment-tea-issue-flag       comment "To read them: tea comments list --login src.opensuse.org --repo OWNER/NAME N."
+# Without a subcommand tea adds a comment, so a read spelled that way (with an option
+# tea does not have) is refused, saying how to read; a comment that carries its body
+# gets no such hint.
+case_ comment-tea-issue-flag      2 tea-flag "tea comment --issue"
+case_ comment-tea-issue-flag      2 tea-flag "To read them: tea comments list --login src.opensuse.org --repo OWNER/NAME N."
 for name in comment-tea-others-item comment-tea-pkg-other comment-tea-description; do
   out="$(ev "$name" | python3 "$GUARD" 2>&1)"
   grep -qF "To read them" <<<"$out" && fail "$name: a comment with a body gets the read hint" \
@@ -2052,7 +2064,7 @@ ask_ comment-tea-brace            comment "tea comment: it is not one literal te
 ask_ comment-tea-glob             comment "tea comment: it is not one literal tea command alone"
 # env -a NAME runs the command under another argv[0]; the command is still judged.
 case_ env-argv0-osc-yes 2 retired-osc "an osc command"
-ask_ comment-tea-triple-dash      comment "tea comment: tea's option ---repo=AI/mistral-vibe is not judged"
+case_ comment-tea-triple-dash     2 tea-flag "tea comment ---repo"
 ask_ comment-tea-case             comment "tea comment: lua/lua-y is maintained by other"
 ask_ comment-tea-wrong-repo       comment "tea comment: cannot tell which repository lua/lua-z#5 is in"
 ask_ comment-tea-var-index        comment "tea comment: it is not one literal tea command alone"

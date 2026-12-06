@@ -32,7 +32,9 @@ its branch once accepted, a live one from outside home: that does (geectl
 still run 0.3.0; one whose source is unknown asks), or from a home branch whose package links to a
 project other than the target (a link within the branch's own project
 passes), file a request without --description (and --changes-entry), or
-commit without -m, where geectl opens an editor and hangs, run a .sh file
+commit without -m, where geectl opens an editor and hangs, run a tea write
+verb with an option tea does not have or in a form that opens tea's prompts
+(a create with no option, a PR's interactive review), run a .sh file
 with Python or a .py file with a shell, wait in fixed sleeps of a minute or
 more in all (not in the Monitor tool, a background call or a script the call
 runs), file a request

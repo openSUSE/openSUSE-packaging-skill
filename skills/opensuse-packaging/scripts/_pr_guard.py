@@ -1050,6 +1050,12 @@ MESSAGES = {
     "ELIGIBLE, with no review pending and the required approvals given: geectl "
     "pull-request merge gitea:OWNER/REPO#N --no-forward --live. Otherwise watch it: "
     "{s}/sr-status.py --pr <owner>/<pkg>#<n>.",
+    "tea-flag": "{0}: tea has no such option, and one it does not take has left tea "
+    "waiting on input for hours. tea has no dry run: give only the options tea's "
+    "--help for that command lists, each with its value, stdin closed (< /dev/null).",
+    "tea-interactive": "{0}: it opens tea's prompts, which wait for input that never "
+    "comes. Give the options instead (a PR: --title, --description, --base, --head), "
+    "stdin closed (< /dev/null).",
     "merge-sequence": "{0}. The guard judges the PR head before the call runs, so a "
     "push or commit in the same call can merge a tree nobody checked: merge in a "
     "call of its own.",
@@ -1468,6 +1474,94 @@ def code_lines(text):
 TEA_MERGE_VALUED = {"--style", "-s", "--title", "-t", "--message", "-m"}
 TEA_MERGE_VALUED |= {"--repo", "-r", "--remote", "-R", "--login", "-l"}
 TEA_MERGE_VALUED |= {"--output", "-o"}
+
+
+def flag_set(spec):
+    """The options a spec of names spells: one letter a short one, else long."""
+    return {("-" if len(w) == 1 else "--") + w for w in spec.split()}
+
+
+# The options of tea 0.15.1's write verbs, as their --help lists them: (those
+# that take a value, those that do not), with --help, -h, --debug and --vvv.
+TEA_AT = "repo r remote R login l"
+TEA_TEXT = "title t description d referenced-version v milestone m deadline D"
+TEA_ITEM_EDIT = f"{TEA_TEXT} {TEA_AT} add-assignees a set-assignees remove-assignees"
+TEA_ITEM_EDIT += " add-labels L remove-labels"
+TEA_NEW = f"{TEA_TEXT} {TEA_AT} assignees a labels L"
+TEA_WRITES = {
+    ("pulls", "create"): (
+        flag_set(f"{TEA_NEW} head base b topic"),
+        flag_set("allow-maintainer-edits edits agit draft"),
+    ),
+    ("pulls", "edit"): (
+        flag_set(f"{TEA_ITEM_EDIT} add-reviewers remove-reviewers"),
+        flag_set("draft ready"),
+    ),
+    ("pulls", "merge"): (
+        flag_set(f"{TEA_AT} output o style s title t message m"),
+        set(),
+    ),
+    ("pulls", "clean"): (flag_set(f"{TEA_AT} output o"), flag_set("ignore-sha")),
+    ("issues", "create"): (flag_set(TEA_NEW), set()),
+    ("issues", "edit"): (flag_set(TEA_ITEM_EDIT), set()),
+    ("comment", "add"): (flag_set(f"{TEA_AT} output o description d"), set()),
+    ("comment", "edit"): (flag_set(f"{TEA_AT} output o description d"), set()),
+    ("comment", "delete"): (flag_set(f"{TEA_AT} output o"), set()),
+}
+for _v in ("close", "reopen", "approve", "reject", "reply", "resolve", "unresolve"):
+    TEA_WRITES["pulls", _v] = (flag_set(f"{TEA_AT} output o"), set())
+for _v in ("close", "reopen"):
+    TEA_WRITES["issues", _v] = (flag_set(f"{TEA_AT} output o"), set())
+TEA_FLAGS = {"--help", "-h", "--debug", "--vvv"}
+TEA_ANY_VALUED = set().union(*(v for v, _ in TEA_WRITES.values()))
+# a listing's options, which may stand before the verb
+TEA_LISTING = flag_set(f"{TEA_AT} output o state fields f page p limit lm")
+TEA_ANY_VALUED |= TEA_LISTING
+TEA_GROUP = {"pr": "pulls", "pull": "pulls", "issue": "issues", "i": "issues"}
+TEA_GROUP |= {"pulls": "pulls", "issues": "issues"}
+TEA_GROUP |= {"comment": "comment", "comments": "comment", "c": "comment"}
+TEA_VERB = {"c": "create", "e": "edit", "m": "merge", "a": "approve", "lgtm": "approve"}
+TEA_VERB |= {"open": "reopen", "rm": "delete", "ls": "list"}
+
+
+def tea_flags(args):
+    """A tea write verb (TEA_WRITES) given an option it does not have, which
+    tea may meet by waiting on input that never comes (it has no dry run), or
+    one that opens tea's prompts: a PR or issue create with no option at all,
+    a PR's interactive review. args: tea's, long options as --."""
+    words, opts, i = [], [], 0
+    while i < len(args):
+        a = args[i]
+        i += 1
+        if a == "--":
+            break
+        if a[:1] == "-" and a != "-":
+            k = a.partition("=")[0]
+            k = k[1:] if re.fullmatch(r"--[A-Za-z]", k) else k  # Go reads --l as -l
+            opts.append((k, len(words)))
+            i += "=" not in a and k in TEA_ANY_VALUED
+        else:
+            words.append(a)
+    group = TEA_GROUP.get(words[0]) if words else None
+    verb = TEA_VERB.get(words[1], words[1]) if len(words) > 1 else ""
+    if group == "comment" and verb not in ("add", "edit", "delete", "list"):
+        verb = "add"  # tea comment N BODY adds one
+    what = " ".join(["tea", *words[:2]]) if group != "comment" else "tea comment"
+    new = group in ("pulls", "issues") and verb == "create"
+    if (group, verb) == ("pulls", "review") or new and not opts:
+        block("tea-interactive", what)
+    valued, bare = TEA_WRITES.get((group, verb), (None, None))
+    for k, at in opts if valued is not None else ():
+        # before the verb an option is the group's: its listing's
+        known = (
+            TEA_LISTING | {"--comments"}
+            if at < 2 and group != "comment"
+            else valued | bare
+        )
+        if k not in known | TEA_FLAGS:
+            # a comment with no body may have meant a read
+            read = group == "comment" and len(words) <= 2
+            block("tea-flag", f"{what} {k}" + (f" ({COMMENT_READ})" if read else ""))
 
 
 def tea_merge(args, ctx, cwd):
@@ -8909,6 +9003,7 @@ def one_command(argv, redirs, stdin, ctx, cwd, depth, lit=(None, None)):
         wide = " ".join(["tea", *args, *expansions(args, ctx, here)])
         reads = only_reads("tea", args)
         tea_api_merge(wide, ctx, here, reads)
+        tea_flags(args)
         own = tea_merge(args, ctx, here)
         tool_rules(" ".join(["tea", *args]), ctx, here, argv=True, own=own)
         largs = lrun and [TEA_LONG.sub("--", a) for a in lrun[1:]]
