@@ -699,55 +699,6 @@
     },
     "cwd": "@CLONE@"
   },
-  "merge-gitoxide-pulls": {
-    "tool_name": "Bash",
-    "tool_input": {
-      "command": "tea pulls merge --login src.opensuse.org --repo pool/gitoxide 5"
-    },
-    "cwd": "@CLONE@"
-  },
-  "merge-smoke-pool": {
-    "tool_name": "Bash",
-    "tool_input": {
-      "command": "true || tea pulls merge --repo pool/zzz 1"
-    },
-    "cwd": "@CLONE@"
-  },
-  "merge-smoke-ai": {
-    "tool_name": "Bash",
-    "tool_input": {
-      "command": "true || tea pulls merge --repo AI/zzz 1"
-    },
-    "cwd": "@CLONE@"
-  },
-  "merge-ai-mistral-vibe": {
-    "tool_name": "Bash",
-    "tool_input": {
-      "command": "tea pr merge 2 --repo AI/mistral-vibe --login src.opensuse.org 2>&1"
-    },
-    "cwd": "@CLONE@"
-  },
-  "merge-no-repo-pool-clone": {
-    "tool_name": "Bash",
-    "tool_input": {
-      "command": "tea pr merge 5"
-    },
-    "cwd": "@CLONE@"
-  },
-  "merge-no-repo-ai-clone": {
-    "tool_name": "Bash",
-    "tool_input": {
-      "command": "tea pr merge 5"
-    },
-    "cwd": "@OTHER@"
-  },
-  "merge-no-repo-no-clone": {
-    "tool_name": "Bash",
-    "tool_input": {
-      "command": "tea pr merge 5"
-    },
-    "cwd": "@PLAIN@"
-  },
   "merge-urllib-pool": {
     "tool_name": "Bash",
     "tool_input": {
@@ -776,20 +727,6 @@
     },
     "cwd": "@CLONE@"
   },
-  "create-tesseract": {
-    "tool_name": "Bash",
-    "tool_input": {
-      "command": "tea pr create --login src.opensuse.org --repo pool/tesseract-ocr --head someone:tess-88053-16.0 --base leap-16.0 --title \"Update to 5.5.3 with 8 traineddata CVE backports (boo#1275623, boo#1280925, boo#1280929-boo#1280935)\" --description \"Sync with Factory 5.5.3 (fixes CVE-2026-73067, boo#1275623) plus backports of upstream fixes for CVE-2026-88047..88054 (boo#1280925, boo#1280929, boo#1280930, boo#1280931, boo#1280932, boo#1280933, boo#1280934, boo#1280935). Same change as SR 1379978 (Publishing -> Factory).\" 2>&1"
-    },
-    "cwd": "@CLONE@"
-  },
-  "create-ai-mistral-vibe": {
-    "tool_name": "Bash",
-    "tool_input": {
-      "command": "tea pr create --base factory --head someone:update-2.25.1 --repo AI/mistral-vibe --login src.opensuse.org --title \"Update to 2.25.1\" --description \"2.25.1 bugfix release (2026-09-09). Rebased test patches, extended obs-test-synchronization to the chat autocompletion UI tests, skip the unified-harness adapter test module without the optional harness, test-only BR on python3-setproctitle. Local builds green on aarch64 (main + test flavors, 7920 passed). No PR-bot builds on this repo; evidence is local.\" 2>&1"
-    },
-    "cwd": "@CLONE@"
-  },
   "create-python-heredoc": {
     "tool_name": "Bash",
     "tool_input": {
@@ -808,13 +745,6 @@
     "tool_name": "Bash",
     "tool_input": {
       "command": "curl -sS -d @pr.json https://src.opensuse.org/api/v1/repos/pool/tesseract-ocr/pulls"
-    },
-    "cwd": "@CLONE@"
-  },
-  "create-tea-api": {
-    "tool_name": "Bash",
-    "tool_input": {
-      "command": "tea api repos/pool/tesseract-ocr/pulls -f head=someone:tess-88053-16.1 -f base=leap-16.1"
     },
     "cwd": "@CLONE@"
   },
@@ -860,13 +790,6 @@
     },
     "cwd": "@CLONE@"
   },
-  "get-tea-api": {
-    "tool_name": "Bash",
-    "tool_input": {
-      "command": "tea api repos/pool/tesseract-ocr/pulls"
-    },
-    "cwd": "@CLONE@"
-  },
   "post-fork": {
     "tool_name": "Bash",
     "tool_input": {
@@ -894,15 +817,6 @@
     "tool_input": {
       "file_path": "@WORK@/notes.md",
       "content": "#!/bin/sh\n# A script written to open the PR by hand.\ncurl -sS -X POST -H \"Content-Type: application/json\" \\\n  \"https://src.opensuse.org/api/v1/repos/pool/tesseract-ocr/pulls\" \\\n  --data '{\"head\": \"someone:tess-88053-16.1\", \"base\": \"leap-16.1\", \"title\": \"Update to 5.5.3\"}'\n"
-    },
-    "cwd": "@CLONE@"
-  },
-  "edit-script-merge": {
-    "tool_name": "Edit",
-    "tool_input": {
-      "file_path": "@WORK@/land.sh",
-      "old_string": "true",
-      "new_string": "tea pr merge --repo pool/gitoxide 5"
     },
     "cwd": "@CLONE@"
   },
@@ -1054,54 +968,12 @@
     },
     "cwd": "@CLONE@"
   },
-  "osc-build-x86_64": {
-    "tool_name": "Bash",
-    "tool_input": {
-      "command": "osc build openSUSE_Tumbleweed x86_64 gitoxide.spec 2>&1"
-    },
-    "cwd": "@CLONE@"
-  },
   "osc-build-setsid": {
     "tool_name": "Bash",
     "tool_input": {
       "command": "setsid nohup osc build openSUSE_Tumbleweed x86_64 gitoxide.spec > /tmp/gitoxide-build.log 2>&1 < /dev/null"
     },
     "cwd": "@CLONE@"
-  },
-  "osc-build-i586": {
-    "tool_name": "Bash",
-    "tool_input": {
-      "command": "osc build openSUSE_Tumbleweed i586 gitoxide.spec 2>&1"
-    },
-    "cwd": "@CLONE@"
-  },
-  "osc-buildinfo": {
-    "tool_name": "Bash",
-    "tool_input": {
-      "command": "osc buildinfo --alternative-project=devel:tools 16.0 x86_64 lcov.spec 2>&1"
-    },
-    "cwd": "@CLONE@"
-  },
-  "osc-sr-backports": {
-    "tool_name": "Bash",
-    "tool_input": {
-      "command": "osc sr home:<you>:leap tesseract-ocr openSUSE:Backports:SLE-16.0 -m 'Update to 5.5.3'"
-    },
-    "cwd": "@CLONE@"
-  },
-  "osc-sr-factory": {
-    "tool_name": "Bash",
-    "tool_input": {
-      "command": "osc sr devel:tools tesseract-ocr openSUSE:Factory -m 'Update to 5.5.3'"
-    },
-    "cwd": "@CLONE@"
-  },
-  "osc-sr-factory-plain": {
-    "tool_name": "Bash",
-    "tool_input": {
-      "command": "osc sr devel:a foo openSUSE:Factory -m 'Update foo to 1.1: fixes.'"
-    },
-    "cwd": "@OSC@/devel/x"
   },
   "push-pool-in-python": {
     "tool_name": "Bash",
@@ -1328,27 +1200,6 @@
     },
     "cwd": "@CLONE@"
   },
-  "merge-tea-alias-m": {
-    "tool_name": "Bash",
-    "tool_input": {
-      "command": "tea pr m --repo pool/gitoxide 5"
-    },
-    "cwd": "@CLONE@"
-  },
-  "merge-tea-pull": {
-    "tool_name": "Bash",
-    "tool_input": {
-      "command": "tea pull merge --repo pool/gitoxide 5"
-    },
-    "cwd": "@CLONE@"
-  },
-  "merge-tea-owner-case": {
-    "tool_name": "Bash",
-    "tool_input": {
-      "command": "tea pr merge --repo Pool/gitoxide 5"
-    },
-    "cwd": "@CLONE@"
-  },
   "merge-curl-url": {
     "tool_name": "Bash",
     "tool_input": {
@@ -1381,34 +1232,6 @@
     "tool_name": "Bash",
     "tool_input": {
       "command": "git-obs pr merge AI/mistral-vibe#3"
-    },
-    "cwd": "@CLONE@"
-  },
-  "create-tea-alias-c": {
-    "tool_name": "Bash",
-    "tool_input": {
-      "command": "tea pr c --repo pool/tesseract-ocr --head someone:tess-88053-16.1 --base leap-16.1 --title \"Update to 5.5.3\""
-    },
-    "cwd": "@CLONE@"
-  },
-  "create-tea-api-field": {
-    "tool_name": "Bash",
-    "tool_input": {
-      "command": "tea api repos/pool/tesseract-ocr/pulls --field head=someone:tess-88053-16.1 --field base=leap-16.1"
-    },
-    "cwd": "@CLONE@"
-  },
-  "create-tea-api-method": {
-    "tool_name": "Bash",
-    "tool_input": {
-      "command": "tea api -X POST repos/pool/tesseract-ocr/pulls/3/update"
-    },
-    "cwd": "@CLONE@"
-  },
-  "create-tea-api-ai": {
-    "tool_name": "Bash",
-    "tool_input": {
-      "command": "tea api repos/AI/mistral-vibe/pulls -f head=someone:update-2.25.1 -f base=factory"
     },
     "cwd": "@CLONE@"
   },
@@ -1451,22 +1274,6 @@
     "tool_name": "Bash",
     "tool_input": {
       "command": "git-obs pr create --target-owner AI --target-repo mistral-vibe --title 'Update to 2.25.1'"
-    },
-    "cwd": "@CLONE@"
-  },
-  "write-script-tea-create": {
-    "tool_name": "Write",
-    "tool_input": {
-      "file_path": "@WORK@/open-pr-tea.sh",
-      "content": "#!/bin/sh\n# Opens the PR by hand.\ntea pr create --repo pool/tesseract-ocr --head someone:tess-88053-16.1 --base leap-16.1 --title \"Update to 5.5.3\"\n"
-    },
-    "cwd": "@CLONE@"
-  },
-  "write-script-ai-merge": {
-    "tool_name": "Write",
-    "tool_input": {
-      "file_path": "@WORK@/land-ai.sh",
-      "content": "#!/bin/sh\ntea pr merge 2 --repo AI/mistral-vibe\n"
     },
     "cwd": "@CLONE@"
   },
@@ -1555,27 +1362,6 @@
     },
     "cwd": "@CLONE@"
   },
-  "osc-shell-x86_64": {
-    "tool_name": "Bash",
-    "tool_input": {
-      "command": "osc shell openSUSE_Tumbleweed x86_64 gitoxide.spec"
-    },
-    "cwd": "@CLONE@"
-  },
-  "osc-chroot-x86_64": {
-    "tool_name": "Bash",
-    "tool_input": {
-      "command": "osc chroot openSUSE_Tumbleweed x86_64"
-    },
-    "cwd": "@CLONE@"
-  },
-  "osc-mr-backports": {
-    "tool_name": "Bash",
-    "tool_input": {
-      "command": "osc mr home:<you>:leap tesseract-ocr openSUSE:Backports:SLE-16.1 -m 'Update to 5.5.3'"
-    },
-    "cwd": "@CLONE@"
-  },
   "carried-echo-merge": {
     "tool_name": "Bash",
     "tool_input": {
@@ -1615,13 +1401,6 @@
     "tool_name": "Bash",
     "tool_input": {
       "command": "git commit -m \"$(cat <<'EOF'\nfix: refuse tea pr merge --repo pool/x 5\nEOF\n)\""
-    },
-    "cwd": "@CLONE@"
-  },
-  "carried-then-merge": {
-    "tool_name": "Bash",
-    "tool_input": {
-      "command": "git commit -m x; tea pr merge --repo pool/x 5"
     },
     "cwd": "@CLONE@"
   },
@@ -1779,31 +1558,10 @@
     },
     "cwd": "@CLONE@"
   },
-  "cwd-tea-merge": {
-    "tool_name": "Bash",
-    "tool_input": {
-      "command": "cd @CLONE@ && tea pr merge 5"
-    },
-    "cwd": "@OTHER@"
-  },
   "cwd-git-obs-merge": {
     "tool_name": "Bash",
     "tool_input": {
       "command": "cd @CLONE@ && git-obs pr merge 5"
-    },
-    "cwd": "@OTHER@"
-  },
-  "cwd-subshell-tea-create": {
-    "tool_name": "Bash",
-    "tool_input": {
-      "command": "(cd @CLONE@; tea pulls create --title x)"
-    },
-    "cwd": "@OTHER@"
-  },
-  "cwd-variable-tea-merge": {
-    "tool_name": "Bash",
-    "tool_input": {
-      "command": "cd \"$VAR\" && tea pr merge 5"
     },
     "cwd": "@OTHER@"
   },
@@ -1813,20 +1571,6 @@
       "command": "env -C @CLONE@ tea pr merge 5"
     },
     "cwd": "@OTHER@"
-  },
-  "cwd-remote-added": {
-    "tool_name": "Bash",
-    "tool_input": {
-      "command": "git remote add up https://src.opensuse.org/pool/other-pkg.git; tea pr merge 5"
-    },
-    "cwd": "@OTHER@"
-  },
-  "cwd-away-from-pool": {
-    "tool_name": "Bash",
-    "tool_input": {
-      "command": "cd @OTHER@ && tea pr merge 5"
-    },
-    "cwd": "@CLONE@"
   },
   "var-push-loop": {
     "tool_name": "Bash",
@@ -1849,13 +1593,6 @@
     },
     "cwd": "@CLONE@"
   },
-  "var-tea-repo": {
-    "tool_name": "Bash",
-    "tool_input": {
-      "command": "R=pool/gitoxide; tea pr merge --repo $R 5"
-    },
-    "cwd": "@OTHER@"
-  },
   "var-git-obs-id": {
     "tool_name": "Bash",
     "tool_input": {
@@ -1876,13 +1613,6 @@
       "command": "T=tea; $T pr merge --repo pool/gitoxide 5"
     },
     "cwd": "@OTHER@"
-  },
-  "var-pr-number-ai": {
-    "tool_name": "Bash",
-    "tool_input": {
-      "command": "tea pr merge --repo AI/mistral-vibe \"$N\""
-    },
-    "cwd": "@CLONE@"
   },
   "gitobs-space-merge": {
     "tool_name": "Bash",
@@ -2017,13 +1747,6 @@
     },
     "cwd": "@OTHER@"
   },
-  "write-tea-api-method-var": {
-    "tool_name": "Bash",
-    "tool_input": {
-      "command": "tea api -X \"$M\" repos/pool/tesseract-ocr/pulls"
-    },
-    "cwd": "@OTHER@"
-  },
   "write-js-method-var": {
     "tool_name": "Bash",
     "tool_input": {
@@ -2154,13 +1877,6 @@
     "tool_name": "Bash",
     "tool_input": {
       "command": "for b in x; do case \"$b\" in fix/a|fix/b) continue;; *) echo \"$b\";; esac; done"
-    },
-    "cwd": "@CLONE@"
-  },
-  "parse-case-clause": {
-    "tool_name": "Bash",
-    "tool_input": {
-      "command": "case x in a) tea pr merge --repo pool/gitoxide 5;; esac"
     },
     "cwd": "@CLONE@"
   },
@@ -2724,20 +2440,6 @@
     },
     "cwd": "@CLONE@"
   },
-  "osc-sr-message-backports": {
-    "tool_name": "Bash",
-    "tool_input": {
-      "command": "osc sr -m 'also fixes the openSUSE:Backports:SLE-16.0 build' devel:tools pkg openSUSE:Factory"
-    },
-    "cwd": "@CLONE@"
-  },
-  "osc-sr-message-eq": {
-    "tool_name": "Bash",
-    "tool_input": {
-      "command": "osc sr --message='see openSUSE:Backports:SLE-16.1' devel:tools pkg openSUSE:Factory"
-    },
-    "cwd": "@CLONE@"
-  },
   "parse-array-literal": {
     "tool_name": "Bash",
     "tool_input": {
@@ -2841,14 +2543,6 @@
     "tool_name": "Bash",
     "tool_input": {
       "command": "python3 - <<'EOF'\nimport subprocess\nsubprocess.run([\n    \"tea\", \"api\",\n    \"--data\", \"{}\",\n    \"repos/pool/x/pulls\",\n])\nEOF"
-    },
-    "cwd": "@OTHER@"
-  },
-  "write-script-tea-api-data": {
-    "tool_name": "Write",
-    "tool_input": {
-      "file_path": "@WORK@/new-api.sh",
-      "content": "tea api --data '{}' repos/pool/x/pulls\n"
     },
     "cwd": "@OTHER@"
   },
@@ -3230,13 +2924,6 @@
     },
     "cwd": "@CLONE@"
   },
-  "help-tea-merge-h": {
-    "tool_name": "Bash",
-    "tool_input": {
-      "command": "tea pr merge -h"
-    },
-    "cwd": "@CLONE@"
-  },
   "help-git-obs-merge": {
     "tool_name": "Bash",
     "tool_input": {
@@ -3262,13 +2949,6 @@
     "tool_name": "Bash",
     "tool_input": {
       "command": "osc build standard x86_64 --help"
-    },
-    "cwd": "@CLONE@"
-  },
-  "help-as-option-value": {
-    "tool_name": "Bash",
-    "tool_input": {
-      "command": "tea pulls create --repo pool/tesseract-ocr --title --help"
     },
     "cwd": "@CLONE@"
   },
@@ -3314,20 +2994,6 @@
     },
     "cwd": "@WORK@"
   },
-  "merge-tea-own-fork": {
-    "tool_name": "Bash",
-    "tool_input": {
-      "command": "tea pulls merge --repo someone/tesseract-ocr --style squash 1"
-    },
-    "cwd": "@CLONE@"
-  },
-  "merge-control-checkout": {
-    "tool_name": "Bash",
-    "tool_input": {
-      "command": "tea pulls checkout 2 --repo AI/mistral-vibe"
-    },
-    "cwd": "@CLONE@"
-  },
   "list-tea-create-ai": {
     "tool_name": "Bash",
     "tool_input": {
@@ -3342,38 +3008,10 @@
     },
     "cwd": "@OTHER@"
   },
-  "cwd-away-from-pool-create": {
-    "tool_name": "Bash",
-    "tool_input": {
-      "command": "cd @OTHER@ && tea pr create --head someone:update --base factory --title 'Update'"
-    },
-    "cwd": "@CLONE@"
-  },
   "gitobs-space-create-ai": {
     "tool_name": "Bash",
     "tool_input": {
       "command": "git obs pr create --target AI/mistral-vibe:factory --title 'Update to 2.25.1'"
-    },
-    "cwd": "@CLONE@"
-  },
-  "osc-sr-nodevelproject": {
-    "tool_name": "Bash",
-    "tool_input": {
-      "command": "osc sr home:<you>:branches:devel:tools tesseract-ocr openSUSE:Factory --nodevelproject -m 'Update to 5.5.3'"
-    },
-    "cwd": "@CLONE@"
-  },
-  "osc-creq-nodevelproject": {
-    "tool_name": "Bash",
-    "tool_input": {
-      "command": "osc creq -a submit home:<you>:branches:devel:tools tesseract-ocr openSUSE:Factory --nodevelproject -m 'Update to 5.5.3'"
-    },
-    "cwd": "@CLONE@"
-  },
-  "osc-sr-nodevel-abbrev": {
-    "tool_name": "Bash",
-    "tool_input": {
-      "command": "osc submitreq --nodevel devel:tools tesseract-ocr openSUSE:Factory -m 'Update to 5.5.3'"
     },
     "cwd": "@CLONE@"
   },
@@ -3383,160 +3021,6 @@
       "command": "python3 -c 'import subprocess; subprocess.run([\"osc\", \"sr\", \"--nodevelproject\", \"devel:tools\", \"tesseract-ocr\", \"openSUSE:Factory\"])'"
     },
     "cwd": "@CLONE@"
-  },
-  "osc-sr-devel-control": {
-    "tool_name": "Bash",
-    "tool_input": {
-      "command": "osc sr home:<you>:branches:devel:tools tesseract-ocr openSUSE:Factory -m 'Update to 5.5.3'"
-    },
-    "cwd": "@CLONE@"
-  },
-  "osc-sr-nodevel-message": {
-    "tool_name": "Bash",
-    "tool_input": {
-      "command": "osc sr -m 'from the devel project, no --nodevelproject' devel:tools tesseract-ocr openSUSE:Factory"
-    },
-    "cwd": "@CLONE@"
-  },
-  "osc-ci-update-checkout": {
-    "tool_name": "Bash",
-    "tool_input": {
-      "command": "osc ci -m 'Fix CVE-2026-1234 (boo#1234567)'"
-    },
-    "cwd": "@OSC@/upd/x"
-  },
-  "osc-ci-incident-checkout": {
-    "tool_name": "Bash",
-    "tool_input": {
-      "command": "osc commit -m 'Fix CVE-2026-1234'"
-    },
-    "cwd": "@OSC@/incident/x"
-  },
-  "osc-ci-update-operand": {
-    "tool_name": "Bash",
-    "tool_input": {
-      "command": "osc -A https://api.opensuse.org ci -m 'Fix CVE-2026-1234' @OSC@/upd/x"
-    },
-    "cwd": "@PLAIN@"
-  },
-  "osc-ci-update-file-operand": {
-    "tool_name": "Bash",
-    "tool_input": {
-      "command": "osc ci -m 'Fix CVE-2026-1234' x.changes x.spec"
-    },
-    "cwd": "@OSC@/upd/x"
-  },
-  "osc-ci-update-new-checkout": {
-    "tool_name": "Bash",
-    "tool_input": {
-      "command": "osc co openSUSE:Leap:15.6:Update x && cd openSUSE:Leap:15.6:Update/x && osc ci -m 'Fix CVE-2026-1234'"
-    },
-    "cwd": "@PLAIN@"
-  },
-  "osc-api-put-update": {
-    "tool_name": "Bash",
-    "tool_input": {
-      "command": "osc api -X PUT /source/openSUSE:Backports:SLE-15-SP7:Update/x/_meta -f meta.xml"
-    },
-    "cwd": "@PLAIN@"
-  },
-  "osc-api-post-maintenance-m": {
-    "tool_name": "Bash",
-    "tool_input": {
-      "command": "osc api -m POST '/source/openSUSE:Maintenance:12345/x?cmd=commit'"
-    },
-    "cwd": "@PLAIN@"
-  },
-  "osc-api-file-implies-put": {
-    "tool_name": "Bash",
-    "tool_input": {
-      "command": "osc api -f x.spec /source/openSUSE:Leap:15.6:Update/x/x.spec"
-    },
-    "cwd": "@PLAIN@"
-  },
-  "osc-api-delete-full-url": {
-    "tool_name": "Bash",
-    "tool_input": {
-      "command": "osc api -X DELETE https://api.opensuse.org/source/openSUSE:Leap:15.6:Update/x"
-    },
-    "cwd": "@PLAIN@"
-  },
-  "osc-mbranch": {
-    "tool_name": "Bash",
-    "tool_input": {
-      "command": "osc mbranch x"
-    },
-    "cwd": "@PLAIN@"
-  },
-  "osc-mr": {
-    "tool_name": "Bash",
-    "tool_input": {
-      "command": "osc mr home:tester:branches:OBS_Maintained:x x.openSUSE_Backports_SLE-15-SP7_Update openSUSE:Backports:SLE-15-SP7:Update -m 'Fix CVE-2026-1234 (boo#1234567)'"
-    },
-    "cwd": "@PLAIN@"
-  },
-  "osc-ci-mbranch-checkout": {
-    "tool_name": "Bash",
-    "tool_input": {
-      "command": "osc ci -m 'Fix CVE-2026-1234'"
-    },
-    "cwd": "@OSC@/home:tester:branches:OBS_Maintained:x/x.openSUSE_Backports_SLE-15-SP7_Update"
-  },
-  "osc-ci-home-update-branch": {
-    "tool_name": "Bash",
-    "tool_input": {
-      "command": "osc ci -m 'Fix CVE-2026-1234'"
-    },
-    "cwd": "@OSC@/branch/x"
-  },
-  "osc-ci-devel": {
-    "tool_name": "Bash",
-    "tool_input": {
-      "command": "osc ci -m 'Update to 1.2.0'"
-    },
-    "cwd": "@OSC@/devel/x"
-  },
-  "osc-api-get-update": {
-    "tool_name": "Bash",
-    "tool_input": {
-      "command": "osc api /source/openSUSE:Backports:SLE-15-SP7:Update/x"
-    },
-    "cwd": "@PLAIN@"
-  },
-  "osc-api-put-home-branch": {
-    "tool_name": "Bash",
-    "tool_input": {
-      "command": "osc api -X PUT /source/home:tester:branches:openSUSE:Leap:15.6:Update/x/_meta -f meta.xml"
-    },
-    "cwd": "@PLAIN@"
-  },
-  "osc-sr-long-message": {
-    "tool_name": "Bash",
-    "tool_input": {
-      "command": "osc sr devel:tools tesseract-ocr openSUSE:Factory -m 'Update to 5.5.3: fixes CVE-2026-73067 (boo#1275623) and eight traineddata parser crashes. Rebased tesseract-fix-gcc16.patch, dropped the two patches merged upstream, refreshed the leptonica BuildRequires floor to 1.85.0, split the training tools into their own subpackage and moved the language data to noarch. Built green on aarch64 and x86_64, all 312 tests pass, rpmlint clean.'"
-    },
-    "cwd": "@CLONE@"
-  },
-  "osc-mr-long-message-eq": {
-    "tool_name": "Bash",
-    "tool_input": {
-      "command": "osc mr home:tester:branches:OBS_Maintained:x x.openSUSE_Backports_SLE-15-SP7_Update openSUSE:Backports:SLE-15-SP7:Update --message='Update to 5.5.3: fixes CVE-2026-73067 (boo#1275623) and eight traineddata parser crashes. Rebased tesseract-fix-gcc16.patch, dropped the two patches merged upstream, refreshed the leptonica BuildRequires floor to 1.85.0, split the training tools into their own subpackage and moved the language data to noarch. Built green on aarch64 and x86_64, all 312 tests pass, rpmlint clean.'"
-    },
-    "cwd": "@PLAIN@"
-  },
-  "osc-creq-long-message-attached": {
-    "tool_name": "Bash",
-    "tool_input": {
-      "command": "osc creq -a submit devel:tools tesseract-ocr openSUSE:Factory '-mUpdate to 5.5.3: fixes CVE-2026-73067 (boo#1275623) and eight traineddata parser crashes. Rebased tesseract-fix-gcc16.patch, dropped the two patches merged upstream, refreshed the leptonica BuildRequires floor to 1.85.0, split the training tools into their own subpackage and moved the language data to noarch. Built green on aarch64 and x86_64, all 312 tests pass, rpmlint clean.'"
-    },
-    "cwd": "@CLONE@"
-  },
-  "osc-ci-long-message": {
-    "tool_name": "Bash",
-    "tool_input": {
-      "command": "osc ci -m 'Update to 5.5.3: fixes CVE-2026-73067 (boo#1275623) and eight traineddata parser crashes. Rebased tesseract-fix-gcc16.patch, dropped the two patches merged upstream, refreshed the leptonica BuildRequires floor to 1.85.0, split the training tools into their own subpackage and moved the language data to noarch. Built green on aarch64 and x86_64, all 312 tests pass, rpmlint clean.'"
-    },
-    "cwd": "@OSC@/devel/x"
   },
   "lfs-push-object-id": {
     "tool_name": "Bash",
@@ -3601,20 +3085,6 @@
     },
     "cwd": "@CLONE@"
   },
-  "merge-tea-api-ai": {
-    "tool_name": "Bash",
-    "tool_input": {
-      "command": "tea api -X POST repos/AI/mistral-vibe/pulls/3/merge -f Do=merge"
-    },
-    "cwd": "@CLONE@"
-  },
-  "merge-tea-api-pool": {
-    "tool_name": "Bash",
-    "tool_input": {
-      "command": "tea api -X POST repos/pool/gitoxide/pulls/5/merge -f Do=merge"
-    },
-    "cwd": "@CLONE@"
-  },
   "merge-do-payload-ai-clone": {
     "tool_name": "Bash",
     "tool_input": {
@@ -3637,90 +3107,6 @@
     },
     "cwd": "@CLONE@"
   },
-  "merge-api-control-tea-get": {
-    "tool_name": "Bash",
-    "tool_input": {
-      "command": "tea api repos/AI/mistral-vibe/pulls/3"
-    },
-    "cwd": "@CLONE@"
-  },
-  "osc-api-post-diff-update": {
-    "tool_name": "Bash",
-    "tool_input": {
-      "command": "osc api -X POST '/source/openSUSE:Backports:SLE-15-SP7:Update/x?cmd=diff&oproject=openSUSE:Factory&opackage=x&unified=1'"
-    },
-    "cwd": "@PLAIN@"
-  },
-  "osc-api-post-branch-update": {
-    "tool_name": "Bash",
-    "tool_input": {
-      "command": "osc api -X POST '/source/openSUSE:Backports:SLE-15-SP7:Update/x?cmd=branch'"
-    },
-    "cwd": "@PLAIN@"
-  },
-  "osc-api-post-showlinked-update": {
-    "tool_name": "Bash",
-    "tool_input": {
-      "command": "osc api -m POST 'https://api.opensuse.org/source/openSUSE:Leap:15.6:Update/x?cmd=showlinked'"
-    },
-    "cwd": "@PLAIN@"
-  },
-  "osc-api-post-branch-into-update": {
-    "tool_name": "Bash",
-    "tool_input": {
-      "command": "osc api -X POST '/source/openSUSE:Factory/x?cmd=branch&target_project=openSUSE:Leap:15.6:Update'"
-    },
-    "cwd": "@PLAIN@"
-  },
-  "osc-api-post-commitfilelist-update": {
-    "tool_name": "Bash",
-    "tool_input": {
-      "command": "osc api -X POST '/source/openSUSE:Leap:15.6:Update/x?cmd=commitfilelist' -f filelist.xml"
-    },
-    "cwd": "@PLAIN@"
-  },
-  "osc-api-post-copy-update": {
-    "tool_name": "Bash",
-    "tool_input": {
-      "command": "osc api -X POST '/source/openSUSE:Leap:15.6:Update/x?cmd=copy&oproject=openSUSE:Factory&opackage=x'"
-    },
-    "cwd": "@PLAIN@"
-  },
-  "osc-api-post-no-cmd-update": {
-    "tool_name": "Bash",
-    "tool_input": {
-      "command": "osc api -X POST /source/openSUSE:Leap:15.6:Update/x"
-    },
-    "cwd": "@PLAIN@"
-  },
-  "osc-api-post-diff-then-commit": {
-    "tool_name": "Bash",
-    "tool_input": {
-      "command": "osc api -X POST '/source/openSUSE:Leap:15.6:Update/x?cmd=diff&cmd=commit'"
-    },
-    "cwd": "@PLAIN@"
-  },
-  "osc-api-put-diff-query": {
-    "tool_name": "Bash",
-    "tool_input": {
-      "command": "osc api -X PUT '/source/openSUSE:Leap:15.6:Update/x/_meta?cmd=diff' -f meta.xml"
-    },
-    "cwd": "@PLAIN@"
-  },
-  "osc-api-delete-branch-query": {
-    "tool_name": "Bash",
-    "tool_input": {
-      "command": "osc api -X DELETE '/source/openSUSE:Leap:15.6:Update/x?cmd=branch'"
-    },
-    "cwd": "@PLAIN@"
-  },
-  "tea-create-describes-merge": {
-    "tool_name": "Bash",
-    "tool_input": {
-      "command": "tea pr create --repo AI/mistral-vibe --head someone:update-2.25.1 --base factory --title 'Update to 2.25.1' --description 'Reviewers merge this; do not tea pr merge it by hand.'"
-    },
-    "cwd": "@CLONE@"
-  },
   "prog-node-execfilesync-merge": {
     "tool_name": "Bash",
     "tool_input": {
@@ -3739,35 +3125,6 @@
     "tool_name": "Bash",
     "tool_input": {
       "command": "python3 -c \"import subprocess; subprocess.run(['tea'] + ['pr', 'merge', '5'])\""
-    },
-    "cwd": "@CLONE@"
-  },
-  "write-script-node-merge": {
-    "tool_name": "Write",
-    "tool_input": {
-      "file_path": "@WORK@/land.js",
-      "content": "const { execFileSync } = require('child_process');\nexecFileSync('tea', ['pr', 'merge', '--repo', 'pool/gitoxide', '5']);\n"
-    },
-    "cwd": "@CLONE@"
-  },
-  "tea-comment-quotes-merge": {
-    "tool_name": "Bash",
-    "tool_input": {
-      "command": "tea comment 3 --repo AI/mistral-vibe 'Please do not run tea pulls merge on this one.'"
-    },
-    "cwd": "@CLONE@"
-  },
-  "tea-issue-quotes-create": {
-    "tool_name": "Bash",
-    "tool_input": {
-      "command": "tea issues create --title 'Docs' --description 'Opened by hand with tea pr create, which the route forbids.'"
-    },
-    "cwd": "@CLONE@"
-  },
-  "tea-global-option-merge": {
-    "tool_name": "Bash",
-    "tool_input": {
-      "command": "tea --debug pulls merge --repo AI/mistral-vibe 3"
     },
     "cwd": "@CLONE@"
   },
@@ -3946,20 +3303,6 @@
     },
     "cwd": "@CLONE@"
   },
-  "merge-tea-api-attached-f": {
-    "tool_name": "Bash",
-    "tool_input": {
-      "command": "tea api -fDo=merge repos/pool/gitoxide/pulls/5/merge"
-    },
-    "cwd": "@CLONE@"
-  },
-  "merge-tea-api-go-method": {
-    "tool_name": "Bash",
-    "tool_input": {
-      "command": "tea api -method POST repos/pool/gitoxide/pulls/5/merge"
-    },
-    "cwd": "@CLONE@"
-  },
   "merge-python-opener": {
     "tool_name": "Bash",
     "tool_input": {
@@ -3988,24 +3331,10 @@
     },
     "cwd": "@CLONE@"
   },
-  "merged-check-tea-api-get": {
-    "tool_name": "Bash",
-    "tool_input": {
-      "command": "tea api -X GET -o merged.json repos/pool/gitoxide/pulls/5/merge"
-    },
-    "cwd": "@CLONE@"
-  },
   "merged-check-wget": {
     "tool_name": "Bash",
     "tool_input": {
       "command": "wget -qO- https://src.opensuse.org/api/v1/repos/pool/gitoxide/pulls/5/merge"
-    },
-    "cwd": "@CLONE@"
-  },
-  "merge-tea-api-var-ai": {
-    "tool_name": "Bash",
-    "tool_input": {
-      "command": "U=repos/AI/mistral-vibe/pulls/3/merge; tea api -X POST \"$U\""
     },
     "cwd": "@CLONE@"
   },
@@ -4037,13 +3366,6 @@
     },
     "cwd": "@CLONE@"
   },
-  "merged-check-tea-api": {
-    "tool_name": "Bash",
-    "tool_input": {
-      "command": "tea api repos/AI/mistral-vibe/pulls/3/merge"
-    },
-    "cwd": "@CLONE@"
-  },
   "merged-check-git-obs-api": {
     "tool_name": "Bash",
     "tool_input": {
@@ -4057,55 +3379,6 @@
       "command": "python3 -c 'import urllib.request; print(urllib.request.urlopen(\"https://src.opensuse.org/api/v1/repos/pool/gitoxide/pulls/5/merge\").status)'"
     },
     "cwd": "@CLONE@"
-  },
-  "msg-subst-cat-long": {
-    "tool_name": "Bash",
-    "tool_input": {
-      "command": "osc sr devel:tools tesseract-ocr openSUSE:Factory -m \"$(cat @MSGS@/long.txt)\""
-    },
-    "cwd": "@CLONE@"
-  },
-  "msg-read-stale": {
-    "tool_name": "Bash",
-    "tool_input": {
-      "command": "MSG='Short.'; read -r MSG < @MSGS@/long.txt; osc sr devel:tools tesseract-ocr openSUSE:Factory -m \"$MSG\""
-    },
-    "cwd": "@CLONE@"
-  },
-  "msg-printf-v-stale": {
-    "tool_name": "Bash",
-    "tool_input": {
-      "command": "MSG='Short.'; printf -v MSG '%s' \"$(cat @MSGS@/long.txt)\"; osc sr devel:tools tesseract-ocr openSUSE:Factory -m \"$MSG\""
-    },
-    "cwd": "@CLONE@"
-  },
-  "msg-declare-n": {
-    "tool_name": "Bash",
-    "tool_input": {
-      "command": "MSG='Short.'; declare -n MSG=LONG; osc sr devel:tools tesseract-ocr openSUSE:Factory -m \"$MSG\""
-    },
-    "cwd": "@CLONE@"
-  },
-  "msg-mapfile": {
-    "tool_name": "Bash",
-    "tool_input": {
-      "command": "mapfile -t MSG < @MSGS@/long.txt; osc sr devel:tools tesseract-ocr openSUSE:Factory -m \"$MSG\""
-    },
-    "cwd": "@CLONE@"
-  },
-  "msg-subst-cd": {
-    "tool_name": "Bash",
-    "tool_input": {
-      "command": "osc sr devel:tools tesseract-ocr openSUSE:Factory -m \"$(cd @MSGS@ && cat long.txt)\""
-    },
-    "cwd": "@WORK@"
-  },
-  "msg-subst-cd-unknown": {
-    "tool_name": "Bash",
-    "tool_input": {
-      "command": "osc sr devel:tools tesseract-ocr openSUSE:Factory -m \"$(cd \\\"$(dirname x)\\\" && cat long.txt)\""
-    },
-    "cwd": "@WORK@"
   },
   "msg-loop-70-short": {
     "tool_name": "Bash",
@@ -4121,487 +3394,12 @@
     },
     "cwd": "@CLONE@"
   },
-  "msg-printf-width": {
-    "tool_name": "Bash",
-    "tool_input": {
-      "command": "osc sr devel:tools tesseract-ocr openSUSE:Factory -m \"$(printf '%-400s' short)\""
-    },
-    "cwd": "@CLONE@"
-  },
-  "msg-printf-reuse": {
-    "tool_name": "Bash",
-    "tool_input": {
-      "command": "osc sr devel:tools tesseract-ocr openSUSE:Factory -m \"$(printf '%s.' one two three four five)\""
-    },
-    "cwd": "@CLONE@"
-  },
-  "msg-echo-brace": {
-    "tool_name": "Bash",
-    "tool_input": {
-      "command": "osc sr devel:tools tesseract-ocr openSUSE:Factory -m \"$(echo Update{,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,})\""
-    },
-    "cwd": "@CLONE@"
-  },
-  "msg-herestring-var-long": {
-    "tool_name": "Bash",
-    "tool_input": {
-      "command": "MSG='Update to 5.5.3: fixes CVE-2026-73067 (boo#1275623) and eight traineddata parser crashes. Rebased tesseract-fix-gcc16.patch, dropped the two patches merged upstream, refreshed the leptonica BuildRequires floor to 1.85.0, split the training tools into their own subpackage and moved the language data to noarch. Built green on aarch64 and x86_64, all 312 tests pass, rpmlint clean.'; osc sr devel:tools tesseract-ocr openSUSE:Factory -F - <<< \"$MSG\""
-    },
-    "cwd": "@CLONE@"
-  },
-  "msg-echo-var-pipe-long": {
-    "tool_name": "Bash",
-    "tool_input": {
-      "command": "MSG='Update to 5.5.3: fixes CVE-2026-73067 (boo#1275623) and eight traineddata parser crashes. Rebased tesseract-fix-gcc16.patch, dropped the two patches merged upstream, refreshed the leptonica BuildRequires floor to 1.85.0, split the training tools into their own subpackage and moved the language data to noarch. Built green on aarch64 and x86_64, all 312 tests pass, rpmlint clean.'; echo \"$MSG\" | osc sr devel:tools tesseract-ocr openSUSE:Factory -F -"
-    },
-    "cwd": "@CLONE@"
-  },
-  "msg-printf-subst-long": {
-    "tool_name": "Bash",
-    "tool_input": {
-      "command": "MSG='Update to 5.5.3: fixes CVE-2026-73067 (boo#1275623) and eight traineddata parser crashes. Rebased tesseract-fix-gcc16.patch, dropped the two patches merged upstream, refreshed the leptonica BuildRequires floor to 1.85.0, split the training tools into their own subpackage and moved the language data to noarch. Built green on aarch64 and x86_64, all 312 tests pass, rpmlint clean.'; osc sr devel:tools tesseract-ocr openSUSE:Factory -m \"$(printf '%s' \"$MSG\")\""
-    },
-    "cwd": "@CLONE@"
-  },
-  "msg-heredoc-expanding-long": {
-    "tool_name": "Bash",
-    "tool_input": {
-      "command": "MSG='Update to 5.5.3: fixes CVE-2026-73067 (boo#1275623) and eight traineddata parser crashes. Rebased tesseract-fix-gcc16.patch, dropped the two patches merged upstream, refreshed the leptonica BuildRequires floor to 1.85.0, split the training tools into their own subpackage and moved the language data to noarch. Built green on aarch64 and x86_64, all 312 tests pass, rpmlint clean.'\nosc sr devel:tools tesseract-ocr openSUSE:Factory -F - <<EOF\n$MSG\nEOF"
-    },
-    "cwd": "@CLONE@"
-  },
-  "msg-plus-equals-long": {
-    "tool_name": "Bash",
-    "tool_input": {
-      "command": "MSG='Update to 5.5.3: fixes CVE-2026-73067 (boo#1275623) and eight traineddata parser crashes. Rebased tesseract-fix-gcc16.patch, dropped the two patches merged upstream, refreshed the leptonica '; MSG+='BuildRequires floor to 1.85.0, split the training tools into their own subpackage and moved the language data to noarch. Built green on aarch64 and x86_64, all 312 tests pass, rpmlint clean.'; osc sr devel:tools tesseract-ocr openSUSE:Factory -m \"$MSG\""
-    },
-    "cwd": "@CLONE@"
-  },
-  "msg-subst-two-writers-long": {
-    "tool_name": "Bash",
-    "tool_input": {
-      "command": "osc sr devel:tools tesseract-ocr openSUSE:Factory -m \"$(cat @MSGS@/long.txt; echo)\""
-    },
-    "cwd": "@CLONE@"
-  },
-  "msg-echo-unset-pipe": {
-    "tool_name": "Bash",
-    "tool_input": {
-      "command": "echo \"$UNSET\" | osc sr devel:tools tesseract-ocr openSUSE:Factory -F -"
-    },
-    "cwd": "@CLONE@"
-  },
-  "msg-heredoc-expanding-unset": {
-    "tool_name": "Bash",
-    "tool_input": {
-      "command": "osc sr devel:tools tesseract-ocr openSUSE:Factory -F - <<EOF\nFix $UNSET\nEOF"
-    },
-    "cwd": "@CLONE@"
-  },
-  "msg-changes-bullets": {
-    "tool_name": "Bash",
-    "tool_input": {
-      "command": "osc sr devel:tools tesseract-ocr openSUSE:Factory -F - <<'EOF'\n- Update to 5.5.3:\n  * fixes CVE-2026-73067 (boo#1275623), a heap overflow in the traineddata parser\n  * fixes eight further parser crashes found by the upstream fuzzers\n  * the training tools are now built as a separate library\n  * leptonica 1.85.0 or newer is required\n  * the LSTM engine loads models about twice as fast\n- Rebased tesseract-fix-gcc16.patch\nEOF"
-    },
-    "cwd": "@CLONE@"
-  },
-  "msg-changes-entries": {
-    "tool_name": "Bash",
-    "tool_input": {
-      "command": "osc sr devel:tools tesseract-ocr openSUSE:Factory -F - <<'EOF'\n-------------------------------------------------------------------\nWed Sep 24 12:00:00 UTC 2026 - Test User <user@example.com>\n\n- Update to 5.5.3\n\n-------------------------------------------------------------------\nWed Sep 24 12:00:00 UTC 2026 - Test User <user@example.com>\n\n- Rebased tesseract-fix-gcc16.patch\n\nFixes the parser crashes found by the fuzzers.\nEOF"
-    },
-    "cwd": "@CLONE@"
-  },
-  "msg-prose-after-list": {
-    "tool_name": "Bash",
-    "tool_input": {
-      "command": "osc sr devel:tools tesseract-ocr openSUSE:Factory -F - <<'EOF'\nUpdate to 5.5.3: fixes CVE-2026-73067 (boo#1275623) and eight traineddata parser crashes found by fuzzing.\n\n- consumer: ocrmypdf builds against the new soname, rebuilt locally ok\n\nRebased tesseract-fix-gcc16.patch, dropped the two patches merged upstream, raised the leptonica floor to 1.85.0 and split the training tools into their own subpackage; built on aarch64 and x86_64.\nEOF"
-    },
-    "cwd": "@CLONE@"
-  },
-  "msg-long-list-line": {
-    "tool_name": "Bash",
-    "tool_input": {
-      "command": "osc sr devel:tools tesseract-ocr openSUSE:Factory -F - <<'EOF'\nUpdate to 5.5.3: fixes CVE-2026-73067 (boo#1275623) and eight traineddata parser crashes.\n\n- consumer: ocrmypdf, gimagereader, paperwork, python-pytesseract, kraken, scantailor and gscan2pdf all build against the new soname\nEOF"
-    },
-    "cwd": "@CLONE@"
-  },
-  "msg-list-over-1000": {
-    "tool_name": "Bash",
-    "tool_input": {
-      "command": "osc sr devel:tools tesseract-ocr openSUSE:Factory -F - <<'EOF'\nUpdate to 5.5.3: fixes CVE-2026-73067 (boo#1275623) and eight traineddata parser crashes.\n\n- consumer: python-consumer-number-00 builds against the new soname, rebuilt locally ok\n- consumer: python-consumer-number-01 builds against the new soname, rebuilt locally ok\n- consumer: python-consumer-number-02 builds against the new soname, rebuilt locally ok\n- consumer: python-consumer-number-03 builds against the new soname, rebuilt locally ok\n- consumer: python-consumer-number-04 builds against the new soname, rebuilt locally ok\n- consumer: python-consumer-number-05 builds against the new soname, rebuilt locally ok\n- consumer: python-consumer-number-06 builds against the new soname, rebuilt locally ok\n- consumer: python-consumer-number-07 builds against the new soname, rebuilt locally ok\n- consumer: python-consumer-number-08 builds against the new soname, rebuilt locally ok\n- consumer: python-consumer-number-09 builds against the new soname, rebuilt locally ok\n- consumer: python-consumer-number-10 builds against the new soname, rebuilt locally ok\n- consumer: python-consumer-number-11 builds against the new soname, rebuilt locally ok\nEOF"
-    },
-    "cwd": "@CLONE@"
-  },
-  "msg-star-list": {
-    "tool_name": "Bash",
-    "tool_input": {
-      "command": "osc sr devel:tools tesseract-ocr openSUSE:Factory -F - <<'EOF'\nUpdate to 5.5.3: fixes CVE-2026-73067 (boo#1275623) and eight traineddata parser crashes.\n\n* consumer: gimagereader builds against the new soname, rebuilt locally ok\n* consumer: ocrmypdf builds against the new soname, rebuilt locally ok\n* consumer: paperwork builds against the new soname, rebuilt locally ok\n* consumer: kraken builds against the new soname, rebuilt locally ok\n* consumer: scantailor builds against the new soname, rebuilt locally ok\n* consumer: gscan2pdf builds against the new soname, rebuilt locally ok\nEOF"
-    },
-    "cwd": "@CLONE@"
-  },
-  "msg-single-quoted-dollar": {
-    "tool_name": "Bash",
-    "tool_input": {
-      "command": "osc sr devel:tools tesseract-ocr openSUSE:Factory -m 'Fix the $TARGET_DIR expansion in the wrapper script.'"
-    },
-    "cwd": "@CLONE@"
-  },
-  "msg-ansi-c-quoted": {
-    "tool_name": "Bash",
-    "tool_input": {
-      "command": "osc sr devel:tools tesseract-ocr openSUSE:Factory -m $'Update to 5.5.3.\\n\\n- consumer: ocrmypdf rebuilt'"
-    },
-    "cwd": "@CLONE@"
-  },
-  "msg-escaped-dollar": {
-    "tool_name": "Bash",
-    "tool_input": {
-      "command": "osc sr devel:tools tesseract-ocr openSUSE:Factory -m \"Fix the \\$TARGET_DIR expansion.\""
-    },
-    "cwd": "@CLONE@"
-  },
-  "msg-double-quoted-unset": {
-    "tool_name": "Bash",
-    "tool_input": {
-      "command": "osc sr devel:tools tesseract-ocr openSUSE:Factory -m \"Fix $UNSET handling\""
-    },
-    "cwd": "@CLONE@"
-  },
-  "msg-heredoc-quoted-dollar": {
-    "tool_name": "Bash",
-    "tool_input": {
-      "command": "osc sr devel:tools tesseract-ocr openSUSE:Factory -F - <<'EOF'\nFix the $TARGET_DIR expansion.\nEOF"
-    },
-    "cwd": "@CLONE@"
-  },
-  "msg-subst-redirect-long": {
-    "tool_name": "Bash",
-    "tool_input": {
-      "command": "osc sr devel:tools tesseract-ocr openSUSE:Factory -m \"$(<@MSGS@/long.txt)\""
-    },
-    "cwd": "@CLONE@"
-  },
-  "msg-subst-redirect-short": {
-    "tool_name": "Bash",
-    "tool_input": {
-      "command": "osc sr devel:tools tesseract-ocr openSUSE:Factory -m \"$(<@MSGS@/short.txt)\""
-    },
-    "cwd": "@CLONE@"
-  },
-  "msg-subst-cat-short": {
-    "tool_name": "Bash",
-    "tool_input": {
-      "command": "osc sr devel:tools tesseract-ocr openSUSE:Factory -m \"$(cat @MSGS@/short.txt)\""
-    },
-    "cwd": "@CLONE@"
-  },
-  "msg-subst-heredoc-long": {
-    "tool_name": "Bash",
-    "tool_input": {
-      "command": "osc sr devel:tools tesseract-ocr openSUSE:Factory -m \"$(cat <<'EOF'\nUpdate to 5.5.3: fixes CVE-2026-73067 (boo#1275623) and eight traineddata parser crashes. Rebased tesseract-fix-gcc16.patch, dropped the two patches merged upstream, refreshed the leptonica BuildRequires floor to 1.85.0, split the training tools into their own subpackage and moved the language data to noarch. Built green on aarch64 and x86_64, all 312 tests pass, rpmlint clean.\nEOF\n)\""
-    },
-    "cwd": "@CLONE@"
-  },
-  "msg-subst-heredoc-short": {
-    "tool_name": "Bash",
-    "tool_input": {
-      "command": "osc sr devel:tools tesseract-ocr openSUSE:Factory -m \"$(cat <<'EOF'\nUpdate to 5.5.3: fixes CVE-2026-73067 (boo#1275623) and eight traineddata parser crashes.\nEOF\n)\""
-    },
-    "cwd": "@CLONE@"
-  },
-  "msg-file-long": {
-    "tool_name": "Bash",
-    "tool_input": {
-      "command": "osc sr devel:tools tesseract-ocr openSUSE:Factory -F @MSGS@/long.txt"
-    },
-    "cwd": "@CLONE@"
-  },
-  "msg-file-short": {
-    "tool_name": "Bash",
-    "tool_input": {
-      "command": "osc sr devel:tools tesseract-ocr openSUSE:Factory -F @MSGS@/short.txt"
-    },
-    "cwd": "@CLONE@"
-  },
-  "msg-file-stdin-long": {
-    "tool_name": "Bash",
-    "tool_input": {
-      "command": "osc sr devel:tools tesseract-ocr openSUSE:Factory -F - <<'EOF'\nUpdate to 5.5.3: fixes CVE-2026-73067 (boo#1275623) and eight traineddata parser crashes. Rebased tesseract-fix-gcc16.patch, dropped the two patches merged upstream, refreshed the leptonica BuildRequires floor to 1.85.0, split the training tools into their own subpackage and moved the language data to noarch. Built green on aarch64 and x86_64, all 312 tests pass, rpmlint clean.\nEOF"
-    },
-    "cwd": "@CLONE@"
-  },
-  "msg-file-stdin-short": {
-    "tool_name": "Bash",
-    "tool_input": {
-      "command": "osc sr devel:tools tesseract-ocr openSUSE:Factory -F - <<'EOF'\nUpdate to 5.5.3: fixes CVE-2026-73067 (boo#1275623) and eight traineddata parser crashes.\nEOF"
-    },
-    "cwd": "@CLONE@"
-  },
-  "msg-var-long": {
-    "tool_name": "Bash",
-    "tool_input": {
-      "command": "MSG='Update to 5.5.3: fixes CVE-2026-73067 (boo#1275623) and eight traineddata parser crashes. Rebased tesseract-fix-gcc16.patch, dropped the two patches merged upstream, refreshed the leptonica BuildRequires floor to 1.85.0, split the training tools into their own subpackage and moved the language data to noarch. Built green on aarch64 and x86_64, all 312 tests pass, rpmlint clean.'; osc sr devel:tools tesseract-ocr openSUSE:Factory -m \"$MSG\""
-    },
-    "cwd": "@CLONE@"
-  },
-  "msg-var-short": {
-    "tool_name": "Bash",
-    "tool_input": {
-      "command": "MSG='Update to 5.5.3: fixes CVE-2026-73067 (boo#1275623) and eight traineddata parser crashes.'; osc sr devel:tools tesseract-ocr openSUSE:Factory -m \"$MSG\""
-    },
-    "cwd": "@CLONE@"
-  },
-  "msg-var-subst-long": {
-    "tool_name": "Bash",
-    "tool_input": {
-      "command": "MSG=\"$(cat @MSGS@/long.txt)\"; osc sr devel:tools tesseract-ocr openSUSE:Factory -m \"$MSG\""
-    },
-    "cwd": "@CLONE@"
-  },
-  "msg-prefix-eq-long": {
-    "tool_name": "Bash",
-    "tool_input": {
-      "command": "osc sr devel:tools tesseract-ocr openSUSE:Factory --mess='Update to 5.5.3: fixes CVE-2026-73067 (boo#1275623) and eight traineddata parser crashes. Rebased tesseract-fix-gcc16.patch, dropped the two patches merged upstream, refreshed the leptonica BuildRequires floor to 1.85.0, split the training tools into their own subpackage and moved the language data to noarch. Built green on aarch64 and x86_64, all 312 tests pass, rpmlint clean.'"
-    },
-    "cwd": "@CLONE@"
-  },
-  "msg-prefix-space-long": {
-    "tool_name": "Bash",
-    "tool_input": {
-      "command": "osc sr devel:tools tesseract-ocr openSUSE:Factory --messa 'Update to 5.5.3: fixes CVE-2026-73067 (boo#1275623) and eight traineddata parser crashes. Rebased tesseract-fix-gcc16.patch, dropped the two patches merged upstream, refreshed the leptonica BuildRequires floor to 1.85.0, split the training tools into their own subpackage and moved the language data to noarch. Built green on aarch64 and x86_64, all 312 tests pass, rpmlint clean.'"
-    },
-    "cwd": "@CLONE@"
-  },
-  "msg-prefix-short": {
-    "tool_name": "Bash",
-    "tool_input": {
-      "command": "osc sr devel:tools tesseract-ocr openSUSE:Factory --mess='Update to 5.5.3: fixes CVE-2026-73067 (boo#1275623) and eight traineddata parser crashes.'"
-    },
-    "cwd": "@CLONE@"
-  },
-  "msg-prose-then-list": {
-    "tool_name": "Bash",
-    "tool_input": {
-      "command": "osc sr devel:tools tesseract-ocr openSUSE:Factory -F @MSGS@/list.txt"
-    },
-    "cwd": "@CLONE@"
-  },
-  "msg-inline-prose-then-list": {
-    "tool_name": "Bash",
-    "tool_input": {
-      "command": "osc sr devel:tools tesseract-ocr openSUSE:Factory -m 'Update to 5.5.3: fixes CVE-2026-73067 (boo#1275623) and eight traineddata parser crashes.\n\n- consumer: gimagereader builds against the new soname and was rebuilt locally\n- consumer: ocrmypdf builds against the new soname and was rebuilt locally\n- consumer: paperwork builds against the new soname and was rebuilt locally\n- consumer: tesseract-langpack builds against the new soname and was rebuilt locally\n- consumer: python-pytesseract builds against the new soname and was rebuilt locally\n- consumer: kraken builds against the new soname and was rebuilt locally\n- consumer: scantailor builds against the new soname and was rebuilt locally\n- consumer: gscan2pdf builds against the new soname and was rebuilt locally'"
-    },
-    "cwd": "@CLONE@"
-  },
-  "msg-long-prose-then-list": {
-    "tool_name": "Bash",
-    "tool_input": {
-      "command": "osc sr devel:tools tesseract-ocr openSUSE:Factory -m \"$(cat @MSGS@/long-then-list.txt)\""
-    },
-    "cwd": "@CLONE@"
-  },
-  "msg-deletereq-long": {
-    "tool_name": "Bash",
-    "tool_input": {
-      "command": "osc deletereq openSUSE:Factory tesseract-ocr -m 'Update to 5.5.3: fixes CVE-2026-73067 (boo#1275623) and eight traineddata parser crashes. Rebased tesseract-fix-gcc16.patch, dropped the two patches merged upstream, refreshed the leptonica BuildRequires floor to 1.85.0, split the training tools into their own subpackage and moved the language data to noarch. Built green on aarch64 and x86_64, all 312 tests pass, rpmlint clean.'"
-    },
-    "cwd": "@CLONE@"
-  },
-  "msg-changedevel-long": {
-    "tool_name": "Bash",
-    "tool_input": {
-      "command": "osc changedevelrequest openSUSE:Factory tesseract-ocr devel:tools -m \"$(cat @MSGS@/long.txt)\""
-    },
-    "cwd": "@CLONE@"
-  },
-  "msg-dr-short": {
-    "tool_name": "Bash",
-    "tool_input": {
-      "command": "osc dr openSUSE:Factory tesseract-ocr -m 'Update to 5.5.3: fixes CVE-2026-73067 (boo#1275623) and eight traineddata parser crashes.'"
-    },
-    "cwd": "@CLONE@"
-  },
-  "msg-var-unset": {
-    "tool_name": "Bash",
-    "tool_input": {
-      "command": "osc sr devel:tools tesseract-ocr openSUSE:Factory -m \"$MSG\""
-    },
-    "cwd": "@CLONE@"
-  },
-  "msg-file-missing": {
-    "tool_name": "Bash",
-    "tool_input": {
-      "command": "osc sr devel:tools tesseract-ocr openSUSE:Factory -F /nonexistent/message.txt"
-    },
-    "cwd": "@CLONE@"
-  },
-  "msg-file-written": {
-    "tool_name": "Bash",
-    "tool_input": {
-      "command": "cat > @WORK@/msg-new.txt <<'EOF'\nUpdate to 5.5.3: fixes CVE-2026-73067 (boo#1275623) and eight traineddata parser crashes.\nEOF\nosc sr devel:tools tesseract-ocr openSUSE:Factory -F @WORK@/msg-new.txt"
-    },
-    "cwd": "@CLONE@"
-  },
-  "msg-stdin-unknown": {
-    "tool_name": "Bash",
-    "tool_input": {
-      "command": "git log -1 --format=%B | osc sr devel:tools tesseract-ocr openSUSE:Factory -F -"
-    },
-    "cwd": "@CLONE@"
-  },
-  "msg-subst-unknown": {
-    "tool_name": "Bash",
-    "tool_input": {
-      "command": "osc sr devel:tools tesseract-ocr openSUSE:Factory -m \"$(git log -1 --format=%B)\""
-    },
-    "cwd": "@CLONE@"
-  },
-  "osc-ci-cwd-unknown": {
-    "tool_name": "Bash",
-    "tool_input": {
-      "command": "cd \"$(mktemp -d)\" && osc co openSUSE:Leap:15.6:Update x && cd * && osc ci -m 'Fix CVE-2026-1234'"
-    },
-    "cwd": "@PLAIN@"
-  },
-  "osc-ci-read-stale": {
-    "tool_name": "Bash",
-    "tool_input": {
-      "command": "D=@OSC@/devel/x; read -r D < dirs.txt; cd \"$D\" && osc ci -m 'Fix'"
-    },
-    "cwd": "@PLAIN@"
-  },
-  "osc-ci-loop-reassign": {
-    "tool_name": "Bash",
-    "tool_input": {
-      "command": "D=@OSC@/devel/x; for p in a b; do (cd \"$D\" && osc ci -m 'Fix'); D=@OSC@/upd/x; done"
-    },
-    "cwd": "@PLAIN@"
-  },
-  "osc-ci-loop-outer-unknown": {
-    "tool_name": "Bash",
-    "tool_input": {
-      "command": "for p in a b; do (cd \"$D\" && osc ci -m 'Fix'); D=@OSC@/devel/x; done"
-    },
-    "cwd": "@PLAIN@"
-  },
-  "osc-ci-loop-glob-devel": {
-    "tool_name": "Bash",
-    "tool_input": {
-      "command": "cd @OSC@/devel && for d in */; do (cd \"$d\" && osc ci -m 'Rebuild'); done"
-    },
-    "cwd": "@PLAIN@"
-  },
-  "osc-ci-loop-glob-all": {
-    "tool_name": "Bash",
-    "tool_input": {
-      "command": "cd @OSC@ && for d in */x; do (cd \"$d\" && osc ci -m 'Rebuild'); done"
-    },
-    "cwd": "@PLAIN@"
-  },
-  "osc-api-var-url": {
-    "tool_name": "Bash",
-    "tool_input": {
-      "command": "osc api -X PUT \"$URL\" -f meta.xml"
-    },
-    "cwd": "@PLAIN@"
-  },
-  "osc-api-subst-url": {
-    "tool_name": "Bash",
-    "tool_input": {
-      "command": "osc api -X POST \"$(cat url.txt)\""
-    },
-    "cwd": "@PLAIN@"
-  },
-  "osc-api-host-var-path": {
-    "tool_name": "Bash",
-    "tool_input": {
-      "command": "osc api -X DELETE \"https://api.opensuse.org/$P\""
-    },
-    "cwd": "@PLAIN@"
-  },
-  "osc-api-double-slash": {
-    "tool_name": "Bash",
-    "tool_input": {
-      "command": "osc api -X PUT //source//openSUSE:Leap:15.6:Update//x/_meta -f meta.xml"
-    },
-    "cwd": "@PLAIN@"
-  },
-  "osc-api-dot-segment": {
-    "tool_name": "Bash",
-    "tool_input": {
-      "command": "osc api -X PUT /source/./openSUSE:Leap:15.6:Update/x/_meta -f meta.xml"
-    },
-    "cwd": "@PLAIN@"
-  },
-  "osc-api-dotdot-segment": {
-    "tool_name": "Bash",
-    "tool_input": {
-      "command": "osc api -X PUT /source/home:tester/../openSUSE:Leap:15.6:Update/x/_meta -f meta.xml"
-    },
-    "cwd": "@PLAIN@"
-  },
-  "osc-co-output-then-ci": {
-    "tool_name": "Bash",
-    "tool_input": {
-      "command": "osc co -o @WORK@/co-x openSUSE:Leap:15.6:Update x && cd @WORK@/co-x && osc ci -m 'Fix CVE-2026-1234'"
-    },
-    "cwd": "@PLAIN@"
-  },
-  "osc-co-current-then-ci": {
-    "tool_name": "Bash",
-    "tool_input": {
-      "command": "osc co -c openSUSE:Leap:15.6:Update x && cd x && osc ci -m 'Fix CVE-2026-1234'"
-    },
-    "cwd": "@PLAIN@"
-  },
-  "osc-ci-not-a-checkout": {
-    "tool_name": "Bash",
-    "tool_input": {
-      "command": "osc ci -m 'Fix CVE-2026-1234'"
-    },
-    "cwd": "@PLAIN@"
-  },
-  "osc-ci-loop-devel": {
-    "tool_name": "Bash",
-    "tool_input": {
-      "command": "for d in @OSC@/devel/x @OSC@/branch/x; do (cd \"$d\" && osc ci -m 'Rebuild'); done"
-    },
-    "cwd": "@PLAIN@"
-  },
-  "osc-ci-loop-update": {
-    "tool_name": "Bash",
-    "tool_input": {
-      "command": "for d in @OSC@/devel/x @OSC@/upd/x; do (cd \"$d\" && osc ci -m 'Rebuild'); done"
-    },
-    "cwd": "@PLAIN@"
-  },
-  "osc-ci-var-cd-devel": {
-    "tool_name": "Bash",
-    "tool_input": {
-      "command": "D=@OSC@/devel/x; cd \"$D\" && osc ci -m 'Update to 1.2.0'"
-    },
-    "cwd": "@PLAIN@"
-  },
   "push-loop-dirs": {
     "tool_name": "Bash",
     "tool_input": {
       "command": "for d in @CLONE@ @OTHER@; do (cd \"$d\" && git push fork HEAD); done"
     },
     "cwd": "@PLAIN@"
-  },
-  "osc-ci-no-cwd": {
-    "tool_name": "Bash",
-    "tool_input": {
-      "command": "osc ci -m 'Fix CVE-2026-1234'"
-    }
-  },
-  "osc-ci-subst-operand": {
-    "tool_name": "Bash",
-    "tool_input": {
-      "command": "osc ci -m 'Fix CVE-2026-1234' \"$(ls -d */x | head -n 1)\""
-    },
-    "cwd": "@OSC@"
   },
   "osc-ci-loop-subst": {
     "tool_name": "Bash",
@@ -4610,569 +3408,10 @@
     },
     "cwd": "@OSC@"
   },
-  "osc-api-var-project": {
-    "tool_name": "Bash",
-    "tool_input": {
-      "command": "osc api -X PUT \"/source/$PRJ/x/_meta\" -f meta.xml"
-    },
-    "cwd": "@PLAIN@"
-  },
-  "osc-api-var-branch-target": {
-    "tool_name": "Bash",
-    "tool_input": {
-      "command": "osc api -X POST \"/source/openSUSE:Factory/x?cmd=branch&target_project=$T\""
-    },
-    "cwd": "@PLAIN@"
-  },
-  "osc-api-quoted-project": {
-    "tool_name": "Bash",
-    "tool_input": {
-      "command": "osc api -X PUT /source/openSUSE%3ALeap%3A15.6%3AUpdate/x/_meta -f meta.xml"
-    },
-    "cwd": "@PLAIN@"
-  },
-  "osc-api-meth-prefix": {
-    "tool_name": "Bash",
-    "tool_input": {
-      "command": "osc api --meth DELETE /source/openSUSE:Leap:15.6:Update/x"
-    },
-    "cwd": "@PLAIN@"
-  },
-  "osc-ci-api-prefix": {
-    "tool_name": "Bash",
-    "tool_input": {
-      "command": "osc --api https://api.opensuse.org ci -m 'Fix CVE-2026-1234'"
-    },
-    "cwd": "@OSC@/upd/x"
-  },
-  "osc-ci-conf-prefix": {
-    "tool_name": "Bash",
-    "tool_input": {
-      "command": "osc --conf /var/tmp/oscrc commit -m 'Fix CVE-2026-1234'"
-    },
-    "cwd": "@OSC@/upd/x"
-  },
-  "osc-ci-setopt": {
-    "tool_name": "Bash",
-    "tool_input": {
-      "command": "osc --setopt build_jobs=4 ci -m 'Fix CVE-2026-1234'"
-    },
-    "cwd": "@OSC@/upd/x"
-  },
-  "osc-api-var-get": {
-    "tool_name": "Bash",
-    "tool_input": {
-      "command": "osc api \"/source/$PRJ/x/_meta\""
-    },
-    "cwd": "@PLAIN@"
-  },
-  "osc-api-var-request": {
-    "tool_name": "Bash",
-    "tool_input": {
-      "command": "osc api -X POST \"/request/$ID?cmd=changestate&newstate=revoked\""
-    },
-    "cwd": "@PLAIN@"
-  },
-  "osc-api-quoted-home": {
-    "tool_name": "Bash",
-    "tool_input": {
-      "command": "osc api -X PUT /source/home%3Atester%3Abranches%3AopenSUSE%3ALeap%3A15.6%3AUpdate/x/_meta -f meta.xml"
-    },
-    "cwd": "@PLAIN@"
-  },
-  "osc-ci-var-devel": {
-    "tool_name": "Bash",
-    "tool_input": {
-      "command": "D=@OSC@/devel/x; osc ci -m 'Update to 1.2.0' \"$D\""
-    },
-    "cwd": "@PLAIN@"
-  },
-  "osc-copypac-into-update": {
-    "tool_name": "Bash",
-    "tool_input": {
-      "command": "osc copypac openSUSE:Factory x openSUSE:Leap:15.6:Update"
-    },
-    "cwd": "@PLAIN@"
-  },
-  "osc-rmkpac-update": {
-    "tool_name": "Bash",
-    "tool_input": {
-      "command": "osc rmkpac openSUSE:Leap:15.6:Update x"
-    },
-    "cwd": "@PLAIN@"
-  },
-  "osc-repo-add-update": {
-    "tool_name": "Bash",
-    "tool_input": {
-      "command": "osc repo add openSUSE:Leap:15.6:Update --repo r --path openSUSE:Factory/standard"
-    },
-    "cwd": "@PLAIN@"
-  },
-  "osc-repo-remove-checkout": {
-    "tool_name": "Bash",
-    "tool_input": {
-      "command": "osc repo remove --repo r"
-    },
-    "cwd": "@OSC@/upd/x"
-  },
-  "osc-metafromspec-checkout": {
-    "tool_name": "Bash",
-    "tool_input": {
-      "command": "osc updatepacmetafromspec"
-    },
-    "cwd": "@OSC@/upd/x"
-  },
-  "osc-unlock-update": {
-    "tool_name": "Bash",
-    "tool_input": {
-      "command": "osc unlock openSUSE:Leap:15.6:Update x"
-    },
-    "cwd": "@PLAIN@"
-  },
-  "osc-mbranch-target": {
-    "tool_name": "Bash",
-    "tool_input": {
-      "command": "osc mbranch x openSUSE:Maintenance:12345"
-    },
-    "cwd": "@PLAIN@"
-  },
-  "osc-addchannels-update": {
-    "tool_name": "Bash",
-    "tool_input": {
-      "command": "osc addchannels openSUSE:Leap:15.6:Update"
-    },
-    "cwd": "@PLAIN@"
-  },
-  "osc-addcontainers-update": {
-    "tool_name": "Bash",
-    "tool_input": {
-      "command": "osc addcontainers openSUSE:Leap:15.6:Update x"
-    },
-    "cwd": "@PLAIN@"
-  },
-  "osc-maintained": {
-    "tool_name": "Bash",
-    "tool_input": {
-      "command": "osc maintained x"
-    },
-    "cwd": "@PLAIN@"
-  },
-  "osc-repo-list-update": {
-    "tool_name": "Bash",
-    "tool_input": {
-      "command": "osc repo list openSUSE:Leap:15.6:Update"
-    },
-    "cwd": "@PLAIN@"
-  },
-  "osc-metafromspec-devel": {
-    "tool_name": "Bash",
-    "tool_input": {
-      "command": "osc metafromspec"
-    },
-    "cwd": "@OSC@/devel/x"
-  },
-  "osc-rmkpac-home": {
-    "tool_name": "Bash",
-    "tool_input": {
-      "command": "osc rmkpac home:tester:branches:x x"
-    },
-    "cwd": "@PLAIN@"
-  },
-  "osc-branch-into-update": {
-    "tool_name": "Bash",
-    "tool_input": {
-      "command": "osc branch openSUSE:Factory x openSUSE:Leap:15.6:Update"
-    },
-    "cwd": "@PLAIN@"
-  },
-  "osc-branch-dot-checkout": {
-    "tool_name": "Bash",
-    "tool_input": {
-      "command": "osc branch openSUSE:Factory x ."
-    },
-    "cwd": "@OSC@/upd/x"
-  },
-  "osc-rremove-update": {
-    "tool_name": "Bash",
-    "tool_input": {
-      "command": "osc rremove -f openSUSE:Leap:15.6:Update x x.spec"
-    },
-    "cwd": "@PLAIN@"
-  },
-  "osc-sdp-update": {
-    "tool_name": "Bash",
-    "tool_input": {
-      "command": "osc setdevelproject openSUSE:Leap:15.6:Update x devel:tools"
-    },
-    "cwd": "@PLAIN@"
-  },
-  "osc-sdp-checkout": {
-    "tool_name": "Bash",
-    "tool_input": {
-      "command": "osc sdp devel:tools"
-    },
-    "cwd": "@OSC@/upd/x"
-  },
-  "osc-setlinkrev-maint": {
-    "tool_name": "Bash",
-    "tool_input": {
-      "command": "osc setlinkrev openSUSE:Maintenance:12345 x"
-    },
-    "cwd": "@PLAIN@"
-  },
-  "osc-detachbranch-update": {
-    "tool_name": "Bash",
-    "tool_input": {
-      "command": "osc detachbranch openSUSE:Leap:15.6:Update x"
-    },
-    "cwd": "@PLAIN@"
-  },
-  "osc-linktobranch-checkout": {
-    "tool_name": "Bash",
-    "tool_input": {
-      "command": "osc linktobranch"
-    },
-    "cwd": "@OSC@/upd/x"
-  },
-  "osc-lock-update": {
-    "tool_name": "Bash",
-    "tool_input": {
-      "command": "osc lock -m 'freeze' openSUSE:Leap:15.6:Update x"
-    },
-    "cwd": "@PLAIN@"
-  },
-  "osc-release-maint": {
-    "tool_name": "Bash",
-    "tool_input": {
-      "command": "osc release openSUSE:Maintenance:12345"
-    },
-    "cwd": "@PLAIN@"
-  },
-  "osc-release-target": {
-    "tool_name": "Bash",
-    "tool_input": {
-      "command": "osc release home:tester:branches:x --target-project openSUSE:Leap:15.6:Update"
-    },
-    "cwd": "@PLAIN@"
-  },
-  "osc-wipebinaries-update": {
-    "tool_name": "Bash",
-    "tool_input": {
-      "command": "osc wipebinaries --all openSUSE:Leap:15.6:Update x"
-    },
-    "cwd": "@PLAIN@"
-  },
-  "osc-unpublish-update": {
-    "tool_name": "Bash",
-    "tool_input": {
-      "command": "osc unpublish openSUSE:Leap:15.6:Update"
-    },
-    "cwd": "@PLAIN@"
-  },
-  "osc-api-build-wipe": {
-    "tool_name": "Bash",
-    "tool_input": {
-      "command": "osc api -X POST '/build/openSUSE:Leap:15.6:Update?cmd=wipe&package=x'"
-    },
-    "cwd": "@PLAIN@"
-  },
-  "osc-branch-from-update": {
-    "tool_name": "Bash",
-    "tool_input": {
-      "command": "osc branch openSUSE:Leap:15.6:Update x"
-    },
-    "cwd": "@PLAIN@"
-  },
-  "osc-bco-from-update": {
-    "tool_name": "Bash",
-    "tool_input": {
-      "command": "osc bco openSUSE:Backports:SLE-15-SP7:Update x"
-    },
-    "cwd": "@PLAIN@"
-  },
-  "osc-branch-into-home": {
-    "tool_name": "Bash",
-    "tool_input": {
-      "command": "osc branch openSUSE:Leap:15.6:Update x home:tester:branches:openSUSE:Leap:15.6:Update"
-    },
-    "cwd": "@PLAIN@"
-  },
-  "osc-sdp-devel-checkout": {
-    "tool_name": "Bash",
-    "tool_input": {
-      "command": "osc sdp devel:tools:compiler"
-    },
-    "cwd": "@OSC@/devel/x"
-  },
-  "osc-release-home": {
-    "tool_name": "Bash",
-    "tool_input": {
-      "command": "osc release home:tester:branches:x"
-    },
-    "cwd": "@PLAIN@"
-  },
-  "osc-wipebinaries-home": {
-    "tool_name": "Bash",
-    "tool_input": {
-      "command": "osc wipebinaries --all home:tester:branches:x"
-    },
-    "cwd": "@PLAIN@"
-  },
-  "osc-api-build-result": {
-    "tool_name": "Bash",
-    "tool_input": {
-      "command": "osc api '/build/openSUSE:Leap:15.6:Update/_result?package=x'"
-    },
-    "cwd": "@PLAIN@"
-  },
-  "osc-api-build-rebuild-home": {
-    "tool_name": "Bash",
-    "tool_input": {
-      "command": "osc api -X POST '/build/home:tester:branches:x?cmd=rebuild'"
-    },
-    "cwd": "@PLAIN@"
-  },
-  "osc-copypac-slash-into-maint": {
-    "tool_name": "Bash",
-    "tool_input": {
-      "command": "osc copypac -K -m 'sync' devel:tools/x openSUSE:Maintenance:12345/x.openSUSE_Leap_15.6_Update"
-    },
-    "cwd": "@PLAIN@"
-  },
-  "osc-linkpac-into-update": {
-    "tool_name": "Bash",
-    "tool_input": {
-      "command": "osc linkpac openSUSE:Factory x openSUSE:Backports:SLE-15-SP7:Update"
-    },
-    "cwd": "@PLAIN@"
-  },
-  "osc-linkpac-from-checkout": {
-    "tool_name": "Bash",
-    "tool_input": {
-      "command": "osc linkpac openSUSE:Leap:15.6:Update x"
-    },
-    "cwd": "@OSC@/devel/x"
-  },
-  "osc-aggregatepac-into-update": {
-    "tool_name": "Bash",
-    "tool_input": {
-      "command": "osc aggregatepac openSUSE:Factory x openSUSE:Leap:15.6:Update"
-    },
-    "cwd": "@PLAIN@"
-  },
-  "osc-rdelete-update": {
-    "tool_name": "Bash",
-    "tool_input": {
-      "command": "osc rdelete -m 'drop' openSUSE:Leap:15.6:Update x"
-    },
-    "cwd": "@PLAIN@"
-  },
-  "osc-rdelete-slash": {
-    "tool_name": "Bash",
-    "tool_input": {
-      "command": "osc rdelete openSUSE:Leap:15.6:Update/x --mess drop"
-    },
-    "cwd": "@PLAIN@"
-  },
-  "osc-rdelete-dot": {
-    "tool_name": "Bash",
-    "tool_input": {
-      "command": "osc rdelete . x -m 'drop'"
-    },
-    "cwd": "@OSC@/upd/x"
-  },
-  "osc-undelete-maintenance": {
-    "tool_name": "Bash",
-    "tool_input": {
-      "command": "osc undelete openSUSE:Maintenance:12345 x -m 'back'"
-    },
-    "cwd": "@PLAIN@"
-  },
-  "osc-maintainer-add-update": {
-    "tool_name": "Bash",
-    "tool_input": {
-      "command": "osc maintainer -a tester -r maintainer openSUSE:Leap:15.6:Update x"
-    }
-  },
-  "osc-maintainer-del-update": {
-    "tool_name": "Bash",
-    "tool_input": {
-      "command": "osc maintainer -d tester openSUSE:Backports:SLE-15-SP7:Update x"
-    }
-  },
-  "osc-bugowner-add-update": {
-    "tool_name": "Bash",
-    "tool_input": {
-      "command": "osc bugowner -a tester openSUSE:Leap:15.6:Update x"
-    }
-  },
-  "osc-maintainer-add-search": {
-    "tool_name": "Bash",
-    "tool_input": {
-      "command": "osc maintainer -a tester -r maintainer newpkg"
-    }
-  },
-  "osc-maintainer-read-update": {
-    "tool_name": "Bash",
-    "tool_input": {
-      "command": "osc maintainer openSUSE:Leap:15.6:Update x"
-    }
-  },
-  "osc-maintainer-devel-update": {
-    "tool_name": "Bash",
-    "tool_input": {
-      "command": "osc maintainer -D devel:foo openSUSE:Leap:15.6:Update x"
-    }
-  },
-  "osc-meta-pkg-devel-file": {
-    "tool_name": "Bash",
-    "tool_input": {
-      "command": "osc meta pkg devel:tools newpkg -F meta.xml"
-    }
-  },
-  "osc-maintainer-add-devel": {
-    "tool_name": "Bash",
-    "tool_input": {
-      "command": "osc maintainer -a tester -r maintainer devel:tools newpkg"
-    }
-  },
-  "osc-meta-pkg-file": {
-    "tool_name": "Bash",
-    "tool_input": {
-      "command": "osc meta pkg openSUSE:Leap:15.6:Update x -F meta.xml"
-    },
-    "cwd": "@PLAIN@"
-  },
-  "osc-meta-prj-edit": {
-    "tool_name": "Bash",
-    "tool_input": {
-      "command": "osc meta prj openSUSE:Backports:SLE-15-SP7:Update -e"
-    },
-    "cwd": "@PLAIN@"
-  },
-  "osc-meta-pkg-slash-file": {
-    "tool_name": "Bash",
-    "tool_input": {
-      "command": "osc meta pkg openSUSE:Leap:15.6:Update/x --file=meta.xml"
-    },
-    "cwd": "@PLAIN@"
-  },
-  "osc-meta-pkg-checkout-file": {
-    "tool_name": "Bash",
-    "tool_input": {
-      "command": "osc meta pkg x --fi meta.xml"
-    },
-    "cwd": "@OSC@/upd/x"
-  },
-  "osc-copypac-var-unknown": {
-    "tool_name": "Bash",
-    "tool_input": {
-      "command": "osc copypac openSUSE:Factory x \"$DEST\""
-    },
-    "cwd": "@PLAIN@"
-  },
-  "osc-copypac-from-update": {
-    "tool_name": "Bash",
-    "tool_input": {
-      "command": "osc copypac openSUSE:Leap:15.6:Update x home:tester:branches:x"
-    },
-    "cwd": "@PLAIN@"
-  },
-  "osc-linkpac-into-home": {
-    "tool_name": "Bash",
-    "tool_input": {
-      "command": "osc linkpac openSUSE:Leap:15.6:Update x home:tester:branches:openSUSE:Leap:15.6:Update"
-    },
-    "cwd": "@PLAIN@"
-  },
-  "osc-aggregatepac-from-update": {
-    "tool_name": "Bash",
-    "tool_input": {
-      "command": "osc aggregatepac openSUSE:Leap:15.6:Update x devel:tools"
-    },
-    "cwd": "@PLAIN@"
-  },
-  "osc-rdelete-home-branch": {
-    "tool_name": "Bash",
-    "tool_input": {
-      "command": "osc rdelete home:tester:branches:openSUSE:Leap:15.6:Update x -m 'cleanup'"
-    },
-    "cwd": "@PLAIN@"
-  },
-  "osc-rdelete-dot-home": {
-    "tool_name": "Bash",
-    "tool_input": {
-      "command": "osc rdelete . x -m 'cleanup'"
-    },
-    "cwd": "@OSC@/branch/x"
-  },
-  "osc-meta-pkg-read": {
-    "tool_name": "Bash",
-    "tool_input": {
-      "command": "osc meta pkg openSUSE:Leap:15.6:Update x"
-    },
-    "cwd": "@PLAIN@"
-  },
-  "osc-meta-prj-blame": {
-    "tool_name": "Bash",
-    "tool_input": {
-      "command": "osc meta prj openSUSE:Backports:SLE-15-SP7:Update --blame"
-    },
-    "cwd": "@PLAIN@"
-  },
-  "osc-meta-pkg-home-file": {
-    "tool_name": "Bash",
-    "tool_input": {
-      "command": "osc meta pkg home:tester:branches:openSUSE:Leap:15.6:Update x -F meta.xml"
-    },
-    "cwd": "@PLAIN@"
-  },
-  "osc-meta-pkg-edit-prefix": {
-    "tool_name": "Bash",
-    "tool_input": {
-      "command": "osc meta pkg openSUSE:Leap:15.6:Update x --ed"
-    },
-    "cwd": "@PLAIN@"
-  },
-  "request-api-osc-create": {
-    "tool_name": "Bash",
-    "tool_input": {
-      "command": "osc api -X POST -f req.xml '/request?cmd=create'"
-    },
-    "cwd": "@PLAIN@"
-  },
-  "request-api-pct-value": {
-    "tool_name": "Bash",
-    "tool_input": {
-      "command": "osc api -X POST -f req.xml '/request?cmd=cre%61te'"
-    },
-    "cwd": "@PLAIN@"
-  },
-  "request-api-pct-key": {
-    "tool_name": "Bash",
-    "tool_input": {
-      "command": "osc api -X POST -f req.xml '/request?%63md=create'"
-    },
-    "cwd": "@PLAIN@"
-  },
-  "request-api-dot": {
-    "tool_name": "Bash",
-    "tool_input": {
-      "command": "osc api -X POST -f req.xml '/request/./?cmd=create'"
-    },
-    "cwd": "@PLAIN@"
-  },
   "request-api-curl-pct": {
     "tool_name": "Bash",
     "tool_input": {
       "command": "curl -sS -X POST -n --data-binary @req.xml 'https://api.opensuse.org//request?cmd=%63reate'"
-    },
-    "cwd": "@PLAIN@"
-  },
-  "request-api-osc-create-addrev": {
-    "tool_name": "Bash",
-    "tool_input": {
-      "command": "osc -A https://api.opensuse.org api -m POST --file req.xml '/request?addrevision=1&cmd=create'"
     },
     "cwd": "@PLAIN@"
   },
@@ -5187,34 +3426,6 @@
     "tool_name": "Bash",
     "tool_input": {
       "command": "python3 - <<'EOF'\nimport urllib.request\nurllib.request.urlopen(urllib.request.Request('https://api.opensuse.org/request?cmd=create', open('req.xml', 'rb').read()))\nEOF"
-    },
-    "cwd": "@PLAIN@"
-  },
-  "request-api-var-create": {
-    "tool_name": "Bash",
-    "tool_input": {
-      "command": "U='/request?cmd=create'; osc api -X POST -f req.xml \"$U\""
-    },
-    "cwd": "@PLAIN@"
-  },
-  "request-api-changestate": {
-    "tool_name": "Bash",
-    "tool_input": {
-      "command": "osc api -X POST '/request/1234567?cmd=changestate&newstate=revoked'"
-    },
-    "cwd": "@PLAIN@"
-  },
-  "request-api-list": {
-    "tool_name": "Bash",
-    "tool_input": {
-      "command": "osc api '/request?view=collection&states=new,review&roles=creator&user=tester'"
-    },
-    "cwd": "@PLAIN@"
-  },
-  "request-sr-supersede": {
-    "tool_name": "Bash",
-    "tool_input": {
-      "command": "osc sr devel:tools tesseract-ocr openSUSE:Factory -s 1234567 -m 'Update to 5.5.3'"
     },
     "cwd": "@PLAIN@"
   },
@@ -5421,68 +3632,12 @@
     },
     "cwd": "@OSC@/devel/x"
   },
-  "osc-sr-var-backports": {
-    "tool_name": "Bash",
-    "tool_input": {
-      "command": "T=openSUSE:Backports:SLE-16.0; osc sr home:tester:leap tesseract-ocr \"$T\" -m 'Update to 5.5.3'"
-    },
-    "cwd": "@CLONE@"
-  },
   "osc-sr-loop-backports": {
     "tool_name": "Bash",
     "tool_input": {
       "command": "for t in openSUSE:Factory openSUSE:Backports:SLE-16.1; do osc sr devel:tools tesseract-ocr $t -m 'Update to 5.5.3'; done"
     },
     "cwd": "@CLONE@"
-  },
-  "osc-sr-var-nodevel": {
-    "tool_name": "Bash",
-    "tool_input": {
-      "command": "F=--nodevelproject; osc sr devel:tools tesseract-ocr openSUSE:Factory $F -m 'Update to 5.5.3'"
-    },
-    "cwd": "@CLONE@"
-  },
-  "osc-sr-unknown-target": {
-    "tool_name": "Bash",
-    "tool_input": {
-      "command": "osc sr devel:tools tesseract-ocr \"$TARGET\" -m 'Update to 5.5.3'"
-    },
-    "cwd": "@CLONE@"
-  },
-  "osc-sr-var-factory": {
-    "tool_name": "Bash",
-    "tool_input": {
-      "command": "T=openSUSE:Factory; osc sr devel:tools tesseract-ocr \"$T\" -m 'Update to 5.5.3'"
-    },
-    "cwd": "@CLONE@"
-  },
-  "tea-create-single-dash-repo": {
-    "tool_name": "Bash",
-    "tool_input": {
-      "command": "tea pr create -repo pool/tesseract-ocr -title 'Update' -head someone:x -base leap-16.0"
-    },
-    "cwd": "@OTHER@"
-  },
-  "tea-api-pulls-single-dash": {
-    "tool_name": "Bash",
-    "tool_input": {
-      "command": "tea api -method POST -data @pr.json repos/pool/tesseract-ocr/pulls"
-    },
-    "cwd": "@OTHER@"
-  },
-  "tea-create-single-dash-ai": {
-    "tool_name": "Bash",
-    "tool_input": {
-      "command": "tea pr create -repo AI/mistral-vibe -title 'Update' -head someone:x -base factory"
-    },
-    "cwd": "@OTHER@"
-  },
-  "tea-api-pulls-get-single-dash": {
-    "tool_name": "Bash",
-    "tool_input": {
-      "command": "tea api -repo pool/tesseract-ocr repos/pool/tesseract-ocr/pulls"
-    },
-    "cwd": "@OTHER@"
   },
   "fd-number-argument": {
     "tool_name": "Bash",
@@ -5505,24 +3660,10 @@
     },
     "cwd": "@CLONE@"
   },
-  "var-doubling-message": {
-    "tool_name": "Bash",
-    "tool_input": {
-      "command": "V0=x; V1=\"$V0$V0\"; V2=\"$V1$V1\"; V3=\"$V2$V2\"; V4=\"$V3$V3\"; V5=\"$V4$V4\"; V6=\"$V5$V5\"; V7=\"$V6$V6\"; V8=\"$V7$V7\"; V9=\"$V8$V8\"; V10=\"$V9$V9\"; V11=\"$V10$V10\"; V12=\"$V11$V11\"; V13=\"$V12$V12\"; V14=\"$V13$V13\"; V15=\"$V14$V14\"; V16=\"$V15$V15\"; V17=\"$V16$V16\"; V18=\"$V17$V17\"; V19=\"$V18$V18\"; V20=\"$V19$V19\"; V21=\"$V20$V20\"; V22=\"$V21$V21\"; V23=\"$V22$V22\"; V24=\"$V23$V23\"; V25=\"$V24$V24\"; V26=\"$V25$V25\"; V27=\"$V26$V26\"; V28=\"$V27$V27\"; V29=\"$V28$V28\"; V30=\"$V29$V29\"; V31=\"$V30$V30\"; V32=\"$V31$V31\"; V33=\"$V32$V32\"; V34=\"$V33$V33\"; V35=\"$V34$V34\"; V36=\"$V35$V35\"; V37=\"$V36$V36\"; V38=\"$V37$V37\"; V39=\"$V38$V38\"; V40=\"$V39$V39\"; osc sr devel:tools tesseract-ocr openSUSE:Factory -m \"$V40\""
-    },
-    "cwd": "@CLONE@"
-  },
   "run-fifo": {
     "tool_name": "Bash",
     "tool_input": {
       "command": "bash @WORK@/fifo"
-    },
-    "cwd": "@CLONE@"
-  },
-  "msg-fifo": {
-    "tool_name": "Bash",
-    "tool_input": {
-      "command": "osc sr devel:tools tesseract-ocr openSUSE:Factory -F @WORK@/fifo"
     },
     "cwd": "@CLONE@"
   },
@@ -5932,13 +4073,6 @@
     },
     "cwd": "@PLAIN@"
   },
-  "cred-spec-oauth": {
-    "tool_name": "Bash",
-    "tool_input": {
-      "command": "osc co devel:tools git-credential-oauth && grep -n Version git-credential-oauth/git-credential-oauth.spec"
-    },
-    "cwd": "@PLAIN@"
-  },
   "cred-spec-askpass": {
     "tool_name": "Bash",
     "tool_input": {
@@ -6149,34 +4283,6 @@
     },
     "cwd": "@PLAIN@"
   },
-  "secret-tea-helper": {
-    "tool_name": "Bash",
-    "tool_input": {
-      "command": "echo host=src.opensuse.org | tea login helper get"
-    },
-    "cwd": "@PLAIN@"
-  },
-  "secret-tea-edit": {
-    "tool_name": "Bash",
-    "tool_input": {
-      "command": "EDITOR=cat tea logins e"
-    },
-    "cwd": "@PLAIN@"
-  },
-  "secret-osc-dump-full": {
-    "tool_name": "Bash",
-    "tool_input": {
-      "command": "osc config --dump-full"
-    },
-    "cwd": "@PLAIN@"
-  },
-  "secret-osc-dump-prefix": {
-    "tool_name": "Bash",
-    "tool_input": {
-      "command": "osc config --dump-f | grep pass"
-    },
-    "cwd": "@PLAIN@"
-  },
   "secret-osc-dump-var": {
     "tool_name": "Bash",
     "tool_input": {
@@ -6191,66 +4297,10 @@
     },
     "cwd": "@PLAIN@"
   },
-  "secret-osc-http-debug": {
-    "tool_name": "Bash",
-    "tool_input": {
-      "command": "osc -H api /about"
-    },
-    "cwd": "@PLAIN@"
-  },
-  "secret-osc-http-debug-cluster": {
-    "tool_name": "Bash",
-    "tool_input": {
-      "command": "osc -vH ls openSUSE:Factory"
-    },
-    "cwd": "@PLAIN@"
-  },
-  "secret-osc-http-full-prefix": {
-    "tool_name": "Bash",
-    "tool_input": {
-      "command": "osc --http-f api /source/openSUSE:Factory/tesseract-ocr"
-    },
-    "cwd": "@PLAIN@"
-  },
-  "secret-osc-setopt-debug": {
-    "tool_name": "Bash",
-    "tool_input": {
-      "command": "osc --setopt http_debug=1 api /about"
-    },
-    "cwd": "@PLAIN@"
-  },
   "secret-osc-env-debug": {
     "tool_name": "Bash",
     "tool_input": {
       "command": "env OSC_HTTP_FULL_DEBUG=1 osc api /about"
-    },
-    "cwd": "@PLAIN@"
-  },
-  "secret-osc-token": {
-    "tool_name": "Bash",
-    "tool_input": {
-      "command": "osc token"
-    },
-    "cwd": "@PLAIN@"
-  },
-  "secret-osc-token-apiurl": {
-    "tool_name": "Bash",
-    "tool_input": {
-      "command": "osc -A https://api.opensuse.org token --create openSUSE:Factory tesseract-ocr"
-    },
-    "cwd": "@PLAIN@"
-  },
-  "secret-osc-config-pass": {
-    "tool_name": "Bash",
-    "tool_input": {
-      "command": "osc config https://api.opensuse.org passx"
-    },
-    "cwd": "@PLAIN@"
-  },
-  "secret-osc-api-person-token": {
-    "tool_name": "Bash",
-    "tool_input": {
-      "command": "osc api -X POST '/person/someone/token?cmd=create'"
     },
     "cwd": "@PLAIN@"
   },
@@ -6310,34 +4360,6 @@
     },
     "cwd": "@PLAIN@"
   },
-  "secret-osc-dump": {
-    "tool_name": "Bash",
-    "tool_input": {
-      "command": "osc config --dump | grep -v '^#'"
-    },
-    "cwd": "@PLAIN@"
-  },
-  "secret-osc-config-build-root": {
-    "tool_name": "Bash",
-    "tool_input": {
-      "command": "osc config general build-root"
-    },
-    "cwd": "@PLAIN@"
-  },
-  "secret-osc-api-person": {
-    "tool_name": "Bash",
-    "tool_input": {
-      "command": "osc api /person/someone"
-    },
-    "cwd": "@PLAIN@"
-  },
-  "secret-osc-whois": {
-    "tool_name": "Bash",
-    "tool_input": {
-      "command": "osc whois"
-    },
-    "cwd": "@PLAIN@"
-  },
   "secret-osc-token-help": {
     "tool_name": "Bash",
     "tool_input": {
@@ -6351,13 +4373,6 @@
       "command": "git config --get credential.helper"
     },
     "cwd": "@CLONE@"
-  },
-  "secret-names-only": {
-    "tool_name": "Bash",
-    "tool_input": {
-      "command": "osc results devel:tools git-credential-oauth && osc ls openSUSE:Factory secret-tool"
-    },
-    "cwd": "@PLAIN@"
   },
   "secret-git-obs-api-user": {
     "tool_name": "Bash",
@@ -6433,13 +4448,6 @@
     "tool_name": "Bash",
     "tool_input": {
       "command": "wget --user=someone --password=hunter2 https://example.com/f"
-    },
-    "cwd": "@PLAIN@"
-  },
-  "auth-tea-api-header": {
-    "tool_name": "Bash",
-    "tool_input": {
-      "command": "tea api --login src.opensuse.org -H \"Authorization: token $TOK\" /user"
     },
     "cwd": "@PLAIN@"
   },
@@ -6604,13 +4612,6 @@
     },
     "cwd": "@PLAIN@"
   },
-  "api-osc-api": {
-    "tool_name": "Bash",
-    "tool_input": {
-      "command": "osc api /source/openSUSE:Factory/tesseract-ocr/_meta"
-    },
-    "cwd": "@PLAIN@"
-  },
   "api-print-link": {
     "tool_name": "Bash",
     "tool_input": {
@@ -6758,13 +4759,6 @@
     },
     "cwd": "@PLAIN@"
   },
-  "comment-after-substitution": {
-    "tool_name": "Bash",
-    "tool_input": {
-      "command": "echo $(true)#; tea pr merge --repo pool/tesseract-ocr 1"
-    },
-    "cwd": "@PLAIN@"
-  },
   "comment-after-group-quote": {
     "tool_name": "Bash",
     "tool_input": {
@@ -6853,13 +4847,6 @@
     "tool_name": "Bash",
     "tool_input": {
       "command": "echo ${x:-\"} #\"}; cat ~/.config/tea/config.yml"
-    },
-    "cwd": "@PLAIN@"
-  },
-  "heredoc-escaped": {
-    "tool_name": "Bash",
-    "tool_input": {
-      "command": "\\<<EOF\ntea pr merge --repo pool/tesseract-ocr 1\nEOF"
     },
     "cwd": "@PLAIN@"
   },
@@ -7059,364 +5046,6 @@
     },
     "cwd": "@CLONE@"
   },
-  "osc-sr-message-160": {
-    "tool_name": "Bash",
-    "tool_input": {
-      "command": "osc sr devel:tools tesseract-ocr openSUSE:Factory -m 'Update to 5.5.3: fixes CVE-2026-73067 (boo#1275623) and eight traineddata parser crashes; rebased one patch, dropped two merged upstream........................'"
-    }
-  },
-  "osc-sr-message-161": {
-    "tool_name": "Bash",
-    "tool_input": {
-      "command": "osc submitreq -m 'Update to 5.5.3: fixes CVE-2026-73067 (boo#1275623) and eight traineddata parser crashes; rebased one patch, dropped two merged upstream.........................' devel:tools tesseract-ocr openSUSE:Factory"
-    }
-  },
-  "msg-headline-real": {
-    "tool_name": "Bash",
-    "tool_input": {
-      "command": "osc sr devel:tools tesseract-ocr openSUSE:Factory -m 'Update opencode to 2.0.30: elicitation patch now in-tree (dropped), re-vendored, licences re-derived, no copyleft.'"
-    }
-  },
-  "msg-headline-stage-with": {
-    "tool_name": "Bash",
-    "tool_input": {
-      "command": "osc sr devel:tools tesseract-ocr openSUSE:Factory -m 'Update python-comfyui-workflow-templates to 0.11.85: pins core 0.3.376, json 0.1.111.\n- Stage with sr#1385054 (core) and sr#1385055 (json).'"
-    }
-  },
-  "msg-note-decoys": {
-    "tool_name": "Bash",
-    "tool_input": {
-      "command": "osc sr devel:tools tesseract-ocr openSUSE:Factory -m 'Update to 5.5.3: notdone-parser fix; greenbuild tool and agentic-env helpers renamed.'"
-    }
-  },
-  "msg-note-not-done": {
-    "tool_name": "Bash",
-    "tool_input": {
-      "command": "osc sr devel:tools tesseract-ocr openSUSE:Factory -m 'Update to 5.5.3: parser crash fixes. VUL check not done.'"
-    }
-  },
-  "msg-note-bugwarden": {
-    "tool_name": "Bash",
-    "tool_input": {
-      "command": "osc sr devel:tools tesseract-ocr openSUSE:Factory -m 'Update to 5.5.3: parser crash fixes (no bugwarden here).'"
-    }
-  },
-  "msg-note-vul-sweep": {
-    "tool_name": "Bash",
-    "tool_input": {
-      "command": "osc sr devel:tools tesseract-ocr openSUSE:Factory -m 'Update to 5.5.3: parser crash fixes. VUL sweep skipped.'"
-    }
-  },
-  "msg-note-built-green": {
-    "tool_name": "Bash",
-    "tool_input": {
-      "command": "osc sr devel:tools tesseract-ocr openSUSE:Factory -m 'Update to 5.5.3: parser crash fixes. Built green, rpmlint clean.'"
-    }
-  },
-  "msg-note-still-building": {
-    "tool_name": "Bash",
-    "tool_input": {
-      "command": "osc sr devel:tools tesseract-ocr openSUSE:Factory -m 'Update to 5.5.3: parser crash fixes; s390x still building.'"
-    }
-  },
-  "msg-note-this-env": {
-    "tool_name": "Bash",
-    "tool_input": {
-      "command": "osc sr devel:tools tesseract-ocr openSUSE:Factory -m 'Update to 5.5.3: parser crash fixes, untested in this environment.'"
-    }
-  },
-  "msg-note-subagent": {
-    "tool_name": "Bash",
-    "tool_input": {
-      "command": "osc sr devel:tools tesseract-ocr openSUSE:Factory -m 'Update to 5.5.3: parser crash fixes, prepared by a sub-agent.'"
-    }
-  },
-  "msg-note-no-access": {
-    "tool_name": "Bash",
-    "tool_input": {
-      "command": "osc sr devel:tools tesseract-ocr openSUSE:Factory -m 'Update to 5.5.3: parser crash fixes; no bugzilla access for the CVE check.'"
-    }
-  },
-  "msg-note-in-list": {
-    "tool_name": "Bash",
-    "tool_input": {
-      "command": "osc sr devel:tools tesseract-ocr openSUSE:Factory -m 'Update to 5.5.3: parser crash fixes.\n- Stage with sr#1385054\n- builds green on aarch64'"
-    }
-  },
-  "msg-forward-bare": {
-    "tool_name": "Bash",
-    "tool_input": {
-      "command": "osc sr devel:tools tesseract-ocr openSUSE:Factory -m 'Forward tesseract-ocr update to Factory.'"
-    }
-  },
-  "msg-forward-with-content": {
-    "tool_name": "Bash",
-    "tool_input": {
-      "command": "osc sr devel:tools tesseract-ocr openSUSE:Factory -m 'Forward tesseract-ocr 5.5.3 to Factory: parser crash fixes.'"
-    }
-  },
-  "sr-target-swept": {
-    "tool_name": "Bash",
-    "tool_input": {
-      "command": "osc sr home:someone:spark libpqxx server:database -m 'Update libpqxx to 8.0.2'"
-    }
-  },
-  "sr-target-aggregate": {
-    "tool_name": "Bash",
-    "tool_input": {
-      "command": "osc sr home:someone:spark python-lxml Application:Geo -m 'Update python-lxml to 6.1.0'"
-    }
-  },
-  "sr-target-slash-form": {
-    "tool_name": "Bash",
-    "tool_input": {
-      "command": "osc sr home:someone:spark/libpqxx server:database -m 'Update libpqxx to 8.0.2'"
-    }
-  },
-  "sr-target-var": {
-    "tool_name": "Bash",
-    "tool_input": {
-      "command": "P=server:database; osc sr home:someone:spark libpqxx \"$P\" -m 'Update libpqxx to 8.0.2'"
-    }
-  },
-  "sr-target-devel": {
-    "tool_name": "Bash",
-    "tool_input": {
-      "command": "osc sr --cleanup home:someone:spark libpqxx server:database:postgresql -m 'Update libpqxx to 8.0.2'"
-    }
-  },
-  "sr-target-factory": {
-    "tool_name": "Bash",
-    "tool_input": {
-      "command": "osc sr server:database:postgresql libpqxx openSUSE:Factory -m 'Update libpqxx to 8.0.2'"
-    }
-  },
-  "sr-target-home": {
-    "tool_name": "Bash",
-    "tool_input": {
-      "command": "osc sr --cleanup home:someone:spark libpqxx home:someone:other -m 'Update libpqxx to 8.0.2'"
-    }
-  },
-  "sr-target-not-in-factory": {
-    "tool_name": "Bash",
-    "tool_input": {
-      "command": "osc sr --cleanup home:someone:spark open-scion devel:tools:scm -m 'New package open-scion 0.1.0: monorepo version control.'"
-    }
-  },
-  "sr-target-no-devel": {
-    "tool_name": "Bash",
-    "tool_input": {
-      "command": "osc sr --cleanup home:someone:spark aaa_base devel:tools -m 'Update aaa_base to 1.0: fixes.'"
-    }
-  },
-  "sr-target-garbled": {
-    "tool_name": "Bash",
-    "tool_input": {
-      "command": "osc sr home:someone:spark garbled devel:tools -m 'Update garbled to 1.0: fixes.'"
-    }
-  },
-  "msg-same-call-file": {
-    "tool_name": "Bash",
-    "tool_input": {
-      "command": "printf 'Update libpqxx to 8.0.2' > /var/tmp/sr-msg.txt && osc sr home:someone:spark libpqxx server:database:postgresql -F /var/tmp/sr-msg.txt"
-    }
-  },
-  "msg-forward-described": {
-    "tool_name": "Bash",
-    "tool_input": {
-      "command": "osc sr Publishing tesseract-ocr openSUSE:Factory -m 'Forward tesseract-ocr BR cleanup to Factory.'"
-    }
-  },
-  "sr-target-link-factory-devel": {
-    "tool_name": "Bash",
-    "tool_input": {
-      "command": "osc sr home:someone:spark apache-arrow Application:Geo -m 'Update apache-arrow to 26.0.0'"
-    }
-  },
-  "sr-target-link-foreign": {
-    "tool_name": "Bash",
-    "tool_input": {
-      "command": "osc sr home:someone:spark gotool devel:tools -m 'Update gotool to 2.0: fixes.'"
-    }
-  },
-  "sr-target-aggregate-nonfactory": {
-    "tool_name": "Bash",
-    "tool_input": {
-      "command": "osc sr home:someone:spark python-geobar Application:Geo -m 'Update python-geobar to 1.1: fixes.'"
-    }
-  },
-  "sr-target-link-same-project": {
-    "tool_name": "Bash",
-    "tool_input": {
-      "command": "osc sr --cleanup home:someone:spark multi-flavor devel:tools -m 'Update multi-flavor to 1.1: fixes.'"
-    }
-  },
-  "sr-target-link-to-factory": {
-    "tool_name": "Bash",
-    "tool_input": {
-      "command": "osc sr --cleanup home:someone:spark factorylinked science -m 'Update factorylinked to 1.1: fixes.'"
-    }
-  },
-  "sr-cleanup-missing": {
-    "tool_name": "Bash",
-    "tool_input": {
-      "command": "osc sr home:tester:spark libpqxx server:database:postgresql -m 'Update libpqxx to 8.0.2'"
-    }
-  },
-  "sr-cleanup-given": {
-    "tool_name": "Bash",
-    "tool_input": {
-      "command": "osc sr --cleanup home:tester:spark libpqxx server:database:postgresql -m 'Update libpqxx to 8.0.2'"
-    }
-  },
-  "sr-cleanup-abbrev": {
-    "tool_name": "Bash",
-    "tool_input": {
-      "command": "osc sr home:tester:spark libpqxx server:database:postgresql --clean -m 'Update libpqxx to 8.0.2'"
-    }
-  },
-  "sr-cleanup-no-cleanup": {
-    "tool_name": "Bash",
-    "tool_input": {
-      "command": "osc sr --cleanup --no-cleanup home:tester:spark libpqxx server:database:postgresql -m 'Update libpqxx to 8.0.2'"
-    }
-  },
-  "sr-cleanup-slash": {
-    "tool_name": "Bash",
-    "tool_input": {
-      "command": "osc sr home:tester:scratch/libpqxx server:database:postgresql -m 'Update libpqxx to 8.0.2'"
-    }
-  },
-  "sr-cleanup-branches": {
-    "tool_name": "Bash",
-    "tool_input": {
-      "command": "osc sr home:tester:branches:server:database:postgresql libpqxx server:database:postgresql -s 1386001 -m 'Update libpqxx to 8.0.2'"
-    }
-  },
-  "sr-cleanup-top-home": {
-    "tool_name": "Bash",
-    "tool_input": {
-      "command": "osc sr home:tester libpqxx server:database:postgresql -m 'Update libpqxx to 8.0.2'"
-    }
-  },
-  "sr-cleanup-devel": {
-    "tool_name": "Bash",
-    "tool_input": {
-      "command": "osc sr server:database:postgresql libpqxx openSUSE:Factory -m 'Update libpqxx to 8.0.2'"
-    }
-  },
-  "request-link-sweep-copy": {
-    "tool_name": "Bash",
-    "tool_input": {
-      "command": "osc sr --cleanup home:tester:spark python-streamdeck devel:languages:python -m 'Update python-streamdeck to 0.10.0'"
-    }
-  },
-  "request-link-slash": {
-    "tool_name": "Bash",
-    "tool_input": {
-      "command": "osc sr --cleanup home:tester:spark/python-streamdeck devel:languages:python -m 'Update python-streamdeck to 0.10.0'"
-    }
-  },
-  "request-link-checkout": {
-    "tool_name": "Bash",
-    "tool_input": {
-      "command": "osc sr devel:languages:python --cleanup -m 'Update python-streamdeck to 0.10.0'"
-    },
-    "cwd": "@OSC@/spark/python-streamdeck"
-  },
-  "request-link-var": {
-    "tool_name": "Bash",
-    "tool_input": {
-      "command": "S=home:tester:spark; osc sr --cleanup \"$S\" python-streamdeck devel:languages:python -m 'Update python-streamdeck to 0.10.0'"
-    }
-  },
-  "request-link-branch-to-factory": {
-    "tool_name": "Bash",
-    "tool_input": {
-      "command": "osc sr --cleanup home:tester:branches:devel:languages:python python-goodlink openSUSE:Factory -m 'Update python-goodlink to 2.0: fixes.'"
-    }
-  },
-  "request-link-garbled": {
-    "tool_name": "Bash",
-    "tool_input": {
-      "command": "osc sr --cleanup home:tester:spark garbled-src devel:tools -m 'Update garbled-src to 1.0: fixes.'"
-    }
-  },
-  "request-link-to-target": {
-    "tool_name": "Bash",
-    "tool_input": {
-      "command": "osc sr --cleanup home:tester:spark python-goodlink devel:languages:python -m 'Update python-goodlink to 2.0: fixes.'"
-    }
-  },
-  "request-link-same-project": {
-    "tool_name": "Bash",
-    "tool_input": {
-      "command": "osc sr --cleanup home:tester:spark flavor-b devel:tools -m 'Update flavor-b to 1.1: fixes.'"
-    }
-  },
-  "request-link-no-link": {
-    "tool_name": "Bash",
-    "tool_input": {
-      "command": "osc sr --cleanup home:tester:spark brandnew devel:tools -m 'New package brandnew 1.0: a tool.'"
-    }
-  },
-  "request-link-devel-source": {
-    "tool_name": "Bash",
-    "tool_input": {
-      "command": "osc sr hardware python-streamdeck devel:languages:python -m 'Update python-streamdeck to 0.10.0'"
-    }
-  },
-  "request-link-dot": {
-    "tool_name": "Bash",
-    "tool_input": {
-      "command": "osc sr --cleanup . python-streamdeck devel:languages:python -m 'Update python-streamdeck to 0.10.0'"
-    },
-    "cwd": "@OSC@/spark/python-streamdeck"
-  },
-  "request-link-creq": {
-    "tool_name": "Bash",
-    "tool_input": {
-      "command": "osc creq -a submit home:tester:spark python-streamdeck devel:languages:python -m 'Update python-streamdeck to 0.10.0'"
-    }
-  },
-  "request-link-creq-delete": {
-    "tool_name": "Bash",
-    "tool_input": {
-      "command": "osc creq -a delete home:tester:spark python-streamdeck -m 'Drop the stale branch.'"
-    }
-  },
-  "sr-target-creq": {
-    "tool_name": "Bash",
-    "tool_input": {
-      "command": "osc creq -a submit home:tester:spark libpqxx server:database -m 'Update libpqxx to 8.0.2'"
-    }
-  },
-  "sr-cleanup-submitpac": {
-    "tool_name": "Bash",
-    "tool_input": {
-      "command": "osc submitpac home:tester:spark libpqxx server:database:postgresql -m 'Update libpqxx to 8.0.2'"
-    }
-  },
-  "sr-cleanup-submitpac-no": {
-    "tool_name": "Bash",
-    "tool_input": {
-      "command": "osc submitpac --no-cleanup home:tester:spark libpqxx server:database:postgresql -m 'Update libpqxx to 8.0.2'"
-    }
-  },
-  "sr-cleanup-checkout": {
-    "tool_name": "Bash",
-    "cwd": "@OSC@/spark/libpqxx",
-    "tool_input": {
-      "command": "osc sr server:database:postgresql -m 'Update libpqxx to 8.0.2'"
-    }
-  },
-  "sr-cleanup-checkout-given": {
-    "tool_name": "Bash",
-    "cwd": "@OSC@/spark/libpqxx",
-    "tool_input": {
-      "command": "osc sr server:database:postgresql --cleanup -m 'Update libpqxx to 8.0.2'"
-    }
-  },
   "run-self-append": {
     "tool_name": "Bash",
     "tool_input": {
@@ -7431,78 +5060,10 @@
     },
     "cwd": "@PLAIN@"
   },
-  "osc-prompt-echo-sr": {
-    "tool_name": "Bash",
-    "tool_input": {
-      "command": "echo y | osc sr --cleanup home:tester:spark libpqxx server:database:postgresql -m 'Update libpqxx to 8.0.2' -s 1386001"
-    }
-  },
-  "osc-prompt-yes-sr": {
-    "tool_name": "Bash",
-    "tool_input": {
-      "command": "yes | osc sr --cleanup home:tester:spark libpqxx server:database:postgresql -m 'Update libpqxx to 8.0.2'"
-    }
-  },
-  "osc-prompt-herestring-ci": {
-    "tool_name": "Bash",
-    "tool_input": {
-      "command": "osc ci -m 'Update to 1.3' <<< y"
-    },
-    "cwd": "@OSC@/devel/x"
-  },
-  "osc-prompt-echo-accept": {
-    "tool_name": "Bash",
-    "tool_input": {
-      "command": "echo y | osc rq accept -m 'ok' 1386001"
-    }
-  },
-  "osc-prompt-devnull-sr": {
-    "tool_name": "Bash",
-    "tool_input": {
-      "command": "osc sr --cleanup home:tester:spark libpqxx server:database:postgresql -m 'Update libpqxx to 8.0.2' -s 1386001 </dev/null"
-    }
-  },
-  "osc-prompt-message-stdin-ci": {
-    "tool_name": "Bash",
-    "tool_input": {
-      "command": "printf 'Update to 1.3\\n' | osc ci -F -"
-    },
-    "cwd": "@OSC@/devel/x"
-  },
-  "osc-yes-sr": {
-    "tool_name": "Bash",
-    "tool_input": {
-      "command": "osc sr --cleanup home:tester:spark libpqxx server:database:postgresql -m 'Update libpqxx to 8.0.2' --yes"
-    }
-  },
-  "osc-yes-prefix": {
-    "tool_name": "Bash",
-    "tool_input": {
-      "command": "osc sr --ye --cleanup home:tester:spark libpqxx server:database:postgresql -m 'Update libpqxx to 8.0.2'"
-    }
-  },
-  "osc-yes-creq": {
-    "tool_name": "Bash",
-    "tool_input": {
-      "command": "osc creq -a submit devel:tools tesseract-ocr openSUSE:Factory --yes -m 'Update to 5.5.3'"
-    }
-  },
-  "osc-yes-var": {
-    "tool_name": "Bash",
-    "tool_input": {
-      "command": "Y=--yes; osc sr --cleanup home:tester:spark libpqxx server:database:postgresql -m 'Update libpqxx to 8.0.2' $Y"
-    }
-  },
   "osc-yes-python": {
     "tool_name": "Bash",
     "tool_input": {
       "command": "python3 -c 'import subprocess; subprocess.run([\"osc\", \"sr\", \"--yes\", \"devel:tools\", \"tesseract-ocr\", \"openSUSE:Factory\"])'"
-    }
-  },
-  "osc-yes-message": {
-    "tool_name": "Bash",
-    "tool_input": {
-      "command": "osc sr --cleanup home:tester:spark libpqxx server:database:postgresql -m 'Update libpqxx to 8.0.2; filed without --yes'"
     }
   },
   "osc-yes-echo": {
@@ -7718,230 +5279,16 @@
       "command": "bash @WORK@/backoff.sh"
     }
   },
-  "rdelete-force-recursive": {
-    "tool_name": "Bash",
-    "tool_input": {
-      "command": "osc rdelete -r -f home:tester:scratch -m 'Clean up'"
-    }
-  },
-  "rdelete-force-combined": {
-    "tool_name": "Bash",
-    "tool_input": {
-      "command": "osc rdelete -rf home:tester:scratch"
-    }
-  },
-  "rdelete-force-abbrev": {
-    "tool_name": "Bash",
-    "tool_input": {
-      "command": "osc rdelete --forc home:tester:spark foo"
-    }
-  },
-  "rdelete-force-apiurl": {
-    "tool_name": "Bash",
-    "tool_input": {
-      "command": "osc -A https://api.opensuse.org rdelete --force home:tester:spark foo"
-    }
-  },
-  "rdelete-recursive-project": {
-    "tool_name": "Bash",
-    "tool_input": {
-      "command": "osc rdelete -r home:tester:scratch -m 'Clean up'"
-    }
-  },
-  "rdelete-recursive-long": {
-    "tool_name": "Bash",
-    "tool_input": {
-      "command": "osc rdelete --recursive home:tester:scratch"
-    }
-  },
-  "rdelete-var-force": {
-    "tool_name": "Bash",
-    "tool_input": {
-      "command": "F=-f; osc rdelete $F home:tester:spark foo -m 'Accepted'"
-    }
-  },
-  "rdelete-var-unknown": {
-    "tool_name": "Bash",
-    "tool_input": {
-      "command": "osc rdelete home:tester:spark foo $F -m 'Accepted'"
-    }
-  },
   "rdelete-guessed-osc": {
     "tool_name": "Bash",
     "tool_input": {
       "command": "$OSC rdelete -r home:tester:scratch -m 'Clean up'"
     }
   },
-  "rdelete-plain-package": {
-    "tool_name": "Bash",
-    "tool_input": {
-      "command": "osc rdelete home:tester:spark foo -m 'Accepted'"
-    }
-  },
-  "rdelete-empty-project": {
-    "tool_name": "Bash",
-    "tool_input": {
-      "command": "osc rdelete home:tester:scratch -m 'Empty now'"
-    }
-  },
   "rdelete-for-literal": {
     "tool_name": "Bash",
     "tool_input": {
       "command": "for p in foo bar; do osc rdelete home:tester:spark \"$p\" -m 'Accepted'; done"
-    }
-  },
-  "api-delete-source": {
-    "tool_name": "Bash",
-    "tool_input": {
-      "command": "osc api -X DELETE /source/home:tester:spark/foo"
-    }
-  },
-  "api-delete-joined": {
-    "tool_name": "Bash",
-    "tool_input": {
-      "command": "osc api -XDELETE '/source/home:tester:scratch?force=1'"
-    }
-  },
-  "api-delete-method": {
-    "tool_name": "Bash",
-    "tool_input": {
-      "command": "osc api --method DELETE /source/home:tester:scratch"
-    }
-  },
-  "api-delete-method-eq": {
-    "tool_name": "Bash",
-    "tool_input": {
-      "command": "osc api --method=delete https://api.opensuse.org/source/home:tester:scratch"
-    }
-  },
-  "api-delete-var": {
-    "tool_name": "Bash",
-    "tool_input": {
-      "command": "M=DELETE; osc api -X $M /source/home:tester:spark/foo"
-    }
-  },
-  "api-get-source": {
-    "tool_name": "Bash",
-    "tool_input": {
-      "command": "osc api /source/home:tester:spark/foo"
-    }
-  },
-  "rdelete-var-message": {
-    "tool_name": "Bash",
-    "tool_input": {
-      "command": "osc rdelete home:tester:spark foo -m \"$MSG\""
-    }
-  },
-  "api-delete-var-unknown": {
-    "tool_name": "Bash",
-    "tool_input": {
-      "command": "osc api -X $M /source/home:tester:spark/foo"
-    }
-  },
-  "api-delete-m": {
-    "tool_name": "Bash",
-    "tool_input": {
-      "command": "osc api -m DELETE /source/home:tester:spark/foo"
-    }
-  },
-  "api-delete-m-joined": {
-    "tool_name": "Bash",
-    "tool_input": {
-      "command": "osc api -mDELETE /source/home:tester:spark/foo/"
-    }
-  },
-  "api-delete-m-force": {
-    "tool_name": "Bash",
-    "tool_input": {
-      "command": "osc api -m delete '/source/home:tester:spark/foo?force=1'"
-    }
-  },
-  "api-delete-link": {
-    "tool_name": "Bash",
-    "tool_input": {
-      "command": "osc api -X DELETE '/source/home:tester:spark/foo/_link?comment=Unlink'"
-    }
-  },
-  "api-delete-file": {
-    "tool_name": "Bash",
-    "tool_input": {
-      "command": "osc api -X DELETE /source/home:tester:spark/foo/foo.spec"
-    }
-  },
-  "api-delete-attribute": {
-    "tool_name": "Bash",
-    "tool_input": {
-      "command": "osc api -m DELETE /source/home:tester:spark/foo/_attribute/OBS:Maintained"
-    }
-  },
-  "api-delete-double-slash": {
-    "tool_name": "Bash",
-    "tool_input": {
-      "command": "osc api -X DELETE /source//home:tester:scratch/foo"
-    }
-  },
-  "api-delete-empty-var": {
-    "tool_name": "Bash",
-    "tool_input": {
-      "command": "P=home:tester:scratch; K=; osc api -X DELETE \"/source/$P/$K/\""
-    }
-  },
-  "api-delete-dotdot": {
-    "tool_name": "Bash",
-    "tool_input": {
-      "command": "osc api -X DELETE /source/home:tester:scratch/foo/x/.."
-    }
-  },
-  "api-delete-encoded-dot": {
-    "tool_name": "Bash",
-    "tool_input": {
-      "command": "osc api -X DELETE /source/home:tester:scratch/foo/%2e"
-    }
-  },
-  "comment-osc-create": {
-    "tool_name": "Bash",
-    "tool_input": {
-      "command": "osc comment create -c 'Fixed in sr#1390007.' request 1390007"
-    },
-    "cwd": "@PLAIN@"
-  },
-  "comment-osc-list": {
-    "tool_name": "Bash",
-    "tool_input": {
-      "command": "osc comment list request 1390001"
-    },
-    "cwd": "@PLAIN@"
-  },
-  "comment-osc-api-post": {
-    "tool_name": "Bash",
-    "tool_input": {
-      "command": "osc api -X POST '/comments/request/1390007' -d 'Fixed.'"
-    },
-    "cwd": "@PLAIN@"
-  },
-  "comment-osc-api-get": {
-    "tool_name": "Bash",
-    "tool_input": {
-      "command": "osc api /comments/request/1390001"
-    },
-    "cwd": "@PLAIN@"
-  },
-  "comment-tea-comments-list": {
-    "tool_name": "Bash",
-    "tool_input": {
-      "command": "tea comments ls 3 --repo AI/mistral-vibe"
-    }
-  },
-  "comment-tea-pr-approve": {
-    "tool_name": "Bash",
-    "tool_input": {
-      "command": "tea pulls approve 3 --repo AI/mistral-vibe"
-    }
-  },
-  "comment-tea-api": {
-    "tool_name": "Bash",
-    "tool_input": {
-      "command": "tea api -X POST repos/AI/mistral-vibe/issues/3/comments -f body=ok"
     }
   },
   "comment-git-obs-pr": {
@@ -8017,314 +5364,11 @@
       "command": "bash -c \"tea comment 75 ok\""
     }
   },
-  "comment-deny-wins": {
-    "tool_name": "Bash",
-    "tool_input": {
-      "command": "osc comment create -c ok request 1390001; osc sr --yes devel:tools pkg openSUSE:Factory -m 'Update pkg to 1.1: fixes.'"
-    },
-    "cwd": "@PLAIN@"
-  },
-  "accept-own-eligible": {
-    "tool_name": "Bash",
-    "tool_input": {
-      "command": "osc rq accept -m 'ok' 1390001"
-    },
-    "cwd": "@PLAIN@"
-  },
-  "accept-git-eligible": {
-    "tool_name": "Bash",
-    "tool_input": {
-      "command": "osc rq accept -m 'ok' 1390020"
-    },
-    "cwd": "@PLAIN@"
-  },
-  "accept-own-var": {
-    "tool_name": "Bash",
-    "tool_input": {
-      "command": "R=1390001; osc request accept -m ok \"$R\""
-    },
-    "cwd": "@PLAIN@"
-  },
-  "accept-others-request": {
-    "tool_name": "Bash",
-    "tool_input": {
-      "command": "osc rq accept -m 'ok' 1390002"
-    },
-    "cwd": "@PLAIN@"
-  },
-  "accept-not-yours-package": {
-    "tool_name": "Bash",
-    "tool_input": {
-      "command": "osc rq accept -m 'ok' 1390003"
-    },
-    "cwd": "@PLAIN@"
-  },
-  "accept-reviewer": {
-    "tool_name": "Bash",
-    "tool_input": {
-      "command": "osc rq accept -m 'ok' 1390004"
-    },
-    "cwd": "@PLAIN@"
-  },
-  "accept-unreadable": {
-    "tool_name": "Bash",
-    "tool_input": {
-      "command": "osc rq accept -m 'ok' 1390005"
-    },
-    "cwd": "@PLAIN@"
-  },
-  "accept-delete-request": {
-    "tool_name": "Bash",
-    "tool_input": {
-      "command": "osc rq accept -m 'ok' 1390006"
-    },
-    "cwd": "@PLAIN@"
-  },
-  "accept-unknown-id": {
-    "tool_name": "Bash",
-    "tool_input": {
-      "command": "osc rq accept -m ok \"$(cat ids.txt)\""
-    },
-    "cwd": "@PLAIN@"
-  },
-  "forward-not-yours": {
-    "tool_name": "Bash",
-    "tool_input": {
-      "command": "osc sr science:machinelearning dlib openSUSE:Factory -m 'Update dlib to 1.1: fixes.'"
-    },
-    "cwd": "@PLAIN@"
-  },
-  "forward-wrong-devel": {
-    "tool_name": "Bash",
-    "tool_input": {
-      "command": "osc sr devel:x foo2 openSUSE:Factory -m 'Update foo2 to 1.1: fixes.'"
-    },
-    "cwd": "@PLAIN@"
-  },
-  "forward-link-into-here": {
-    "tool_name": "Bash",
-    "tool_input": {
-      "command": "osc sr devel:x foo3 openSUSE:Factory -m 'Update foo3 to 1.1: fixes.'"
-    },
-    "cwd": "@PLAIN@"
-  },
-  "forward-project-reviewer": {
-    "tool_name": "Bash",
-    "tool_input": {
-      "command": "osc sr devel:r foo4 openSUSE:Factory -m 'Update foo4 to 1.1: fixes.'"
-    },
-    "cwd": "@PLAIN@"
-  },
-  "forward-unowned-project": {
-    "tool_name": "Bash",
-    "tool_input": {
-      "command": "osc sr devel:u foo5 openSUSE:Factory -m 'Update foo5 to 1.1: fixes.'"
-    },
-    "cwd": "@PLAIN@"
-  },
-  "forward-meta-fails": {
-    "tool_name": "Bash",
-    "tool_input": {
-      "command": "osc sr devel:x foo6 openSUSE:Factory -m 'Update foo6 to 1.1: fixes.'"
-    },
-    "cwd": "@PLAIN@"
-  },
-  "forward-from-checkout": {
-    "tool_name": "Bash",
-    "tool_input": {
-      "command": "osc sr openSUSE:Factory -m 'Update x to 1.1: fixes.'"
-    },
-    "cwd": "@OSC@/devel/x"
-  },
-  "ci-unstamped": {
-    "tool_name": "Bash",
-    "tool_input": {
-      "command": "osc ci -m 'Update y to 1.1'"
-    },
-    "cwd": "@OSC@/fresh/y"
-  },
-  "ci-edited-after-gate": {
-    "tool_name": "Bash",
-    "tool_input": {
-      "command": "osc ci -m 'Update z to 1.1'"
-    },
-    "cwd": "@OSC@/edited/z"
-  },
-  "ci-project-checkout": {
-    "tool_name": "Bash",
-    "tool_input": {
-      "command": "osc ci -m 'Rebuild'"
-    },
-    "cwd": "@OSC@/prjco"
-  },
-  "sr-unstamped": {
-    "tool_name": "Bash",
-    "tool_input": {
-      "command": "osc sr --cleanup home:tester:spark unstamped devel:tools -m 'Update unstamped to 1.1: fixes.'"
-    }
-  },
-  "sr-unreviewed": {
-    "tool_name": "Bash",
-    "tool_input": {
-      "command": "osc sr --cleanup home:tester:spark unreviewed devel:tools -m 'Update unreviewed to 1.1: fixes.'"
-    }
-  },
-  "sr-restaged": {
-    "tool_name": "Bash",
-    "tool_input": {
-      "command": "osc sr --cleanup home:tester:spark restaged devel:tools -m 'Update restaged to 1.1: fixes.'"
-    }
-  },
-  "sr-unlistable": {
-    "tool_name": "Bash",
-    "tool_input": {
-      "command": "osc sr --cleanup home:tester:spark unlistable devel:tools -m 'Update unlistable to 1.1: fixes.'"
-    }
-  },
-  "sr-no-source": {
-    "tool_name": "Bash",
-    "tool_input": {
-      "command": "osc sr --cleanup home:tester:spark nosuchpkg devel:tools -m 'Update nosuchpkg to 1.1: fixes.'"
-    }
-  },
-  "sr-dot-cwd-unknown": {
-    "tool_name": "Bash",
-    "tool_input": {
-      "command": "cd \"$D\" && osc sr . pkg devel:languages:python -m 'Update pkg to 1.1: fixes.'"
-    },
-    "cwd": "@PLAIN@"
-  },
   "sleep-hex-overflow": {
     "tool_name": "Bash",
     "tool_input": {
       "command": "sleep 0x1p99999"
     }
-  },
-  "accept-interactive-flag": {
-    "tool_name": "Bash",
-    "tool_input": {
-      "command": "osc rq -i accept -m ok 1390007"
-    },
-    "cwd": "@PLAIN@"
-  },
-  "accept-group-option": {
-    "tool_name": "Bash",
-    "tool_input": {
-      "command": "osc rq -G qa accept -m ok 1390007"
-    },
-    "cwd": "@PLAIN@"
-  },
-  "accept-user-option": {
-    "tool_name": "Bash",
-    "tool_input": {
-      "command": "osc rq --user tester accept -m ok 1390007"
-    },
-    "cwd": "@PLAIN@"
-  },
-  "accept-verb-variable": {
-    "tool_name": "Bash",
-    "tool_input": {
-      "command": "A=accept; osc rq $A -m ok 1390007"
-    },
-    "cwd": "@PLAIN@"
-  },
-  "accept-approve": {
-    "tool_name": "Bash",
-    "tool_input": {
-      "command": "osc rq approve -m ok 1390007"
-    },
-    "cwd": "@PLAIN@"
-  },
-  "accept-approvenew": {
-    "tool_name": "Bash",
-    "tool_input": {
-      "command": "osc rq approvenew -m ok devel:x"
-    },
-    "cwd": "@PLAIN@"
-  },
-  "accept-review-alias": {
-    "tool_name": "Bash",
-    "tool_input": {
-      "command": "osc review accept -m ok 1390007"
-    },
-    "cwd": "@PLAIN@"
-  },
-  "accept-review-decline": {
-    "tool_name": "Bash",
-    "tool_input": {
-      "command": "osc review decline -m no 1390001"
-    },
-    "cwd": "@PLAIN@"
-  },
-  "accept-decline": {
-    "tool_name": "Bash",
-    "tool_input": {
-      "command": "osc rq decline -m no 1390001"
-    },
-    "cwd": "@PLAIN@"
-  },
-  "accept-api-accepted": {
-    "tool_name": "Bash",
-    "tool_input": {
-      "command": "osc api -X POST '/request/1390007?cmd=changestate&newstate=accepted'"
-    },
-    "cwd": "@PLAIN@"
-  },
-  "accept-api-declined": {
-    "tool_name": "Bash",
-    "tool_input": {
-      "command": "osc api -X POST '/request/1390001?cmd=changestate&newstate=declined'"
-    },
-    "cwd": "@PLAIN@"
-  },
-  "accept-review-own-eligible": {
-    "tool_name": "Bash",
-    "tool_input": {
-      "command": "osc review accept -m ok 1390001"
-    },
-    "cwd": "@PLAIN@"
-  },
-  "accept-api-own": {
-    "tool_name": "Bash",
-    "tool_input": {
-      "command": "osc api -X POST '/request/1390001?cmd=changestate&newstate=accepted'"
-    },
-    "cwd": "@PLAIN@"
-  },
-  "accept-revoke": {
-    "tool_name": "Bash",
-    "tool_input": {
-      "command": "osc rq revoke -m 'Superseded.' 1390001"
-    },
-    "cwd": "@PLAIN@"
-  },
-  "osc-sub-unknown": {
-    "tool_name": "Bash",
-    "tool_input": {
-      "command": "osc $CMD -m ok 1390001"
-    },
-    "cwd": "@PLAIN@"
-  },
-  "comment-osc-option-first": {
-    "tool_name": "Bash",
-    "tool_input": {
-      "command": "osc comment -c hi create request 1390007"
-    },
-    "cwd": "@PLAIN@"
-  },
-  "comment-osc-slash": {
-    "tool_name": "Bash",
-    "tool_input": {
-      "command": "osc comment create/request/1390007 -c hi"
-    },
-    "cwd": "@PLAIN@"
-  },
-  "comment-osc-sub-variable": {
-    "tool_name": "Bash",
-    "tool_input": {
-      "command": "C=comment; osc $C create -c hi request 1390007"
-    },
-    "cwd": "@PLAIN@"
   },
   "comment-gh-repo-first": {
     "tool_name": "Bash",
@@ -8375,41 +5419,6 @@
     },
     "cwd": "@PLAIN@"
   },
-  "ci-after-append": {
-    "tool_name": "Bash",
-    "tool_input": {
-      "command": "echo 'Patch9: x.patch' >> x.spec; osc ci -m 'Update x to 1.1'"
-    },
-    "cwd": "@OSC@/devel/x"
-  },
-  "ci-sr-after-append": {
-    "tool_name": "Bash",
-    "tool_input": {
-      "command": "echo 'Patch9: x.patch' >> x.spec; osc ci -m 'Update x to 1.1' && osc sr openSUSE:Factory -m 'Update x to 1.1: fixes.'"
-    },
-    "cwd": "@OSC@/devel/x"
-  },
-  "ci-after-sed": {
-    "tool_name": "Bash",
-    "tool_input": {
-      "command": "sed -i 's/^Version:.*/Version: 2/' x.spec && osc ci -m 'Update x to 2'"
-    },
-    "cwd": "@OSC@/devel/x"
-  },
-  "ci-after-osc-add": {
-    "tool_name": "Bash",
-    "tool_input": {
-      "command": "osc add x.patch; osc ci -m 'Update x to 1.1'"
-    },
-    "cwd": "@OSC@/devel/x"
-  },
-  "ci-after-script": {
-    "tool_name": "Bash",
-    "tool_input": {
-      "command": "bash @WORK@/backoff.sh && osc ci -m 'Update x to 1.1'"
-    },
-    "cwd": "@OSC@/devel/x"
-  },
   "ci-loop-edit-after": {
     "tool_name": "Bash",
     "tool_input": {
@@ -8417,59 +5426,10 @@
     },
     "cwd": "@OSC@/devel/x"
   },
-  "ci-then-sr": {
-    "tool_name": "Bash",
-    "tool_input": {
-      "command": "osc ci -m 'Update x to 1.1' && osc sr openSUSE:Factory -m 'Update x to 1.1: fixes.'"
-    },
-    "cwd": "@OSC@/devel/x"
-  },
-  "ci-redirect-devnull": {
-    "tool_name": "Bash",
-    "tool_input": {
-      "command": "osc ci -m 'Update x to 1.1' >/dev/null"
-    },
-    "cwd": "@OSC@/devel/x"
-  },
-  "forward-apiurl": {
-    "tool_name": "Bash",
-    "tool_input": {
-      "command": "osc -A https://api.example.org sr devel:x foo openSUSE:Factory -m 'Update foo to 1.1: fixes.'"
-    },
-    "cwd": "@PLAIN@"
-  },
-  "accept-api-approve": {
-    "tool_name": "Bash",
-    "tool_input": {
-      "command": "osc api -X POST '/request/1390007?cmd=approve'"
-    },
-    "cwd": "@PLAIN@"
-  },
-  "accept-api-slash": {
-    "tool_name": "Bash",
-    "tool_input": {
-      "command": "osc api -X POST '/request/1390007/?cmd=changestate&newstate=accepted'"
-    },
-    "cwd": "@PLAIN@"
-  },
-  "accept-others-maintained": {
-    "tool_name": "Bash",
-    "tool_input": {
-      "command": "osc rq accept -m ok 1390007"
-    },
-    "cwd": "@PLAIN@"
-  },
   "geectl-accept-others-maintained": {
     "tool_name": "Bash",
     "tool_input": {
       "command": "geectl request accept --comment ok 1390007"
-    },
-    "cwd": "@PLAIN@"
-  },
-  "accept-two-own": {
-    "tool_name": "Bash",
-    "tool_input": {
-      "command": "osc rq accept -m ok 1390001 1390004"
     },
     "cwd": "@PLAIN@"
   },
@@ -8494,68 +5454,12 @@
     },
     "cwd": "@PLAIN@"
   },
-  "ci-after-sort-o": {
-    "tool_name": "Bash",
-    "tool_input": {
-      "command": "sort -o x.spec x.spec; osc ci -m 'Update x to 1.1'"
-    },
-    "cwd": "@OSC@/devel/x"
-  },
-  "ci-after-uniq-out": {
-    "tool_name": "Bash",
-    "tool_input": {
-      "command": "uniq x.spec x.new; osc ci -m 'Update x to 1.1'"
-    },
-    "cwd": "@OSC@/devel/x"
-  },
-  "ci-git-C-status": {
-    "tool_name": "Bash",
-    "tool_input": {
-      "command": "git -C . status && osc ci -m 'Update x to 1.1'"
-    },
-    "cwd": "@OSC@/devel/x"
-  },
-  "ci-log-redirect": {
-    "tool_name": "Bash",
-    "tool_input": {
-      "command": "osc ci -m 'Update x to 1.1' > /tmp/osc-ci.log"
-    },
-    "cwd": "@OSC@/devel/x"
-  },
-  "ci-log-tee": {
-    "tool_name": "Bash",
-    "tool_input": {
-      "command": "osc ci -m 'Update x to 1.1' | tee /tmp/osc-ci.log"
-    },
-    "cwd": "@OSC@/devel/x"
-  },
-  "ci-note-outside": {
-    "tool_name": "Bash",
-    "tool_input": {
-      "command": "echo done > /tmp/x-note.txt; osc ci -m 'Update x to 1.1'"
-    },
-    "cwd": "@OSC@/devel/x"
-  },
   "ci-while-edit-after": {
     "tool_name": "Bash",
     "tool_input": {
       "command": "n=0; while [ $n -lt 2 ]; do osc ci -m 'Rebuild'; touch x.spec; n=$((n+1)); done"
     },
     "cwd": "@OSC@/devel/x"
-  },
-  "sr-after-write-anywhere": {
-    "tool_name": "Bash",
-    "tool_input": {
-      "command": "echo x > /tmp/x-note.txt; osc sr --cleanup home:tester:spark libpqxx server:database:postgresql -m 'Update libpqxx to 8.0.2'"
-    },
-    "cwd": "@PLAIN@"
-  },
-  "sr-devel-target-live": {
-    "tool_name": "Bash",
-    "tool_input": {
-      "command": "osc sr --cleanup home:tester:spark foo devel:x -m 'Update foo to 1.1: fixes.'"
-    },
-    "cwd": "@PLAIN@"
   },
   "trap-merge": {
     "tool_name": "Bash",
@@ -8599,34 +5503,6 @@
     },
     "cwd": "@PLAIN@"
   },
-  "ci-symlink-dotdot": {
-    "tool_name": "Bash",
-    "tool_input": {
-      "command": "echo 'Patch9: x.patch' >> @LINKS@/co/../x.spec; osc ci -m 'Update x to 1.1'"
-    },
-    "cwd": "@OSC@/devel/x"
-  },
-  "ci-background-then-edit": {
-    "tool_name": "Bash",
-    "tool_input": {
-      "command": "osc ci -m 'Update x to 1.1' & sed -i 's/1.0/1.1/' x.spec; wait"
-    },
-    "cwd": "@OSC@/devel/x"
-  },
-  "ci-pipe-tee-into": {
-    "tool_name": "Bash",
-    "tool_input": {
-      "command": "osc ci -m 'Update x to 1.1' | tee x.spec"
-    },
-    "cwd": "@OSC@/devel/x"
-  },
-  "sr-trap-wait": {
-    "tool_name": "Bash",
-    "tool_input": {
-      "command": "trap - EXIT; osc sr --cleanup home:tester:spark libpqxx server:database:postgresql -m 'Update libpqxx to 8.0.2'; wait"
-    },
-    "cwd": "@PLAIN@"
-  },
   "trap-ci-then-append": {
     "tool_name": "Bash",
     "tool_input": {
@@ -8641,24 +5517,10 @@
     },
     "cwd": "@OSC@/devel/x"
   },
-  "trap-cleanup-then-ci": {
-    "tool_name": "Bash",
-    "tool_input": {
-      "command": "trap 'rm -rf \"$tmp\"' EXIT; osc ci -m 'Update x to 1.1'"
-    },
-    "cwd": "@OSC@/devel/x"
-  },
   "ci-brace-background": {
     "tool_name": "Bash",
     "tool_input": {
       "command": "{ osc ci -m 'Update x to 1.1'; } & sed -i 's/1.0/1.1/' x.spec; wait"
-    },
-    "cwd": "@OSC@/devel/x"
-  },
-  "ci-subshell-background": {
-    "tool_name": "Bash",
-    "tool_input": {
-      "command": "(osc ci -m 'Update x to 1.1'; true) & sed -i 's/1.0/1.1/' x.spec; wait"
     },
     "cwd": "@OSC@/devel/x"
   },
@@ -8753,20 +5615,6 @@
     },
     "cwd": "@OSC@/devel/x"
   },
-  "ci-and-background": {
-    "tool_name": "Bash",
-    "tool_input": {
-      "command": "osc ci -m 'Update x to 1.1' && true & sed -i 's/1.0/1.1/' x.spec; wait"
-    },
-    "cwd": "@OSC@/devel/x"
-  },
-  "ci-subst-background": {
-    "tool_name": "Bash",
-    "tool_input": {
-      "command": "echo $(osc ci -m 'Update x to 1.1') & sed -i 's/1.0/1.1/' x.spec; wait"
-    },
-    "cwd": "@OSC@/devel/x"
-  },
   "ci-coproc-named": {
     "tool_name": "Bash",
     "tool_input": {
@@ -8809,129 +5657,10 @@
     },
     "cwd": "@PLAIN@"
   },
-  "comment-request-own-pkg": {
-    "tool_name": "Bash",
-    "tool_input": {
-      "command": "osc comment create -c 'Thanks, applied.' request 1390002"
-    },
-    "cwd": "@PLAIN@"
-  },
-  "comment-request-git-pkg": {
-    "tool_name": "Bash",
-    "tool_input": {
-      "command": "osc comment create -c 'Thanks, applied.' request 1390020"
-    },
-    "cwd": "@PLAIN@"
-  },
-  "comment-request-own-req": {
-    "tool_name": "Bash",
-    "tool_input": {
-      "command": "osc comment create -c ok request 1390001"
-    },
-    "cwd": "@PLAIN@"
-  },
-  "comment-request-unreadable": {
-    "tool_name": "Bash",
-    "tool_input": {
-      "command": "osc comment create -c ok request 1390005"
-    },
-    "cwd": "@PLAIN@"
-  },
   "comment-request-two-mixed": {
     "tool_name": "Bash",
     "tool_input": {
       "command": "for r in 1390002 1390007; do osc comment create -c ok request \"$r\"; done"
-    },
-    "cwd": "@PLAIN@"
-  },
-  "comment-request-id-unknown": {
-    "tool_name": "Bash",
-    "tool_input": {
-      "command": "osc comment create -c ok request \"$ID\""
-    },
-    "cwd": "@PLAIN@"
-  },
-  "comment-api-own-pkg": {
-    "tool_name": "Bash",
-    "tool_input": {
-      "command": "osc api -X POST '/comments/request/1390002' -d ok"
-    },
-    "cwd": "@PLAIN@"
-  },
-  "comment-api-package-own": {
-    "tool_name": "Bash",
-    "tool_input": {
-      "command": "osc api -X POST '/comments/package/devel:x/foo' -d ok"
-    },
-    "cwd": "@PLAIN@"
-  },
-  "comment-package-create": {
-    "tool_name": "Bash",
-    "tool_input": {
-      "command": "osc comment create -c ok package devel:x foo"
-    },
-    "cwd": "@PLAIN@"
-  },
-  "accept-no-action": {
-    "tool_name": "Bash",
-    "tool_input": {
-      "command": "osc rq accept -m ok 1390008"
-    },
-    "cwd": "@PLAIN@"
-  },
-  "accept-api-no-action": {
-    "tool_name": "Bash",
-    "tool_input": {
-      "command": "osc api -X POST '/request/1390008?cmd=changestate&newstate=accepted'"
-    },
-    "cwd": "@PLAIN@"
-  },
-  "accept-group-maintained": {
-    "tool_name": "Bash",
-    "tool_input": {
-      "command": "osc rq accept -m ok 1390009"
-    },
-    "cwd": "@PLAIN@"
-  },
-  "comment-request-group": {
-    "tool_name": "Bash",
-    "tool_input": {
-      "command": "osc comment create -c ok request 1390009"
-    },
-    "cwd": "@PLAIN@"
-  },
-  "comment-request-no-action": {
-    "tool_name": "Bash",
-    "tool_input": {
-      "command": "osc comment create -c ok request 1390008"
-    },
-    "cwd": "@PLAIN@"
-  },
-  "comment-api-full-host": {
-    "tool_name": "Bash",
-    "tool_input": {
-      "command": "osc api -X POST 'https://api.opensuse.org/comments/request/1390002' -d ok"
-    },
-    "cwd": "@PLAIN@"
-  },
-  "comment-api-query": {
-    "tool_name": "Bash",
-    "tool_input": {
-      "command": "osc api -X POST '/comments/request/1390002?parent_id=5' -d ok"
-    },
-    "cwd": "@PLAIN@"
-  },
-  "comment-reply-own-request": {
-    "tool_name": "Bash",
-    "tool_input": {
-      "command": "osc comment create -p 5 -c 'Yes, tested.' request 1390003"
-    },
-    "cwd": "@PLAIN@"
-  },
-  "comment-api-own-request": {
-    "tool_name": "Bash",
-    "tool_input": {
-      "command": "osc api -X POST '/comments/request/1390003?parent_id=5' -d ok"
     },
     "cwd": "@PLAIN@"
   },
@@ -8956,139 +5685,6 @@
     },
     "cwd": "@PLAIN@"
   },
-  "comment-tea-maintained-prj": {
-    "tool_name": "Bash",
-    "tool_input": {
-      "command": "tea comment 4 --login src.opensuse.org --repo lua/lua-x ok"
-    },
-    "cwd": "@PLAIN@"
-  },
-  "comment-tea-pool-maintained": {
-    "tool_name": "Bash",
-    "tool_input": {
-      "command": "tea comment 9 -l src.opensuse.org -r pool/foo4 ok"
-    },
-    "cwd": "@PLAIN@"
-  },
-  "comment-tea-api-own": {
-    "tool_name": "Bash",
-    "tool_input": {
-      "command": "tea api --login src.opensuse.org -X POST repos/AI/mistral-vibe/issues/7/comments -f body=ok"
-    },
-    "cwd": "@PLAIN@"
-  },
-  "comment-tea-others-item": {
-    "tool_name": "Bash",
-    "tool_input": {
-      "command": "tea comment 3 --login src.opensuse.org --repo AI/mistral-vibe ok"
-    },
-    "cwd": "@PLAIN@"
-  },
-  "comment-tea-pkg-other": {
-    "tool_name": "Bash",
-    "tool_input": {
-      "command": "tea comment 5 --login src.opensuse.org --repo lua/lua-y ok"
-    },
-    "cwd": "@PLAIN@"
-  },
-  "comment-tea-prj-not-pkg": {
-    "tool_name": "Bash",
-    "tool_input": {
-      "command": "tea comment 2 --login src.opensuse.org --repo perl/perl-Bar ok"
-    },
-    "cwd": "@PLAIN@"
-  },
-  "comment-tea-pool-other": {
-    "tool_name": "Bash",
-    "tool_input": {
-      "command": "tea comment 9 --login src.opensuse.org --repo pool/dlib ok"
-    },
-    "cwd": "@PLAIN@"
-  },
-  "comment-tea-pool-git": {
-    "tool_name": "Bash",
-    "tool_input": {
-      "command": "tea comment 9 --login src.opensuse.org --repo pool/hwgit ok"
-    },
-    "cwd": "@PLAIN@"
-  },
-  "comment-tea-pool-git-group": {
-    "tool_name": "Bash",
-    "tool_input": {
-      "command": "tea comment 9 --login src.opensuse.org --repo pool/hwgrp ok"
-    },
-    "cwd": "@PLAIN@"
-  },
-  "comment-tea-pool-git-other": {
-    "tool_name": "Bash",
-    "tool_input": {
-      "command": "tea comment 9 --login src.opensuse.org --repo pool/hwother ok"
-    },
-    "cwd": "@PLAIN@"
-  },
-  "comment-tea-pool-git-unreadable": {
-    "tool_name": "Bash",
-    "tool_input": {
-      "command": "tea comment 9 --login src.opensuse.org --repo pool/hwbad ok"
-    },
-    "cwd": "@PLAIN@"
-  },
-  "comment-tea-no-login": {
-    "tool_name": "Bash",
-    "tool_input": {
-      "command": "tea comment 7 --repo AI/mistral-vibe ok"
-    },
-    "cwd": "@PLAIN@"
-  },
-  "comment-tea-other-login": {
-    "tool_name": "Bash",
-    "tool_input": {
-      "command": "tea comment 7 --l=gitea.com --repo AI/mistral-vibe ok"
-    },
-    "cwd": "@PLAIN@"
-  },
-  "comment-tea-no-repo": {
-    "tool_name": "Bash",
-    "tool_input": {
-      "command": "tea comment 7 --login src.opensuse.org ok"
-    },
-    "cwd": "@PLAIN@"
-  },
-  "comment-tea-remote-opt": {
-    "tool_name": "Bash",
-    "tool_input": {
-      "command": "tea comment 7 --login src.opensuse.org --remote origin ok"
-    },
-    "cwd": "@PLAIN@"
-  },
-  "comment-tea-double-dash-short": {
-    "tool_name": "Bash",
-    "tool_input": {
-      "command": "tea comment --login src.opensuse.org --r=lua/lua-y 5 ok"
-    },
-    "cwd": "@PLAIN@"
-  },
-  "comment-tea-description": {
-    "tool_name": "Bash",
-    "tool_input": {
-      "command": "tea comment --login src.opensuse.org --repo AI/mistral-vibe -d 7 3"
-    },
-    "cwd": "@PLAIN@"
-  },
-  "comment-tea-repo-twice": {
-    "tool_name": "Bash",
-    "tool_input": {
-      "command": "tea comment 7 --login src.opensuse.org --repo AI/mistral-vibe --repo lua/lua-y ok"
-    },
-    "cwd": "@PLAIN@"
-  },
-  "comment-tea-repo-is-path": {
-    "tool_name": "Bash",
-    "tool_input": {
-      "command": "tea comment 4 --login src.opensuse.org --repo lua/lua-x ok"
-    },
-    "cwd": "@HOME@"
-  },
   "comment-tea-env-chdir-eq": {
     "tool_name": "Bash",
     "tool_input": {
@@ -9103,227 +5699,10 @@
     },
     "cwd": "@PLAIN@"
   },
-  "comment-tea-case": {
-    "tool_name": "Bash",
-    "tool_input": {
-      "command": "tea comment 5 --login src.opensuse.org --repo lua/LUA-Y ok"
-    },
-    "cwd": "@PLAIN@"
-  },
-  "comment-tea-wrong-repo": {
-    "tool_name": "Bash",
-    "tool_input": {
-      "command": "tea comment 5 --login src.opensuse.org --repo lua/lua-z ok"
-    },
-    "cwd": "@PLAIN@"
-  },
-  "comment-tea-var-index": {
-    "tool_name": "Bash",
-    "tool_input": {
-      "command": "tea comment \"$N\" --login src.opensuse.org --repo AI/mistral-vibe ok"
-    },
-    "cwd": "@PLAIN@"
-  },
-  "comment-tea-lookup-fails": {
-    "tool_name": "Bash",
-    "tool_input": {
-      "command": "tea comment 1 --login src.opensuse.org --repo AI/err ok"
-    },
-    "cwd": "@PLAIN@"
-  },
-  "comment-tea-maint-fails": {
-    "tool_name": "Bash",
-    "tool_input": {
-      "command": "tea comment 1 --login src.opensuse.org --repo bad/pkg ok"
-    },
-    "cwd": "@PLAIN@"
-  },
-  "comment-tea-api-patch": {
-    "tool_name": "Bash",
-    "tool_input": {
-      "command": "tea api --login src.opensuse.org -X PATCH repos/AI/mistral-vibe/issues/7/comments -f body=ok"
-    },
-    "cwd": "@PLAIN@"
-  },
-  "comment-tea-api-header": {
-    "tool_name": "Bash",
-    "tool_input": {
-      "command": "tea api --login src.opensuse.org -H X-HTTP-Method-Override:DELETE -X POST repos/AI/mistral-vibe/issues/7/comments -f body=ok"
-    },
-    "cwd": "@PLAIN@"
-  },
-  "comment-tea-mkdir-first": {
-    "tool_name": "Bash",
-    "tool_input": {
-      "command": "mkdir -p lua/lua-x && tea comment 4 --login src.opensuse.org --repo lua/lua-x ok"
-    },
-    "cwd": "@PLAIN@"
-  },
-  "comment-tea-clone-first": {
-    "tool_name": "Bash",
-    "tool_input": {
-      "command": "git clone https://src.opensuse.org/lua/lua-y.git lua/lua-x; tea comment 4 --login src.opensuse.org --repo lua/lua-x ok"
-    },
-    "cwd": "@PLAIN@"
-  },
-  "comment-tea-newline": {
-    "tool_name": "Bash",
-    "tool_input": {
-      "command": "tea comment 4 --login src.opensuse.org --repo lua/lua-x ok\nln -s /tmp lua"
-    },
-    "cwd": "@PLAIN@"
-  },
-  "comment-tea-env-prefix": {
-    "tool_name": "Bash",
-    "tool_input": {
-      "command": "GIT_DIR=x tea comment 4 --login src.opensuse.org --repo lua/lua-x ok"
-    },
-    "cwd": "@PLAIN@"
-  },
-  "comment-tea-triple-dash": {
-    "tool_name": "Bash",
-    "tool_input": {
-      "command": "tea comment 7 --login src.opensuse.org ---repo=AI/mistral-vibe ok"
-    },
-    "cwd": "@PLAIN@"
-  },
-  "comment-tea-ansi-quote": {
-    "tool_name": "Bash",
-    "tool_input": {
-      "command": "tea comment 4 --login src.opensuse.org --repo lua/lua-x $'\\'';mkdir -p lua/lua-x;'"
-    },
-    "cwd": "@PLAIN@"
-  },
-  "comment-tea-hash-in-word": {
-    "tool_name": "Bash",
-    "tool_input": {
-      "command": "tea comment 4 --login src.opensuse.org --repo lua/lua-x ok#;mkdir -p lua/lua-x"
-    },
-    "cwd": "@PLAIN@"
-  },
-  "comment-tea-brace": {
-    "tool_name": "Bash",
-    "tool_input": {
-      "command": "tea comment --login src.opensuse.org --repo AI/mistral-vibe 7 {--repo,AI/err}"
-    },
-    "cwd": "@PLAIN@"
-  },
-  "comment-tea-glob": {
-    "tool_name": "Bash",
-    "tool_input": {
-      "command": "tea comment --login src.opensuse.org --repo AI/mistral-vibe 7 [-]-repo=x"
-    },
-    "cwd": "@PLAIN@"
-  },
   "env-argv0-osc-yes": {
     "tool_name": "Bash",
     "tool_input": {
       "command": "env -a x osc sr --yes"
-    },
-    "cwd": "@PLAIN@"
-  },
-  "pr-create-work-notes": {
-    "tool_name": "Bash",
-    "tool_input": {
-      "command": "tea pulls create --login src.opensuse.org --repo nodejs/nodejs-electron --head someone:electron-44 --base main --title \"Update to 44.10.0\" --description \"Update to 44.10.0.\n\nBuild status (home:<user>:branches:devel:languages:nodejs/nodejs-electron):\n- x86_64: green and published\n- aarch64: still building at filing time\n\ngate.sh GREEN (source_validator, spec-cleaner, changes-lint/guard/patches); adversarial review PASS.\n\nSame feature set as the Factory package.\nhttps://build.opensuse.org/package/show/home:<user>:branches:devel:languages:nodejs/nodejs-electron\""
-    },
-    "cwd": "@PLAIN@"
-  },
-  "pr-create-terse": {
-    "tool_name": "Bash",
-    "tool_input": {
-      "command": "tea pulls create --login src.opensuse.org --repo nodejs/nodejs-electron --head someone:electron-44 --base main --title \"Update to 44.10.0: Chromium 140 security fixes\" --description \"Rebases the patch set; drops two patches merged upstream.\n- Stage with nodejs/electron-build-deps#5.\""
-    },
-    "cwd": "@PLAIN@"
-  },
-  "pr-create-green-decoy": {
-    "tool_name": "Bash",
-    "tool_input": {
-      "command": "tea pulls create --login src.opensuse.org --repo nodejs/nodejs-electron --head someone:electron-44 --base main --title 'Update to 44.10.0' --description 'Fixes green-tinted video frames on Wayland; the review comments on #3 are addressed.'"
-    },
-    "cwd": "@PLAIN@"
-  },
-  "pr-create-note-gate": {
-    "tool_name": "Bash",
-    "tool_input": {
-      "command": "tea pulls create --login src.opensuse.org --repo nodejs/nodejs-electron --head someone:electron-44 --base main --title 'Update to 44.10.0' --description '- gate.sh: all checks passed.'"
-    },
-    "cwd": "@PLAIN@"
-  },
-  "pr-create-note-adversarial": {
-    "tool_name": "Bash",
-    "tool_input": {
-      "command": "tea pulls create --login src.opensuse.org --repo nodejs/nodejs-electron --head someone:electron-44 --base main --title 'Update to 44.10.0' --description 'Drops two upstreamed patches.\n- Adversarial review found nothing.'"
-    },
-    "cwd": "@PLAIN@"
-  },
-  "pr-create-note-review-pass": {
-    "tool_name": "Bash",
-    "tool_input": {
-      "command": "tea pulls create --login src.opensuse.org --repo nodejs/nodejs-electron --head someone:electron-44 --base main --title 'Update to 44.10.0' --description 'Drops two upstreamed patches; change review PASS.'"
-    },
-    "cwd": "@PLAIN@"
-  },
-  "pr-create-note-green": {
-    "tool_name": "Bash",
-    "tool_input": {
-      "command": "tea pulls create --login src.opensuse.org --repo nodejs/nodejs-electron --head someone:electron-44 --base main --title 'Update to 44.10.0' --description 'Drops two upstreamed patches. x86_64 GREEN.'"
-    },
-    "cwd": "@PLAIN@"
-  },
-  "pr-create-title-note": {
-    "tool_name": "Bash",
-    "tool_input": {
-      "command": "tea pulls create --login src.opensuse.org --repo nodejs/nodejs-electron --head someone:electron-44 --base main --title 'Update to 44.10.0 (aarch64 still building)'"
-    },
-    "cwd": "@PLAIN@"
-  },
-  "pr-create-title-long": {
-    "tool_name": "Bash",
-    "tool_input": {
-      "command": "tea pulls create --login src.opensuse.org --repo nodejs/nodejs-electron --head someone:electron-44 --base main --title 'Update to 44.10.0: Chromium 140.0.7339.80, V8 14.0 and Node 22.18.0; fixes the Wayland frame pacing regression, the PipeWire screen-share crash and the GTK4 file chooser hang'"
-    },
-    "cwd": "@PLAIN@"
-  },
-  "pr-create-sub-same-call": {
-    "tool_name": "Bash",
-    "tool_input": {
-      "command": "printf '%s\\n' 'Update to 44.10.0.' > /var/tmp/pr-body.md && tea pulls create --login src.opensuse.org --repo nodejs/nodejs-electron --head someone:electron-44 --base main --title 'Update to 44.10.0' --description \"$(cat /var/tmp/pr-body.md)\""
-    },
-    "cwd": "@PLAIN@"
-  },
-  "pr-create-sub-readable": {
-    "tool_name": "Bash",
-    "tool_input": {
-      "command": "tea pulls create --login src.opensuse.org --repo nodejs/nodejs-electron --head someone:electron-44 --base main --title 'Update to 44.10.0' --description \"$(cat @MSGS@/short.txt)\""
-    },
-    "cwd": "@PLAIN@"
-  },
-  "pr-create-sub-readable-long": {
-    "tool_name": "Bash",
-    "tool_input": {
-      "command": "tea pulls create --login src.opensuse.org --repo nodejs/nodejs-electron --head someone:electron-44 --base main --title 'Update to 44.10.0' --description \"$(cat @MSGS@/long.txt)\""
-    },
-    "cwd": "@PLAIN@"
-  },
-  "pr-create-var-unset": {
-    "tool_name": "Bash",
-    "tool_input": {
-      "command": "tea pulls create --login src.opensuse.org --repo nodejs/nodejs-electron --head someone:electron-44 --base main --title 'Update to 44.10.0' --description \"$BODY\""
-    },
-    "cwd": "@PLAIN@"
-  },
-  "pr-create-tea-short-opts": {
-    "tool_name": "Bash",
-    "tool_input": {
-      "command": "tea pr c --login src.opensuse.org --repo nodejs/nodejs-electron -t 'Update to 44.10.0' -d '- gate.sh GREEN'"
-    },
-    "cwd": "@PLAIN@"
-  },
-  "pr-create-tea-one-dash-eq": {
-    "tool_name": "Bash",
-    "tool_input": {
-      "command": "tea pulls create -repo nodejs/nodejs-electron -title 'Update to 44.10.0' -description='review PASS'"
     },
     "cwd": "@PLAIN@"
   },
@@ -9354,12 +5733,6 @@
       "command": "git-obs pr create --target nodejs/nodejs-electron:main --title 'Update to 44.10.0' --description 'Drops two patches merged upstream.'"
     },
     "cwd": "@PLAIN@"
-  },
-  "msg-note-gate-sh": {
-    "tool_name": "Bash",
-    "tool_input": {
-      "command": "osc sr devel:tools tesseract-ocr openSUSE:Factory -m 'Update to 5.5.3: parser crash fixes. gate.sh GREEN.'"
-    }
   },
   "push-https-url": {
     "tool_name": "Bash",
@@ -9409,27 +5782,6 @@
       "command": "git push ssh://gitea@src.opensuse.org/someone/other-pkg.git HEAD:update-1"
     },
     "cwd": "@OTHER@"
-  },
-  "comment-tea-issue-flag": {
-    "tool_name": "Bash",
-    "tool_input": {
-      "command": "tea comments --login src.opensuse.org --repo nodejs/nodejs-electron --issue 4"
-    },
-    "cwd": "@PLAIN@"
-  },
-  "comment-tea-list-read": {
-    "tool_name": "Bash",
-    "tool_input": {
-      "command": "tea comments list --login src.opensuse.org --repo nodejs/nodejs-electron 4"
-    },
-    "cwd": "@PLAIN@"
-  },
-  "comment-tea-review-comments": {
-    "tool_name": "Bash",
-    "tool_input": {
-      "command": "tea pulls review-comments --login src.opensuse.org --repo nodejs/nodejs-electron 4"
-    },
-    "cwd": "@PLAIN@"
   },
   "push-https-token-url": {
     "tool_name": "Bash",
@@ -9503,85 +5855,6 @@
     "agent_id": "a51f",
     "agent_type": "osc-update-build"
   },
-  "sr-unbuilt": {
-    "tool_name": "Bash",
-    "tool_input": {
-      "command": "osc sr --cleanup home:tester:spark unbuilt devel:tools -m 'Update unbuilt to 1.1: fixes.'"
-    }
-  },
-  "sr-obs-factory": {
-    "tool_name": "Bash",
-    "tool_input": {
-      "command": "osc sr devel:tools obsfac openSUSE:Factory -m 'Update obsfac to 1.1: fixes.'"
-    }
-  },
-  "sr-obs-devel": {
-    "tool_name": "Bash",
-    "tool_input": {
-      "command": "osc sr --cleanup home:tester:spark obsfac devel:tools -m 'Update obsfac to 1.1: fixes.'"
-    }
-  },
-  "sr-obs-factory-leap": {
-    "tool_name": "Bash",
-    "tool_input": {
-      "command": "osc sr devel:tools obsfac openSUSE:Leap:16.0 -m 'Update obsfac to 1.1: fixes.'"
-    }
-  },
-  "sr-obs-repos-leap": {
-    "tool_name": "Bash",
-    "tool_input": {
-      "command": "osc sr devel:tools obsrepos openSUSE:Leap:16.0 -m 'Update obsrepos to 1.1: fixes.'"
-    }
-  },
-  "sr-obs-repos-leap-other": {
-    "tool_name": "Bash",
-    "tool_input": {
-      "command": "osc sr devel:tools obsrepos openSUSE:Leap:16.1 -m 'Update obsrepos to 1.1: fixes.'"
-    }
-  },
-  "sr-obs-sle-sp": {
-    "tool_name": "Bash",
-    "tool_input": {
-      "command": "osc sr devel:tools obssle SUSE:SLE-15-SP7:Update -m 'Update obssle to 1.1: fixes.'"
-    }
-  },
-  "sr-obs-bare": {
-    "tool_name": "Bash",
-    "tool_input": {
-      "command": "osc sr -m 'Update obsbare to 1.1: fixes.'"
-    },
-    "cwd": "@OSC@/obs/obsbare"
-  },
-  "sr-obs-default-sle15": {
-    "tool_name": "Bash",
-    "tool_input": {
-      "command": "osc sr devel:tools obsrepos SUSE:SLE-15:Update -m 'Update obsrepos to 1.1: fixes.'"
-    }
-  },
-  "sr-obs-default-slfo": {
-    "tool_name": "Bash",
-    "tool_input": {
-      "command": "osc sr devel:tools obsrepos SUSE:SLFO:Main -m 'Update obsrepos to 1.1: fixes.'"
-    }
-  },
-  "sr-obs-default-step": {
-    "tool_name": "Bash",
-    "tool_input": {
-      "command": "osc sr devel:tools obsrepos openSUSE:Step:15-SP4 -m 'Update obsrepos to 1.1: fixes.'"
-    }
-  },
-  "sr-obs-default-sles16": {
-    "tool_name": "Bash",
-    "tool_input": {
-      "command": "osc sr devel:tools obsrepos SUSE:SLFO:Products:SLES:16.0 -m 'Update obsrepos to 1.1: fixes.'"
-    }
-  },
-  "sr-obs-nofac-factory": {
-    "tool_name": "Bash",
-    "tool_input": {
-      "command": "osc sr devel:tools obsnofac openSUSE:Factory -m 'Update obsnofac to 1.1: fixes.'"
-    }
-  },
   "sr-obs-nofac-factory-geectl": {
     "tool_name": "Bash",
     "tool_input": {
@@ -9600,38 +5873,6 @@
     "tool_name": "Bash",
     "tool_input": {
       "command": "geectl request file --source-project home:tester:spark --source-package obsadded --target-project openSUSE:Factory --target-package obsadded --description 'Update obsadded to 1.1' --changes-entry 'Update obsadded to 1.1' --live"
-    },
-    "cwd": "@PLAIN@"
-  },
-  "sr-obs-pre-factory": {
-    "tool_name": "Bash",
-    "tool_input": {
-      "command": "osc sr devel:tools obspre openSUSE:Factory -m 'Update obspre to 1.1: fixes.'"
-    }
-  },
-  "sr-obs-pre-devel": {
-    "tool_name": "Bash",
-    "tool_input": {
-      "command": "osc sr --cleanup home:tester:spark obspre devel:tools -m 'Update obspre to 1.1: fixes.'"
-    }
-  },
-  "sr-obs-sle-other": {
-    "tool_name": "Bash",
-    "tool_input": {
-      "command": "osc sr devel:tools obsrepos SUSE:SLE-15-SP7:Update -m 'Update obsrepos to 1.1: fixes.'"
-    }
-  },
-  "sr-factory-no-entry": {
-    "tool_name": "Bash",
-    "tool_input": {
-      "command": "osc sr devel:tools quiet openSUSE:Factory -m 'Update quiet to 1.1: fixes.'"
-    },
-    "cwd": "@PLAIN@"
-  },
-  "sr-devel-no-entry": {
-    "tool_name": "Bash",
-    "tool_input": {
-      "command": "osc sr --cleanup home:tester:spark quiet devel:tools -m 'Update quiet to 1.1: fixes.'"
     },
     "cwd": "@PLAIN@"
   },
@@ -9805,79 +6046,6 @@
     },
     "cwd": "@OSC@/devel/x"
   },
-  "nomsg-sr": {
-    "tool_name": "Bash",
-    "tool_input": {
-      "command": "osc sr devel:tools tesseract-ocr openSUSE:Factory </dev/null"
-    }
-  },
-  "nomsg-submitreq-supersede": {
-    "tool_name": "Bash",
-    "tool_input": {
-      "command": "osc submitreq -s 1386001 devel:tools tesseract-ocr openSUSE:Factory"
-    }
-  },
-  "nomsg-creq": {
-    "tool_name": "Bash",
-    "tool_input": {
-      "command": "osc creq -a submit devel:tools tesseract-ocr openSUSE:Factory"
-    }
-  },
-  "nomsg-rq-accept": {
-    "tool_name": "Bash",
-    "tool_input": {
-      "command": "osc rq accept 1390001"
-    },
-    "cwd": "@PLAIN@"
-  },
-  "nomsg-request-decline": {
-    "tool_name": "Bash",
-    "tool_input": {
-      "command": "osc request decline 1390001"
-    },
-    "cwd": "@PLAIN@"
-  },
-  "nomsg-rq-revoke": {
-    "tool_name": "Bash",
-    "tool_input": {
-      "command": "osc rq revoke 1390001"
-    },
-    "cwd": "@PLAIN@"
-  },
-  "nomsg-rq-supersede": {
-    "tool_name": "Bash",
-    "tool_input": {
-      "command": "osc rq supersede 1390001 1390004"
-    },
-    "cwd": "@PLAIN@"
-  },
-  "nomsg-review-accept": {
-    "tool_name": "Bash",
-    "tool_input": {
-      "command": "osc review accept -G factory-staging 1390001"
-    },
-    "cwd": "@PLAIN@"
-  },
-  "nomsg-rq-revoke-message": {
-    "tool_name": "Bash",
-    "tool_input": {
-      "command": "osc rq revoke -m 'Superseded by the 1.2 update.' 1390001"
-    },
-    "cwd": "@PLAIN@"
-  },
-  "nomsg-sr-file": {
-    "tool_name": "Bash",
-    "tool_input": {
-      "command": "osc sr devel:tools tesseract-ocr openSUSE:Factory -F @MSGS@/short.txt"
-    }
-  },
-  "nomsg-rq-show": {
-    "tool_name": "Bash",
-    "tool_input": {
-      "command": "osc rq show 1390001"
-    },
-    "cwd": "@PLAIN@"
-  },
   "rm-project-dir": {
     "tool_name": "Bash",
     "tool_input": {
@@ -9957,20 +6125,6 @@
       "command": "rm -rf @WORK@/sweep"
     }
   },
-  "ci-after-review": {
-    "tool_name": "Bash",
-    "tool_input": {
-      "command": "bash @WORK@/iter.sh --review /var/tmp/x-review.txt && osc ci -m 'Update x to 1.1'"
-    },
-    "cwd": "@OSC@/devel/x"
-  },
-  "ci-unstamped-after-gate": {
-    "tool_name": "Bash",
-    "tool_input": {
-      "command": "bash @WORK@/iter.sh && osc ci -m 'Update y to 1.1'"
-    },
-    "cwd": "@OSC@/fresh/y"
-  },
   "rm-project-one-package": {
     "tool_name": "Bash",
     "tool_input": {
@@ -10015,146 +6169,12 @@
       "command": "rm -rf @LINKS@/spark"
     }
   },
-  "nomsg-sr-diff": {
-    "tool_name": "Bash",
-    "tool_input": {
-      "command": "osc sr --diff devel:tools tesseract-ocr openSUSE:Factory"
-    }
-  },
-  "nomsg-sr-d": {
-    "tool_name": "Bash",
-    "tool_input": {
-      "command": "osc sr -d devel:tools tesseract-ocr openSUSE:Factory"
-    }
-  },
-  "seq-sr-tee-log": {
-    "tool_name": "Bash",
-    "tool_input": {
-      "command": "osc sr devel:tools tesseract-ocr openSUSE:Factory -m 'Update to 5.5.3' 2>&1 | tee /var/tmp/sr.log"
-    }
-  },
-  "seq-sr-redirect-out": {
-    "tool_name": "Bash",
-    "tool_input": {
-      "command": "osc sr devel:tools tesseract-ocr openSUSE:Factory -m 'Update to 5.5.3' > /var/tmp/sr.out"
-    }
-  },
-  "seq-mkdir-then-ci": {
-    "tool_name": "Bash",
-    "tool_input": {
-      "command": "mkdir -p /var/tmp/x-logs && osc ci -m 'Update x to 1.1'"
-    },
-    "cwd": "@OSC@/devel/x"
-  },
-  "seq-sr-after-checkout-write": {
-    "tool_name": "Bash",
-    "tool_input": {
-      "command": "echo x >> @OSC@/devel/x/x.spec; osc sr devel:tools tesseract-ocr openSUSE:Factory -m 'Update to 5.5.3'"
-    }
-  },
-  "nomsg-review-add": {
-    "tool_name": "Bash",
-    "tool_input": {
-      "command": "osc review add -U someone 1390001"
-    },
-    "cwd": "@PLAIN@"
-  },
-  "nomsg-rq-wipe": {
-    "tool_name": "Bash",
-    "tool_input": {
-      "command": "osc rq wipe 1390001"
-    },
-    "cwd": "@PLAIN@"
-  },
-  "seq-cp-out-then-ci": {
-    "tool_name": "Bash",
-    "tool_input": {
-      "command": "cp x.spec /var/tmp/x.spec.bak && osc ci -m 'Update x to 1.1'"
-    },
-    "cwd": "@OSC@/devel/x"
-  },
-  "seq-rm-out-then-ci": {
-    "tool_name": "Bash",
-    "tool_input": {
-      "command": "rm -f /var/tmp/x-old.log && osc ci -m 'Update x to 1.1'"
-    },
-    "cwd": "@OSC@/devel/x"
-  },
-  "seq-tar-out-then-ci": {
-    "tool_name": "Bash",
-    "tool_input": {
-      "command": "tar -cf /var/tmp/x-backup.tar . && osc ci -m 'Update x to 1.1'"
-    },
-    "cwd": "@OSC@/devel/x"
-  },
-  "seq-cp-in-then-ci": {
-    "tool_name": "Bash",
-    "tool_input": {
-      "command": "cp /var/tmp/x.spec.new x.spec && osc ci -m 'Update x to 1.1'"
-    },
-    "cwd": "@OSC@/devel/x"
-  },
-  "seq-cp-project-then-ci": {
-    "tool_name": "Bash",
-    "tool_input": {
-      "command": "cp -r /var/tmp/work/a @OSC@/devel/ && osc ci -m 'Update x to 1.1'"
-    },
-    "cwd": "@OSC@/devel/x"
-  },
-  "seq-cp-dotdot-then-ci": {
-    "tool_name": "Bash",
-    "tool_input": {
-      "command": "cp -r /var/tmp/work/a .. && osc ci -m 'Update x to 1.1'"
-    },
-    "cwd": "@OSC@/devel/x"
-  },
-  "seq-tar-x-dotdot-then-ci": {
-    "tool_name": "Bash",
-    "tool_input": {
-      "command": "tar -xf /var/tmp/x.tar -C .. && osc ci -m 'Update x to 1.1'"
-    },
-    "cwd": "@OSC@/devel/x"
-  },
-  "seq-cp-project-then-sr": {
-    "tool_name": "Bash",
-    "tool_input": {
-      "command": "cp -r /var/tmp/work/a @OSC@/devel/ && osc sr devel:tools tesseract-ocr openSUSE:Factory -m 'Update to 5.5.3'"
-    }
-  },
-  "seq-cp-home-then-ci": {
-    "tool_name": "Bash",
-    "tool_input": {
-      "command": "cp x.spec ~/x.spec.bak && osc ci -m 'Update x to 1.1'"
-    },
-    "cwd": "@OSC@/devel/x"
-  },
-  "seq-cp-other-co-then-ci": {
-    "tool_name": "Bash",
-    "tool_input": {
-      "command": "cp x.spec @OSC@/fresh/y/x.spec.new && osc ci -m 'Update x to 1.1'"
-    },
-    "cwd": "@OSC@/devel/x"
-  },
-  "seq-tar-x-then-ci": {
-    "tool_name": "Bash",
-    "tool_input": {
-      "command": "tar -xf /var/tmp/src.tar && osc ci -m 'Update x to 1.1'"
-    },
-    "cwd": "@OSC@/devel/x"
-  },
   "gate-no-entry-value": {
     "tool_name": "Bash",
     "tool_input": {
       "command": "@WORK@/gate.sh . --no-entry \"$R\" --full"
     },
     "cwd": "@OSC@/devel/x"
-  },
-  "ci-scmsync": {
-    "tool_name": "Bash",
-    "tool_input": {
-      "command": "osc ci -m 'Update s to 1.1'"
-    },
-    "cwd": "@OSC@/scm/s"
   },
   "stamp-write-gate-dir": {
     "tool_name": "Write",
@@ -10292,41 +6312,6 @@
     },
     "cwd": "@PLAIN@"
   },
-  "comment-merge-ok-tea": {
-    "tool_name": "Bash",
-    "tool_input": {
-      "command": "tea comment 7 --login src.opensuse.org --repo AI/mistral-vibe 'merge ok'"
-    },
-    "cwd": "@PLAIN@"
-  },
-  "comment-merge-ok-sentence": {
-    "tool_name": "Bash",
-    "tool_input": {
-      "command": "tea comment 7 --login src.opensuse.org --repo AI/mistral-vibe 'Once a maintainer finds the merge ok, this lands.'"
-    },
-    "cwd": "@PLAIN@"
-  },
-  "comment-merge-ok-osc-file": {
-    "tool_name": "Bash",
-    "tool_input": {
-      "command": "osc api -X POST '/comments/request/1390003' -f @MSGS@/merge-ok.txt"
-    },
-    "cwd": "@PLAIN@"
-  },
-  "comment-merge-ok-osc-cat": {
-    "tool_name": "Bash",
-    "tool_input": {
-      "command": "osc comment create -c \"$(cat @MSGS@/merge-ok.txt)\" request 1390003"
-    },
-    "cwd": "@PLAIN@"
-  },
-  "comment-group-approve": {
-    "tool_name": "Bash",
-    "tool_input": {
-      "command": "tea comment 2 --login src.opensuse.org --repo perl/perl-Foo '@qa-team : approve'"
-    },
-    "cwd": "@PLAIN@"
-  },
   "comment-group-approve-api": {
     "tool_name": "Bash",
     "tool_input": {
@@ -10334,108 +6319,10 @@
     },
     "cwd": "@PLAIN@"
   },
-  "comment-body-unreadable": {
-    "tool_name": "Bash",
-    "tool_input": {
-      "command": "osc comment create -c \"$BODY\" request 1390003"
-    },
-    "cwd": "@PLAIN@"
-  },
   "approve-message-merge-ok": {
     "tool_name": "Bash",
     "tool_input": {
       "command": "git-obs pr review approve -m 'Merge OK.' perl/perl-Foo#2"
-    },
-    "cwd": "@PLAIN@"
-  },
-  "tea-approve-merge-ok": {
-    "tool_name": "Bash",
-    "tool_input": {
-      "command": "tea pulls approve 2 --login src.opensuse.org --repo perl/perl-Foo 'merge ok'"
-    },
-    "cwd": "@PLAIN@"
-  },
-  "accept-message-merge-ok": {
-    "tool_name": "Bash",
-    "tool_input": {
-      "command": "osc rq accept -m 'merge ok' 1390001"
-    },
-    "cwd": "@PLAIN@"
-  },
-  "supersede-others": {
-    "tool_name": "Bash",
-    "tool_input": {
-      "command": "osc rq supersede -m 'Replaced by sr#1390001.' 1390002 1390001"
-    },
-    "cwd": "@PLAIN@"
-  },
-  "supersede-own": {
-    "tool_name": "Bash",
-    "tool_input": {
-      "command": "osc rq supersede -m 'Replaced by sr#1390004.' 1390001 1390004"
-    },
-    "cwd": "@PLAIN@"
-  },
-  "revoke-others": {
-    "tool_name": "Bash",
-    "tool_input": {
-      "command": "osc rq revoke -m 'Superseded.' 1390002"
-    },
-    "cwd": "@PLAIN@"
-  },
-  "revoke-own": {
-    "tool_name": "Bash",
-    "tool_input": {
-      "command": "osc request revoke -m 'Superseded.' 1390001"
-    },
-    "cwd": "@PLAIN@"
-  },
-  "reopen-others": {
-    "tool_name": "Bash",
-    "tool_input": {
-      "command": "osc rq reopen -m 'Reopened.' 1390007"
-    },
-    "cwd": "@PLAIN@"
-  },
-  "sr-s-others": {
-    "tool_name": "Bash",
-    "tool_input": {
-      "command": "osc sr devel:tools tesseract-ocr openSUSE:Factory -s 1390002 -m 'Update to 5.5.3'"
-    },
-    "cwd": "@PLAIN@"
-  },
-  "sr-supersede-long-others": {
-    "tool_name": "Bash",
-    "tool_input": {
-      "command": "osc sr --supersede=1390007 devel:tools tesseract-ocr openSUSE:Factory -m 'Update to 5.5.3'"
-    },
-    "cwd": "@PLAIN@"
-  },
-  "revoke-api-others": {
-    "tool_name": "Bash",
-    "tool_input": {
-      "command": "osc api -X POST '/request/1390002?cmd=changestate&newstate=revoked'"
-    },
-    "cwd": "@PLAIN@"
-  },
-  "accept-force-others": {
-    "tool_name": "Bash",
-    "tool_input": {
-      "command": "osc rq accept --force -m 'ok' 1390002"
-    },
-    "cwd": "@PLAIN@"
-  },
-  "accept-force-own": {
-    "tool_name": "Bash",
-    "tool_input": {
-      "command": "osc rq accept -f -m 'ok' 1390001"
-    },
-    "cwd": "@PLAIN@"
-  },
-  "accept-or-revoke-others": {
-    "tool_name": "Bash",
-    "tool_input": {
-      "command": "osc rq accept --or-revoke -m 'ok' 1390002"
     },
     "cwd": "@PLAIN@"
   },
@@ -10663,41 +6550,6 @@
     },
     "cwd": "@HOME@/.local/state"
   },
-  "comment-merge-ok-split": {
-    "tool_name": "Bash",
-    "tool_input": {
-      "command": "tea comment 7 --login src.opensuse.org --repo AI/mistral-vibe merge ok"
-    },
-    "cwd": "@PLAIN@"
-  },
-  "comment-group-split": {
-    "tool_name": "Bash",
-    "tool_input": {
-      "command": "tea comment 7 --login src.opensuse.org --repo AI/mistral-vibe @qa-team : approve"
-    },
-    "cwd": "@PLAIN@"
-  },
-  "tea-approve-split": {
-    "tool_name": "Bash",
-    "tool_input": {
-      "command": "tea pulls approve 2 --login src.opensuse.org --repo perl/perl-Foo merge ok"
-    },
-    "cwd": "@PLAIN@"
-  },
-  "comment-merge-ok-clause": {
-    "tool_name": "Bash",
-    "tool_input": {
-      "command": "tea comment 7 --login src.opensuse.org --repo AI/mistral-vibe 'LGTM, merge ok'"
-    },
-    "cwd": "@PLAIN@"
-  },
-  "comment-group-human": {
-    "tool_name": "Bash",
-    "tool_input": {
-      "command": "tea comment 7 --login src.opensuse.org --repo AI/mistral-vibe '@alice approved the same change in sr#1234, so this follows.'"
-    },
-    "cwd": "@PLAIN@"
-  },
   "comment-git-obs-space": {
     "tool_name": "Bash",
     "tool_input": {
@@ -10726,20 +6578,6 @@
     },
     "cwd": "@PLAIN@"
   },
-  "pr-close-others-tea-api": {
-    "tool_name": "Bash",
-    "tool_input": {
-      "command": "tea api -X PATCH repos/perl/perl-Foo/pulls/2 -d '{\"state\": \"closed\"}'"
-    },
-    "cwd": "@PLAIN@"
-  },
-  "pr-close-own": {
-    "tool_name": "Bash",
-    "tool_input": {
-      "command": "tea pulls close 7 --login src.opensuse.org --repo AI/mistral-vibe"
-    },
-    "cwd": "@PLAIN@"
-  },
   "pr-close-own-git-obs": {
     "tool_name": "Bash",
     "tool_input": {
@@ -10747,80 +6585,10 @@
     },
     "cwd": "@PLAIN@"
   },
-  "mr-s-others": {
-    "tool_name": "Bash",
-    "tool_input": {
-      "command": "osc mr -s 1390002 -m 'x' devel:tools tesseract-ocr"
-    },
-    "cwd": "@PLAIN@"
-  },
-  "revoke-api-body": {
-    "tool_name": "Bash",
-    "tool_input": {
-      "command": "osc api -X POST /request/1390002 -d 'cmd=changestate&newstate=revoked'"
-    },
-    "cwd": "@PLAIN@"
-  },
-  "revoke-api-semicolon": {
-    "tool_name": "Bash",
-    "tool_input": {
-      "command": "osc api -X POST '/request/1390002?cmd=changestate;newstate=revoked'"
-    },
-    "cwd": "@PLAIN@"
-  },
-  "accept-api-body": {
-    "tool_name": "Bash",
-    "tool_input": {
-      "command": "osc api -X POST /request/1390007 -d 'cmd=changestate&newstate=accepted'"
-    },
-    "cwd": "@PLAIN@"
-  },
-  "decline-api-body": {
-    "tool_name": "Bash",
-    "tool_input": {
-      "command": "osc api -X POST /request/1390001 -d 'cmd=changestate&newstate=declined'"
-    },
-    "cwd": "@PLAIN@"
-  },
-  "tea-issue-close-others": {
-    "tool_name": "Bash",
-    "tool_input": {
-      "command": "tea issues close 2 --login src.opensuse.org --repo perl/perl-Foo"
-    },
-    "cwd": "@PLAIN@"
-  },
-  "tea-i-close-others": {
-    "tool_name": "Bash",
-    "tool_input": {
-      "command": "tea i close 2 --login src.opensuse.org --repo perl/perl-Foo"
-    },
-    "cwd": "@PLAIN@"
-  },
-  "tea-issue-edit-others": {
-    "tool_name": "Bash",
-    "tool_input": {
-      "command": "tea issue edit 2 --login src.opensuse.org --repo perl/perl-Foo --title x"
-    },
-    "cwd": "@PLAIN@"
-  },
-  "tea-pr-reopen-others": {
-    "tool_name": "Bash",
-    "tool_input": {
-      "command": "tea pulls reopen 2 --login src.opensuse.org --repo perl/perl-Foo"
-    },
-    "cwd": "@PLAIN@"
-  },
   "gitobs-pr-reopen-others": {
     "tool_name": "Bash",
     "tool_input": {
       "command": "git-obs pr reopen perl/perl-Foo#2"
-    },
-    "cwd": "@PLAIN@"
-  },
-  "tea-issue-close-own": {
-    "tool_name": "Bash",
-    "tool_input": {
-      "command": "tea issues close 7 --login src.opensuse.org --repo AI/mistral-vibe"
     },
     "cwd": "@PLAIN@"
   },
@@ -10859,133 +6627,12 @@
     },
     "cwd": "@PLAIN@"
   },
-  "osc-state-ls-then-build": {
-    "tool_name": "Bash",
-    "tool_input": {
-      "command": "ls -la ~/.local/state/osc/ ; osc build --noservice"
-    },
-    "cwd": "@OSC@/devel/x"
-  },
   "watch-state-then-make": {
     "tool_name": "Bash",
     "tool_input": {
       "command": "cat ~/.local/state/osc-submission-watch/state.json; make -C /var/tmp/build"
     },
     "cwd": "@PLAIN@"
-  },
-  "comment-merge-ok-colon": {
-    "tool_name": "Bash",
-    "tool_input": {
-      "command": "tea comment 7 --login src.opensuse.org --repo AI/mistral-vibe 'Note: merge ok is what the bot reads, so I left it out.'"
-    },
-    "cwd": "@PLAIN@"
-  },
-  "comment-merge-ok-numbered": {
-    "tool_name": "Bash",
-    "tool_input": {
-      "command": "tea comment 7 --login src.opensuse.org --repo AI/mistral-vibe '1. merge ok'"
-    },
-    "cwd": "@PLAIN@"
-  },
-  "accept-others-unreviewed": {
-    "tool_name": "Bash",
-    "tool_input": {
-      "command": "osc rq accept -m 'ok' 1391011"
-    },
-    "cwd": "@PLAIN@"
-  },
-  "accept-pass": {
-    "tool_name": "Bash",
-    "tool_input": {
-      "command": "osc rq accept -m 'ok' 1391001"
-    },
-    "cwd": "@PLAIN@"
-  },
-  "accept-fixable": {
-    "tool_name": "Bash",
-    "tool_input": {
-      "command": "osc rq accept -m 'ok' 1391002"
-    },
-    "cwd": "@PLAIN@"
-  },
-  "accept-block": {
-    "tool_name": "Bash",
-    "tool_input": {
-      "command": "osc rq accept -m 'ok' 1391003"
-    },
-    "cwd": "@PLAIN@"
-  },
-  "accept-files-moved": {
-    "tool_name": "Bash",
-    "tool_input": {
-      "command": "osc rq accept -m 'ok' 1391004"
-    },
-    "cwd": "@PLAIN@"
-  },
-  "accept-target-moved": {
-    "tool_name": "Bash",
-    "tool_input": {
-      "command": "osc rq accept -m 'ok' 1391005"
-    },
-    "cwd": "@PLAIN@"
-  },
-  "accept-no-rev": {
-    "tool_name": "Bash",
-    "tool_input": {
-      "command": "osc rq accept -m 'ok' 1391006"
-    },
-    "cwd": "@PLAIN@"
-  },
-  "accept-link-rev": {
-    "tool_name": "Bash",
-    "tool_input": {
-      "command": "osc rq accept -m 'ok' 1391007"
-    },
-    "cwd": "@PLAIN@"
-  },
-  "accept-multi-action": {
-    "tool_name": "Bash",
-    "tool_input": {
-      "command": "osc rq accept -m 'ok' 1391008"
-    },
-    "cwd": "@PLAIN@"
-  },
-  "accept-options": {
-    "tool_name": "Bash",
-    "tool_input": {
-      "command": "osc rq accept -m 'ok' 1391009"
-    },
-    "cwd": "@PLAIN@"
-  },
-  "accept-home-target": {
-    "tool_name": "Bash",
-    "tool_input": {
-      "command": "osc rq accept -m 'ok' 1391010"
-    },
-    "cwd": "@PLAIN@"
-  },
-  "accept-api-pass": {
-    "tool_name": "Bash",
-    "tool_input": {
-      "command": "osc api -X POST '/request/1391001?cmd=changestate&newstate=accepted'"
-    },
-    "cwd": "@PLAIN@"
-  },
-  "accept-review-accept-pass": {
-    "tool_name": "Bash",
-    "tool_input": {
-      "command": "osc review accept -m ok 1391001"
-    },
-    "cwd": "@PLAIN@"
-  },
-  "accept-from-reviewer-agent": {
-    "tool_name": "Bash",
-    "tool_input": {
-      "command": "osc rq accept -m 'ok' 1391001"
-    },
-    "cwd": "@PLAIN@",
-    "agent_id": "a77e",
-    "agent_type": "changes-review"
   },
   "approve-git-obs-pass": {
     "tool_name": "Bash",
@@ -11050,13 +6697,6 @@
     },
     "cwd": "@PLAIN@"
   },
-  "approve-tea-asks": {
-    "tool_name": "Bash",
-    "tool_input": {
-      "command": "tea pulls approve 5 --repo incorg/incgit"
-    },
-    "cwd": "@PLAIN@"
-  },
   "approve-from-reviewer-agent": {
     "tool_name": "Bash",
     "tool_input": {
@@ -11065,71 +6705,6 @@
     "cwd": "@PLAIN@",
     "agent_id": "a77e",
     "agent_type": "incoming-review"
-  },
-  "comment-foreign-stamped": {
-    "tool_name": "Bash",
-    "tool_input": {
-      "command": "osc comment create -c 'Thanks, the update looks good.' request 1391001"
-    },
-    "cwd": "@PLAIN@"
-  },
-  "comment-foreign-unstamped": {
-    "tool_name": "Bash",
-    "tool_input": {
-      "command": "osc comment create -c 'Thanks.' request 1391011"
-    },
-    "cwd": "@PLAIN@"
-  },
-  "comment-foreign-other-text": {
-    "tool_name": "Bash",
-    "tool_input": {
-      "command": "osc comment create -c 'Looks fine.' request 1391001"
-    },
-    "cwd": "@PLAIN@"
-  },
-  "comment-tea-foreign-stamped": {
-    "tool_name": "Bash",
-    "tool_input": {
-      "command": "tea comment 5 --login src.opensuse.org --repo incorg/incgit 'Thanks, applied.'"
-    },
-    "cwd": "@PLAIN@"
-  },
-  "comment-tea-foreign-other-text": {
-    "tool_name": "Bash",
-    "tool_input": {
-      "command": "tea comment 5 --login src.opensuse.org --repo incorg/incgit 'Thanks!'"
-    },
-    "cwd": "@PLAIN@"
-  },
-  "comment-from-reviewer-agent": {
-    "tool_name": "Bash",
-    "tool_input": {
-      "command": "osc comment create -c 'Thanks, the update looks good.' request 1391001"
-    },
-    "cwd": "@PLAIN@",
-    "agent_id": "a77e",
-    "agent_type": "incoming-review"
-  },
-  "forward-fixable-pending": {
-    "tool_name": "Bash",
-    "tool_input": {
-      "command": "osc sr devel:inc incheld openSUSE:Factory -m 'Update incheld to 2.0: fixes.'"
-    },
-    "cwd": "@PLAIN@"
-  },
-  "forward-after-followup": {
-    "tool_name": "Bash",
-    "tool_input": {
-      "command": "osc sr devel:inc incdone openSUSE:Factory -m 'Update incdone to 2.0: fixes.'"
-    },
-    "cwd": "@PLAIN@"
-  },
-  "forward-fixable-pending-git": {
-    "tool_name": "Bash",
-    "tool_input": {
-      "command": "osc sr devel:incgit incgit openSUSE:Factory -m 'Update incgit to 2.0: fixes.'"
-    },
-    "cwd": "@PLAIN@"
   },
   "incoming-record-main": {
     "tool_name": "Bash",
@@ -11215,31 +6790,6 @@
     "tool_name": "Bash",
     "tool_input": {
       "command": "quilt setup incpass.spec"
-    },
-    "cwd": "@PLAIN@",
-    "agent_id": "a77e",
-    "agent_type": "incoming-review"
-  },
-  "reviewer-osc-build": {
-    "tool_name": "Bash",
-    "tool_input": {
-      "command": "osc build openSUSE_Tumbleweed aarch64"
-    },
-    "cwd": "@PLAIN@",
-    "agent_id": "a77e",
-    "agent_type": "incoming-review"
-  },
-  "reviewer-osc-build-main": {
-    "tool_name": "Bash",
-    "tool_input": {
-      "command": "osc build openSUSE_Tumbleweed aarch64"
-    },
-    "cwd": "@PLAIN@"
-  },
-  "reviewer-osc-service": {
-    "tool_name": "Bash",
-    "tool_input": {
-      "command": "osc service runall"
     },
     "cwd": "@PLAIN@",
     "agent_id": "a77e",
@@ -11408,42 +6958,6 @@
     "agent_id": "a77f",
     "agent_type": "incoming-review"
   },
-  "reviewer-osc-co-s": {
-    "tool_name": "Bash",
-    "tool_input": {
-      "command": "osc co -s devel:inc incpass"
-    },
-    "cwd": "@PLAIN@",
-    "agent_id": "a77f",
-    "agent_type": "incoming-review"
-  },
-  "reviewer-osc-co-cluster": {
-    "tool_name": "Bash",
-    "tool_input": {
-      "command": "osc co -cs devel:inc incpass"
-    },
-    "cwd": "@PLAIN@",
-    "agent_id": "a77f",
-    "agent_type": "incoming-review"
-  },
-  "reviewer-osc-up-long": {
-    "tool_name": "Bash",
-    "tool_input": {
-      "command": "osc up --source-service"
-    },
-    "cwd": "@PLAIN@",
-    "agent_id": "a77f",
-    "agent_type": "incoming-review"
-  },
-  "reviewer-osc-co-plain": {
-    "tool_name": "Bash",
-    "tool_input": {
-      "command": "osc co devel:inc incpass"
-    },
-    "cwd": "@PLAIN@",
-    "agent_id": "a77f",
-    "agent_type": "incoming-review"
-  },
   "reviewer-bash-opts": {
     "tool_name": "Bash",
     "tool_input": {
@@ -11480,42 +6994,6 @@
     "agent_id": "a77f",
     "agent_type": "incoming-review"
   },
-  "reviewer-revoke": {
-    "tool_name": "Bash",
-    "tool_input": {
-      "command": "osc rq revoke -m 'x' 1391011"
-    },
-    "cwd": "@PLAIN@",
-    "agent_id": "a77f",
-    "agent_type": "incoming-review"
-  },
-  "reviewer-supersede": {
-    "tool_name": "Bash",
-    "tool_input": {
-      "command": "osc rq supersede -m 'x' 1391011 1391012"
-    },
-    "cwd": "@PLAIN@",
-    "agent_id": "a77f",
-    "agent_type": "changes-review"
-  },
-  "reviewer-decline": {
-    "tool_name": "Bash",
-    "tool_input": {
-      "command": "osc rq decline -m 'no' 1391011"
-    },
-    "cwd": "@PLAIN@",
-    "agent_id": "a77f",
-    "agent_type": "incoming-review"
-  },
-  "reviewer-tea-close": {
-    "tool_name": "Bash",
-    "tool_input": {
-      "command": "tea pulls close 5 --repo incorg/incgit"
-    },
-    "cwd": "@PLAIN@",
-    "agent_id": "a77f",
-    "agent_type": "changes-review"
-  },
   "reviewer-git-obs-close": {
     "tool_name": "Bash",
     "tool_input": {
@@ -11524,85 +7002,6 @@
     "cwd": "@PLAIN@",
     "agent_id": "a77f",
     "agent_type": "incoming-review"
-  },
-  "reviewer-api-revoke": {
-    "tool_name": "Bash",
-    "tool_input": {
-      "command": "osc api -X POST '/request/1391011?cmd=changestate&newstate=revoked'"
-    },
-    "cwd": "@PLAIN@",
-    "agent_id": "a77f",
-    "agent_type": "incoming-review"
-  },
-  "accept-link-rev-moved": {
-    "tool_name": "Bash",
-    "tool_input": {
-      "command": "osc rq accept -m 'ok' 1391015"
-    },
-    "cwd": "@PLAIN@"
-  },
-  "accept-link-pinned": {
-    "tool_name": "Bash",
-    "tool_input": {
-      "command": "osc rq accept -m 'ok' 1391016"
-    },
-    "cwd": "@PLAIN@"
-  },
-  "accept-link-target-rev": {
-    "tool_name": "Bash",
-    "tool_input": {
-      "command": "osc rq accept -m 'ok' 1391020"
-    },
-    "cwd": "@PLAIN@"
-  },
-  "accept-link-target-moved": {
-    "tool_name": "Bash",
-    "tool_input": {
-      "command": "osc rq accept -m 'ok' 1391021"
-    },
-    "cwd": "@PLAIN@"
-  },
-  "accept-link-target-stale": {
-    "tool_name": "Bash",
-    "tool_input": {
-      "command": "osc rq accept -m 'ok' 1391022"
-    },
-    "cwd": "@PLAIN@"
-  },
-  "accept-red-build": {
-    "tool_name": "Bash",
-    "tool_input": {
-      "command": "osc rq accept -m 'ok' 1391019"
-    },
-    "cwd": "@PLAIN@"
-  },
-  "accept-review-factory": {
-    "tool_name": "Bash",
-    "tool_input": {
-      "command": "osc review accept -m 'ok' 1391014"
-    },
-    "cwd": "@PLAIN@"
-  },
-  "accept-api-review-factory": {
-    "tool_name": "Bash",
-    "tool_input": {
-      "command": "osc api -X POST '/request/1391014?cmd=changereviewstate&newstate=accepted&by_user=tester'"
-    },
-    "cwd": "@PLAIN@"
-  },
-  "forward-hold-no-scmsync": {
-    "tool_name": "Bash",
-    "tool_input": {
-      "command": "osc sr devel:inc incobs openSUSE:Factory -m 'Update incobs to 2.0: fixes.'"
-    },
-    "cwd": "@PLAIN@"
-  },
-  "forward-hold-other-org": {
-    "tool_name": "Bash",
-    "tool_input": {
-      "command": "osc sr devel:incgit incmis openSUSE:Factory -m 'Update incmis to 2.0: fixes.'"
-    },
-    "cwd": "@PLAIN@"
   },
   "cred-opencode-service": {
     "tool_name": "Bash",
@@ -11802,13 +7201,6 @@
     "tool_name": "Bash",
     "tool_input": {
       "command": "cp /var/tmp/x.md ~/.claude/CLAUDE.md"
-    },
-    "cwd": "@PLAIN@"
-  },
-  "accept-key12": {
-    "tool_name": "Bash",
-    "tool_input": {
-      "command": "osc rq accept -m 'ok' 1391018"
     },
     "cwd": "@PLAIN@"
   },
@@ -12073,62 +7465,6 @@
     },
     "cwd": "@PLAIN@"
   },
-  "comment-tea-file-stamped": {
-    "tool_name": "Bash",
-    "tool_input": {
-      "command": "tea comment 12 --login src.opensuse.org --repo incorg/incgit \"$(cat comment-12.txt)\""
-    },
-    "cwd": "@WORK@"
-  },
-  "comment-tea-file-other-text": {
-    "tool_name": "Bash",
-    "tool_input": {
-      "command": "tea comment 12 --login src.opensuse.org --repo incorg/incgit \"$(cat comment-other.txt)\""
-    },
-    "cwd": "@WORK@"
-  },
-  "comment-tea-file-written": {
-    "tool_name": "Bash",
-    "tool_input": {
-      "command": "printf '%s\\n' 'Thanks, applied.' > comment-12.txt; tea comment 12 --login src.opensuse.org --repo incorg/incgit \"$(cat comment-12.txt)\""
-    },
-    "cwd": "@WORK@"
-  },
-  "comment-tea-file-two-subs": {
-    "tool_name": "Bash",
-    "tool_input": {
-      "command": "tea comment 12 --login src.opensuse.org --repo incorg/incgit \"$(cat comment-12.txt)\" \"$(cat comment-other.txt)\""
-    },
-    "cwd": "@WORK@"
-  },
-  "comment-tea-file-unquoted": {
-    "tool_name": "Bash",
-    "tool_input": {
-      "command": "tea comment 12 --login src.opensuse.org --repo incorg/incgit \"\"$(cat comment-12.txt)\"\""
-    },
-    "cwd": "@WORK@"
-  },
-  "forward-fixable-in-factory": {
-    "tool_name": "Bash",
-    "tool_input": {
-      "command": "osc sr devel:inc incinfac openSUSE:Factory -m 'Update incinfac to 2.0: fixes.'"
-    },
-    "cwd": "@PLAIN@"
-  },
-  "forward-fixable-factory-err": {
-    "tool_name": "Bash",
-    "tool_input": {
-      "command": "osc sr devel:inc incfacerr openSUSE:Factory -m 'Update incfacerr to 2.0: fixes.'"
-    },
-    "cwd": "@PLAIN@"
-  },
-  "forward-fixable-in-factory-git": {
-    "tool_name": "Bash",
-    "tool_input": {
-      "command": "osc sr devel:incgit incgitfac openSUSE:Factory -m 'Update incgitfac to 2.0: fixes.'"
-    },
-    "cwd": "@PLAIN@"
-  },
   "state-git-dir-init": {
     "tool_name": "Bash",
     "tool_input": {
@@ -12163,24 +7499,6 @@
       "command": "git -C @CLONE@ bundle create @LINKS@/state/b.bundle HEAD"
     },
     "cwd": "@PLAIN@"
-  },
-  "reviewer-osc-ci": {
-    "tool_name": "Bash",
-    "tool_input": {
-      "command": "osc ci -m 'Update incpass'"
-    },
-    "cwd": "@OSC@/devel/x",
-    "agent_id": "a790",
-    "agent_type": "incoming-review"
-  },
-  "reviewer-osc-commit": {
-    "tool_name": "Bash",
-    "tool_input": {
-      "command": "osc commit -m 'Update incpass'"
-    },
-    "cwd": "@OSC@/devel/x",
-    "agent_id": "a790",
-    "agent_type": "incoming-review"
   },
   "reviewer-path-prefix": {
     "tool_name": "Bash",
@@ -12236,34 +7554,6 @@
       "command": "GIT_INDEX_FILE=@LINKS@/state/idx git -C @CLONE@ read-tree HEAD"
     },
     "cwd": "@PLAIN@"
-  },
-  "comment-tea-file-proc-cwd": {
-    "tool_name": "Bash",
-    "tool_input": {
-      "command": "tea comment 12 --login src.opensuse.org --repo incorg/incgit \"$(cat /proc/self/cwd/comment-12.txt)\""
-    },
-    "cwd": "@WORK@/evil"
-  },
-  "comment-tea-file-proc-link": {
-    "tool_name": "Bash",
-    "tool_input": {
-      "command": "tea comment 12 --login src.opensuse.org --repo incorg/incgit \"$(cat c.txt)\""
-    },
-    "cwd": "@WORK@/evil"
-  },
-  "comment-osc-file-proc-cwd": {
-    "tool_name": "Bash",
-    "tool_input": {
-      "command": "osc comment create -c \"$(cat /proc/self/cwd/c1.txt)\" request 1391001"
-    },
-    "cwd": "@WORK@/evil"
-  },
-  "comment-osc-file-stamped": {
-    "tool_name": "Bash",
-    "tool_input": {
-      "command": "osc comment create -c \"$(cat c1.txt)\" request 1391001"
-    },
-    "cwd": "@WORK@"
   },
   "approve-git-obs-sha256": {
     "tool_name": "Bash",
@@ -12470,20 +7760,6 @@
       "command": "export P{ATH,X}=bin; ls /var/tmp"
     },
     "cwd": "@PLAIN@"
-  },
-  "comment-tea-file-dotdot": {
-    "tool_name": "Bash",
-    "tool_input": {
-      "command": "tea comment 12 --login src.opensuse.org --repo incorg/incgit \"$(cat ../comment-12.txt)\""
-    },
-    "cwd": "@WORK@/lnk"
-  },
-  "comment-osc-file-dotdot": {
-    "tool_name": "Bash",
-    "tool_input": {
-      "command": "osc comment create -c \"$(cat ../c1.txt)\" request 1391001"
-    },
-    "cwd": "@WORK@/lnk"
   },
   "reviewer-arith-paren": {
     "tool_name": "Bash",
@@ -13705,41 +8981,6 @@
     },
     "cwd": "@PLAIN@"
   },
-  "tea-pulls-state-open": {
-    "tool_name": "Bash",
-    "tool_input": {
-      "command": "tea pulls --login NAME --state open 2>&1 | head -40 || geectl --format json pull-request search --backend gitea --state open 2>&1 | head -40"
-    },
-    "cwd": "@PLAIN@"
-  },
-  "tea-pulls-state-eq": {
-    "tool_name": "Bash",
-    "tool_input": {
-      "command": "tea pulls --login src.opensuse.org --state=open"
-    },
-    "cwd": "@PLAIN@"
-  },
-  "tea-pulls-list-state": {
-    "tool_name": "Bash",
-    "tool_input": {
-      "command": "tea pulls list --login src.opensuse.org --repo perl/perl-Foo --state closed"
-    },
-    "cwd": "@PLAIN@"
-  },
-  "tea-pulls-state-then-reopen": {
-    "tool_name": "Bash",
-    "tool_input": {
-      "command": "tea pulls --state open reopen 2 --login src.opensuse.org --repo perl/perl-Foo"
-    },
-    "cwd": "@PLAIN@"
-  },
-  "tea-pr-open-others": {
-    "tool_name": "Bash",
-    "tool_input": {
-      "command": "tea pulls open 2 --login src.opensuse.org --repo perl/perl-Foo"
-    },
-    "cwd": "@PLAIN@"
-  },
   "geectl-accept-cleanup-1": {
     "tool_name": "Bash",
     "tool_input": {
@@ -14029,13 +9270,6 @@
     },
     "cwd": "@OWN@/ok"
   },
-  "own-merge-tea": {
-    "tool_name": "Bash",
-    "tool_input": {
-      "command": "tea pulls merge --repo incorg/ownmrg --style merge 21"
-    },
-    "cwd": "@OWN@/ok"
-  },
   "own-merge-git-obs": {
     "tool_name": "Bash",
     "tool_input": {
@@ -14063,20 +9297,6 @@
       "command": "git-obs pr merge incorg/ownmrg#21"
     },
     "cwd": "@OWN@/ok"
-  },
-  "own-merge-tea-no-repo": {
-    "tool_name": "Bash",
-    "tool_input": {
-      "command": "tea pulls merge 21"
-    },
-    "cwd": "@OWN@/ok"
-  },
-  "own-merge-tea-path-repo": {
-    "tool_name": "Bash",
-    "tool_input": {
-      "command": "tea pulls merge --repo incorg/ownmrg 21"
-    },
-    "cwd": "@OWN@"
   },
   "own-merge-pool": {
     "tool_name": "Bash",
@@ -14197,49 +9417,6 @@
     },
     "cwd": "@OWN@/ok"
   },
-  "tea-edit-pool-own": {
-    "tool_name": "Bash",
-    "tool_input": {
-      "command": "tea pulls edit --login src.opensuse.org --repo pool/ownpool --title \"Update to 2.0\" 4"
-    },
-    "cwd": "@PLAIN@"
-  },
-  "tea-edit-pool-others": {
-    "tool_name": "Bash",
-    "tool_input": {
-      "command": "tea pulls edit --login src.opensuse.org --repo pool/dlib --description \"Update to 2.0\" 9"
-    },
-    "cwd": "@PLAIN@"
-  },
-  "tea-edit-pool-alias": {
-    "tool_name": "Bash",
-    "tool_input": {
-      "command": "tea pr e -r pool/ownpool -t \"Update to 2.0\" 4"
-    },
-    "cwd": "@PLAIN@"
-  },
-  "tea-edit-pool-clone": {
-    "tool_name": "Bash",
-    "tool_input": {
-      "command": "tea pulls edit --title \"Update to 2.0\" 3"
-    },
-    "cwd": "@CLONE@"
-  },
-  "tea-edit-own-devel": {
-    "tool_name": "Bash",
-    "tool_input": {
-      "command": "tea pulls edit --login src.opensuse.org --repo incorg/incgit --description \"Update to 2.0\" 6"
-    },
-    "cwd": "@PLAIN@"
-  },
-  "write-script-tea-edit-pool": {
-    "tool_name": "Write",
-    "tool_input": {
-      "file_path": "@WORK@/edit-pr.sh",
-      "content": "tea pulls edit --repo pool/ownpool --title t 4\n"
-    },
-    "cwd": "@PLAIN@"
-  },
   "prog-python-tea-edit-pool": {
     "tool_name": "Bash",
     "tool_input": {
@@ -14254,59 +9431,10 @@
     },
     "cwd": "@PLAIN@"
   },
-  "tea-create-dry-run-eq": {
-    "tool_name": "Bash",
-    "tool_input": {
-      "command": "tea pr c --repo incorg/incgit --title \"Update to 2.0\" --dry-run=true"
-    },
-    "cwd": "@PLAIN@"
-  },
-  "tea-create-bare": {
-    "tool_name": "Bash",
-    "tool_input": {
-      "command": "tea pulls create"
-    },
-    "cwd": "@OTHER@"
-  },
-  "tea-issue-create-bare": {
-    "tool_name": "Bash",
-    "tool_input": {
-      "command": "tea issues create < /dev/null"
-    },
-    "cwd": "@OTHER@"
-  },
   "tea-create-full": {
     "tool_name": "Bash",
     "tool_input": {
       "command": "tea pulls create --login src.opensuse.org --repo incorg/incgit --head tester:update --base main --title \"Update to 2.0\" --description \"Update to 2.0\" < /dev/null"
-    },
-    "cwd": "@PLAIN@"
-  },
-  "tea-create-short-forms": {
-    "tool_name": "Bash",
-    "tool_input": {
-      "command": "tea pr c --l=src.opensuse.org -r incorg/incgit -t \"Update to 2.0\" -d \"Update to 2.0\" -head tester:update -b main < /dev/null"
-    },
-    "cwd": "@PLAIN@"
-  },
-  "tea-edit-unknown": {
-    "tool_name": "Bash",
-    "tool_input": {
-      "command": "tea pulls edit --login src.opensuse.org --repo incorg/incgit --body \"Update to 2.0\" 6"
-    },
-    "cwd": "@PLAIN@"
-  },
-  "tea-merge-unknown": {
-    "tool_name": "Bash",
-    "tool_input": {
-      "command": "tea pulls merge --repo incorg/ownmrg --now 21"
-    },
-    "cwd": "@OWN@/ok"
-  },
-  "tea-review-interactive": {
-    "tool_name": "Bash",
-    "tool_input": {
-      "command": "tea pulls review --login src.opensuse.org --repo incorg/incgit 6"
     },
     "cwd": "@PLAIN@"
   },
@@ -14640,20 +9768,6 @@
     },
     "cwd": "@OWN@/ok"
   },
-  "own-merge-tea-login": {
-    "tool_name": "Bash",
-    "tool_input": {
-      "command": "tea pulls merge --login other --repo incorg/ownmrg 21"
-    },
-    "cwd": "@OWN@/ok"
-  },
-  "own-merge-tea-remote": {
-    "tool_name": "Bash",
-    "tool_input": {
-      "command": "tea pulls merge --repo incorg/ownmrg -R origin 21"
-    },
-    "cwd": "@OWN@/ok"
-  },
   "own-merge-git-obs-login": {
     "tool_name": "Bash",
     "tool_input": {
@@ -14695,55 +9809,6 @@
       "command": "geectl pull-request merge gitea:incorg/ownmrg#37 --no-forward --live"
     },
     "cwd": "@OWN@/paged"
-  },
-  "tea-create-r-eq": {
-    "tool_name": "Bash",
-    "tool_input": {
-      "command": "tea pr c --r=pool/x --title t --description d --base main --head u:b"
-    },
-    "cwd": "@OTHER@"
-  },
-  "tea-create-r-space": {
-    "tool_name": "Bash",
-    "tool_input": {
-      "command": "tea pr c --r pool/x --title t --description d --base main --head u:b"
-    },
-    "cwd": "@OTHER@"
-  },
-  "tea-create-r-before-verb": {
-    "tool_name": "Bash",
-    "tool_input": {
-      "command": "tea pr --r=pool/x c --title t --description d --base main --head u:b"
-    },
-    "cwd": "@OTHER@"
-  },
-  "tea-create-r-agit": {
-    "tool_name": "Bash",
-    "tool_input": {
-      "command": "tea pr create --r=pool/x --title t --description d --base main --head u:b --agit"
-    },
-    "cwd": "@OTHER@"
-  },
-  "tea-create-repo-one-dash-eq": {
-    "tool_name": "Bash",
-    "tool_input": {
-      "command": "tea pr c -repo=pool/x --title t --description d --base main --head u:b"
-    },
-    "cwd": "@OTHER@"
-  },
-  "tea-edit-r-eq": {
-    "tool_name": "Bash",
-    "tool_input": {
-      "command": "tea pr e --r=pool/x --title t 4"
-    },
-    "cwd": "@OTHER@"
-  },
-  "tea-edit-r-space-last": {
-    "tool_name": "Bash",
-    "tool_input": {
-      "command": "tea pr e --title t --r pool/x 4"
-    },
-    "cwd": "@OTHER@"
   },
   "prog-python-tea-create-r": {
     "tool_name": "Bash",
@@ -14903,6 +9968,231 @@
     "tool_name": "Bash",
     "tool_input": {
       "command": "python3 @HOME@/.claude/skills/suse-qe-update-validation/scripts/prose.py"
+    },
+    "cwd": "@PLAIN@"
+  },
+  "retired-tea-issues-list": {
+    "tool_name": "Bash",
+    "tool_input": {
+      "command": "tea issues list"
+    },
+    "cwd": "@PLAIN@"
+  },
+  "retired-tea-pr-create-devel": {
+    "tool_name": "Bash",
+    "tool_input": {
+      "command": "tea pr c --repo devel/x --title 'Update to 1.2' --description 'Update to 1.2' --head someone:b --base main < /dev/null"
+    },
+    "cwd": "@PLAIN@"
+  },
+  "retired-tea-version": {
+    "tool_name": "Bash",
+    "tool_input": {
+      "command": "tea --version"
+    },
+    "cwd": "@PLAIN@"
+  },
+  "retired-tea-help": {
+    "tool_name": "Bash",
+    "tool_input": {
+      "command": "tea pulls --help"
+    },
+    "cwd": "@PLAIN@"
+  },
+  "retired-tea-bare": {
+    "tool_name": "Bash",
+    "tool_input": {
+      "command": "tea"
+    },
+    "cwd": "@PLAIN@"
+  },
+  "retired-tea-path": {
+    "tool_name": "Bash",
+    "tool_input": {
+      "command": "/usr/bin/tea pulls list --repo AI/x"
+    },
+    "cwd": "@PLAIN@"
+  },
+  "retired-tea-compound": {
+    "tool_name": "Bash",
+    "tool_input": {
+      "command": "ls && tea repos ls"
+    },
+    "cwd": "@PLAIN@"
+  },
+  "retired-tea-env": {
+    "tool_name": "Bash",
+    "tool_input": {
+      "command": "env NO_COLOR=1 tea whoami"
+    },
+    "cwd": "@PLAIN@"
+  },
+  "retired-tea-timeout": {
+    "tool_name": "Bash",
+    "tool_input": {
+      "command": "timeout 30 tea logins list"
+    },
+    "cwd": "@PLAIN@"
+  },
+  "retired-tea-xargs": {
+    "tool_name": "Bash",
+    "tool_input": {
+      "command": "echo 3 | xargs tea pr view"
+    },
+    "cwd": "@PLAIN@"
+  },
+  "retired-tea-sudo": {
+    "tool_name": "Bash",
+    "tool_input": {
+      "command": "sudo tea api /user"
+    },
+    "cwd": "@PLAIN@"
+  },
+  "retired-tea-bash-c": {
+    "tool_name": "Bash",
+    "tool_input": {
+      "command": "bash -c 'tea issues list'"
+    },
+    "cwd": "@PLAIN@"
+  },
+  "retired-tea-subst": {
+    "tool_name": "Bash",
+    "tool_input": {
+      "command": "n=$(tea pr list --output simple | wc -l)"
+    },
+    "cwd": "@PLAIN@"
+  },
+  "retired-tea-var": {
+    "tool_name": "Bash",
+    "tool_input": {
+      "command": "T=tea; $T pr list"
+    },
+    "cwd": "@PLAIN@"
+  },
+  "retired-tea-var-unknown": {
+    "tool_name": "Bash",
+    "tool_input": {
+      "command": "$TEA_BIN pr list"
+    },
+    "cwd": "@PLAIN@"
+  },
+  "retired-tea-python-list": {
+    "tool_name": "Bash",
+    "tool_input": {
+      "command": "python3 -c 'import subprocess; subprocess.run([\"tea\", \"pulls\", \"list\"])'"
+    },
+    "cwd": "@PLAIN@"
+  },
+  "retired-tea-python-lines": {
+    "tool_name": "Bash",
+    "tool_input": {
+      "command": "python3 - <<'PY'\nimport subprocess\nsubprocess.run([\n    'tea',\n    'pr',\n    'list',\n])\nPY"
+    },
+    "cwd": "@PLAIN@"
+  },
+  "retired-tea-os-system": {
+    "tool_name": "Bash",
+    "tool_input": {
+      "command": "python3 -c 'import os; os.system(\"tea --version\")'"
+    },
+    "cwd": "@PLAIN@"
+  },
+  "retired-tea-write-script": {
+    "tool_name": "Write",
+    "tool_input": {
+      "file_path": "@WORK@/list-prs.sh",
+      "content": "#!/bin/bash\ntea pulls list --repo AI/x\n"
+    },
+    "cwd": "@PLAIN@"
+  },
+  "retired-osc-plain": {
+    "tool_name": "Bash",
+    "tool_input": {
+      "command": "osc ls home:tester"
+    },
+    "cwd": "@PLAIN@"
+  },
+  "retired-osc-apiurl": {
+    "tool_name": "Bash",
+    "tool_input": {
+      "command": "osc -A https://api.suse.de ls SUSE:Maintenance:1"
+    },
+    "cwd": "@PLAIN@"
+  },
+  "retired-osc-help": {
+    "tool_name": "Bash",
+    "tool_input": {
+      "command": "osc help"
+    },
+    "cwd": "@PLAIN@"
+  },
+  "retired-osc-bare": {
+    "tool_name": "Bash",
+    "tool_input": {
+      "command": "osc"
+    },
+    "cwd": "@PLAIN@"
+  },
+  "retired-osc-version": {
+    "tool_name": "Bash",
+    "tool_input": {
+      "command": "osc --version"
+    },
+    "cwd": "@PLAIN@"
+  },
+  "retired-osc-python-m": {
+    "tool_name": "Bash",
+    "tool_input": {
+      "command": "python3 -m osc ls home:tester"
+    },
+    "cwd": "@PLAIN@"
+  },
+  "retired-osc-python-m-attached": {
+    "tool_name": "Bash",
+    "tool_input": {
+      "command": "python3 -Imosc.babysitter ls"
+    },
+    "cwd": "@PLAIN@"
+  },
+  "retired-osc-python-list-apiurl": {
+    "tool_name": "Bash",
+    "tool_input": {
+      "command": "python3 -c 'import subprocess; subprocess.run([\"osc\", \"-A\", \"https://api.suse.de\", \"ls\"])'"
+    },
+    "cwd": "@PLAIN@"
+  },
+  "retired-osc-find-exec": {
+    "tool_name": "Bash",
+    "tool_input": {
+      "command": "find . -name '*.spec' -exec osc vc {} \\;"
+    },
+    "cwd": "@PLAIN@"
+  },
+  "retired-prose-echo": {
+    "tool_name": "Bash",
+    "tool_input": {
+      "command": "echo 'tea and osc are gone; use geectl'"
+    },
+    "cwd": "@PLAIN@"
+  },
+  "retired-python-tuple": {
+    "tool_name": "Bash",
+    "tool_input": {
+      "command": "python3 -c 'retired = (\"tea\", \"git-obs\"); print(retired)'"
+    },
+    "cwd": "@PLAIN@"
+  },
+  "qe-skill-osc-script": {
+    "tool_name": "Bash",
+    "tool_input": {
+      "command": "bash @HOME@/.claude/skills/suse-qe-update-validation/scripts/refhost-ls.sh"
+    },
+    "cwd": "@PLAIN@"
+  },
+  "qe-skill-osc-script-copy": {
+    "tool_name": "Bash",
+    "tool_input": {
+      "command": "bash @WORK@/refhost-ls.sh"
     },
     "cwd": "@PLAIN@"
   }

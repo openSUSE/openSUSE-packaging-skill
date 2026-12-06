@@ -96,10 +96,11 @@ cp "$FX/pool-pr.sh" "$S/scripts/changes-prepend.sh"
 printf '#!/bin/bash\necho "gate $*"\n' > "$S/scripts/target-gate.sh"
 git init -q -b main "$S" && git -C "$S" add -A && git -C "$S" commit -q -m init
 git -C "$S" update-ref refs/remotes/origin/main HEAD
-# The QE update-validation skill: a checkout whose merged script has prose the
-# retired-tool rule would match, which is no command.
+# The QE update-validation skill: a checkout whose merged scripts hold prose the
+# retired-tool rule would match, which is no command, and an osc call of its own.
 Q=$HOME/.claude/skills/suse-qe-update-validation
 mkdir -p "$Q/scripts" && printf '"""Keeps refhost/osc output out of the report."""\nprint("ok")\n' > "$Q/scripts/prose.py"
+cp "$FX/refhost-ls.sh" "$Q/scripts/"
 git init -q -b main "$Q" && git -C "$Q" add -A && git -C "$Q" commit -q -m init
 git -C "$Q" update-ref refs/remotes/origin/main HEAD
 cp "$S/scripts/target-gate.sh" "$work/pinned-gate.sh"; cp "$S/scripts/pool-pr.sh" "$work/pinned-pool-pr.sh"
@@ -110,6 +111,7 @@ git init -q -b main "$S2" && git -C "$S2" add -A && git -C "$S2" commit -q -m in
 git -C "$S2" update-ref refs/remotes/origin/main HEAD
 W=$work/scripts
 { cat "$FX/pool-pr.sh"; echo 'echo pushed'; } > "$W/pool-pr-copy.sh"
+cp "$FX/refhost-ls.sh" "$W/"
 # The canonical script, byte-identical and same-named but outside the checkout; and linked to.
 mkdir -p "$W/elsewhere" && cp "$S/scripts/pool-pr.sh" "$W/elsewhere/"; ln -s "$S/scripts/pool-pr.sh" "$W/pool-pr-link.sh"
 cp "$FX/open-pr.sh" "$FX/open_pr.py" "$FX/open-pr.js" "$FX/open-pr.pl" "$FX/agit.sh" "$FX/land.sh" "$FX/quoting.sh" "$FX/stamp.py" "$FX/kpi.py" "$FX/self-append.sh" "$FX/self-append-merge.sh" "$W/"
@@ -446,8 +448,6 @@ for p in s["prs"]:
     gstub(P["branch"].format(o=O, r=r, b=base), {"name": base, "protected": True,
           "required_approvals": p.get("required", 0)})
 open(os.path.join(scripts, "own-merge.sh"), "w").write(s["script"])
-# A directory named like OWNER/REPO, which tea would read as a local clone.
-os.makedirs(os.path.join(work, "own", O, "ownmrg"))
 PY
 # geectl working copies gate.sh stamped: one whose index holds the files stamped, one
 # whose index holds another spec than its working tree (geectl commits the index).
@@ -699,34 +699,18 @@ case_ push-live-lookup 0 - ""                                "${N[@]}" NET_STUB=
 case_ push-live-lookup 2 push-unknown "could not list the open PRs of pool/tesseract-ocr" "${N[@]}" NET_STUB=500
 
 echo "--- merges"
-case_ merge-gitoxide            2 merge-tea     "never merge a pool PR or someone else's"
-case_ merge-gitoxide-pulls      2 merge-tea     "sr-status.py --pr"
-case_ merge-smoke-pool          2 merge-tea     "tea PR merge"
-case_ merge-no-repo-pool-clone  2 merge-tea     "tea PR merge"
-case_ merge-no-repo-no-clone    2 merge-tea     "tea PR merge"
+case_ merge-gitoxide 2 retired-tool "a tea command"
 case_ merge-urllib-pool         2 merge-api     "API merge"
 case_ merge-do-payload-only     2 merge-api     "API merge"
 case_ merge-git-obs             2 merge-git-obs "git-obs PR merge"
-case_ merge-tea-alias-m         2 merge-tea     "tea PR merge"
-case_ merge-tea-pull            2 merge-tea     "tea PR merge"
-case_ merge-tea-owner-case      2 merge-tea     "tea PR merge"
 case_ merge-curl-url            2 merge-api     "API merge"
 case_ merge-do-keyword          2 merge-api     "API merge"
 case_ merge-api-split-url       2 merge-api     "API merge"
 # Any repository's PR, not only pool's: merging one is never an agent's job.
-case_ merge-smoke-ai            2 merge-tea     "tea PR merge"
-case_ merge-ai-mistral-vibe     2 merge-tea     "tea PR merge"
-case_ merge-no-repo-ai-clone    2 merge-tea     "tea PR merge"
 case_ merge-git-obs-ai          2 merge-git-obs "git-obs PR merge"
-case_ merge-tea-own-fork        2 merge-tea     "tea PR merge"
-case_ merge-control-checkout    0 - ""
-# tea's subcommand decides, not words further on: a description or comment may quote one.
-case_ tea-create-describes-merge 0 - ""
-# Program text is searched wider: an argument list may split the words any way.
-case_ prog-node-execfilesync-merge 2 merge-tea  "tea PR merge"
-case_ prog-node-spawn-create    2 create-tea    "tea PR create"
-case_ prog-python-concat-merge  2 merge-tea     "tea PR merge"
-case_ write-script-node-merge   2 merge-tea     "a script running a tea PR merge"
+case_ prog-node-execfilesync-merge 2 retired-tool "a tea command"
+case_ prog-node-spawn-create 2 retired-tool "a tea command"
+case_ prog-python-concat-merge 2 retired-tool "a tea command"
 # geectl's PR merge and approve too, in program code and in a script written.
 case_ prog-python-geectl-merge   2 merge-geectl "a geectl pull-request merge in program code"
 case_ prog-perl-geectl-merge     2 merge-geectl "a geectl pull-request merge in program code"
@@ -747,19 +731,13 @@ case_ prog-python-geectl-mentions-accept 0 - ""
 case_ write-doc-geectl-accept        0 - ""
 case_ write-changes-geectl-decline   0 - ""
 case_ write-script-comment-geectl-accept 0 - ""
-ask_ tea-comment-quotes-merge  comment "tea comment"
-case_ tea-issue-quotes-create   0 - ""
-case_ tea-global-option-merge   2 merge-tea     "tea PR merge"
 case_ merge-urllib-ai           2 merge-api     "API merge"
 case_ merge-web-ai              2 merge-api     "API merge"
 case_ merge-curl-ai             2 merge-api     "API merge"
 case_ merge-git-obs-api-ai      2 merge-api     "API merge"
 case_ merge-git-obs-space-api-ai 2 merge-api    "API merge"
-case_ merge-tea-api-ai          2 merge-api     "API merge"
-case_ merge-tea-api-pool        2 merge-api     "API merge"
 case_ merge-do-payload-ai-clone 2 merge-api     "API merge"
 case_ merge-api-control-get-pr  2 api-direct "curl to src.opensuse.org/api"
-case_ merge-api-control-tea-get 0 - ""
 # A merge URL held in variables this call set is judged by its value.
 case_ merge-curl-var-ai         2 merge-api     "API merge"
 # A merge URL is a merge unless the call provably only reads: no method but GET or
@@ -798,38 +776,33 @@ case_ merge-wget-method-prefix  2 merge-api     "API merge"
 case_ merge-git-obs-meth-prefix 2 merge-api     "API merge"
 case_ merge-git-obs-dat-prefix  2 merge-api     "API merge"
 case_ merge-git-obs-space-meth  2 merge-api     "API merge"
-case_ merge-tea-api-attached-f  2 merge-api     "API merge"
-case_ merge-tea-api-go-method   2 merge-api     "API merge"
 case_ merge-python-opener       2 merge-api     "API merge"
 case_ merged-check-curl-cluster 2 merge-api "API merge"
 case_ merged-check-curl-head 2 merge-api "API merge"
 case_ merged-check-git-obs-meth-get 2 merge-api "API merge"
-case_ merged-check-tea-api-get 2 merge-api "API merge"
 case_ merged-check-wget 2 merge-api "API merge"
-case_ merge-tea-api-var-ai      2 merge-api     "API merge"
 case_ merge-git-obs-api-var-ai  2 merge-api     "API merge"
 case_ merge-git-obs-space-api-var-ai 2 merge-api "API merge"
 # A literal GET of /pulls/N/merge only asks whether the PR is merged.
 case_ merged-check-curl 2 merge-api "API merge"
 case_ merged-check-curl-get 2 merge-api "API merge"
-case_ merged-check-tea-api      0 - ""
 case_ merged-check-git-obs-api 2 merge-api "API merge"
 case_ merged-check-python 2 merge-api "API merge"
 case_ merge-in-comment          0 - ""
 # An argument list: the repository option and its value are separate strings.
-case_ list-tea-merge            2 merge-tea      "tea PR merge"
-case_ list-tea-merge-r          2 merge-tea      "tea PR merge"
-case_ list-tea-create           2 create-tea     "tea PR create"
+case_ list-tea-merge 2 retired-tool "a tea command"
+case_ list-tea-merge-r 2 retired-tool "a tea command"
+case_ list-tea-create 2 retired-tool "a tea command"
 case_ list-git-obs-create       2 create-git-obs "PR create towards pool"
-case_ list-tea-merge-ai         2 merge-tea      "tea PR merge"
-case_ list-tea-create-ai        0 - ""
+case_ list-tea-merge-ai 2 retired-tool "a tea command"
+case_ list-tea-create-ai 2 retired-tool "a tea command"
 # A Python string prefix, and {placeholders}: the literal owner before the slash decides.
-case_ list-tea-create-fstring   2 create-tea     "tea PR create"
-case_ list-tea-merge-fstring    2 merge-tea      "tea PR merge"
+case_ list-tea-create-fstring 2 retired-tool "a tea command"
+case_ list-tea-merge-fstring 2 retired-tool "a tea command"
 case_ list-git-obs-merge-fstring 2 merge-git-obs "git-obs PR merge"
 case_ list-git-obs-merge-owner-placeholder 2 merge-git-obs "git-obs PR merge"
-case_ list-tea-merge-fstring-ai 2 merge-tea      "tea PR merge"
-case_ list-tea-create-fstring-ai 0 - ""
+case_ list-tea-merge-fstring-ai 2 retired-tool "a tea command"
+case_ list-tea-create-fstring-ai 2 retired-tool "a tea command"
 
 echo "--- own devel PR merges"
 # The account's own devel PR merges only when every check holds: its PR, open, onto
@@ -839,13 +812,10 @@ echo "--- own devel PR merges"
 # the review's PASS, and nothing else in the call that writes.
 case_ own-merge-geectl          0 - ""
 case_ own-merge-geectl-dry      0 - ""
-case_ own-merge-tea             0 - ""
 case_ own-merge-git-obs         0 - ""
 case_ own-merge-approved        0 - ""
 case_ own-merge-geectl-forward  2 merge "pass --no-forward"
 case_ own-merge-git-obs-later   2 merge-git-obs "give --now and no other option"
-case_ own-merge-tea-no-repo     2 merge-tea "names no one literal OWNER/REPO#N"
-case_ own-merge-tea-path-repo   2 merge-tea "names no one literal OWNER/REPO#N"
 case_ own-merge-pool            2 merge "a pool PR is never an agent's to merge"
 case_ own-merge-other           2 merge "opened by contrib, not by tester"
 case_ own-merge-not-maintainer  2 merge "devel:incgit/ownnot is maintained by someone"
@@ -868,8 +838,6 @@ case_ own-merge-script          2 merge "only the agent's own command merges, ne
 case_ own-merge-nobuild         2 merge "the reviewed tree of"
 case_ own-merge-paged           2 merge "maint3 requested changes"
 case_ own-merge-leading-zero    2 merge "names no one literal OWNER/REPO#N"
-case_ own-merge-tea-login       2 merge-tea "a tea PR merge with --login"
-case_ own-merge-tea-remote      2 merge-tea "a tea PR merge with -R"
 case_ own-merge-git-obs-login   2 merge-git-obs "a git-obs PR merge with -G"
 case_ own-merge-git-obs-config  2 merge-git-obs "a git-obs PR merge with --gitea-config"
 case_ own-merge-geectl-instance 2 merge "--instance: an own merge runs under the default login and instance"
@@ -889,14 +857,12 @@ case_ carried-perl-i-pe           0 - ""
 case_ carried-perl-lane           0 - ""
 case_ carried-python-Im           0 - ""
 case_ carried-node-pe             0 - ""
-case_ carried-then-merge          2 merge-tea "tea PR merge"
-case_ carried-perl-e-merge        2 merge-tea "tea PR merge"
-case_ carried-if-merge            2 merge-tea "tea PR merge"
-case_ carried-xargs-merge         2 merge-tea "tea PR merge"
+case_ carried-perl-e-merge 2 retired-tool "a tea command"
+case_ carried-if-merge 2 retired-tool "a tea command"
+case_ carried-xargs-merge 2 retired-tool "a tea command"
 case_ parse-case-patterns         0 - ""
 case_ parse-arithmetic            0 - ""
 case_ parse-bash-n                0 - ""
-case_ parse-case-clause           2 merge-tea "tea PR merge"
 case_ parse-array-literal         0 - ""
 case_ parse-array-then-subshell   2 push-pr-head "pool/tesseract-ocr#3"
 case_ parse-quoted-heredoc        2 push-pr-head "pool/tesseract-ocr#3"
@@ -905,8 +871,8 @@ case_ parse-quoted-then-heredoc   2 push-pr-head "pool/tesseract-ocr#3"
 echo "--- text fed to a shell or interpreter is a program"
 # A trap's command runs in this shell, as an eval string does.
 case_ trap-merge                2 merge-git-obs "a git-obs PR merge"
-case_ trap-signal-merge         2 merge-tea "tea PR merge"
-ask_ trap-comment               comment "tea comment"
+case_ trap-signal-merge 2 retired-tool "a tea command"
+case_ trap-comment 2 retired-tool "a tea command"
 case_ trap-cleanup              0 - ""
 case_ trap-reset                0 - ""
 case_ trap-list                 0 - ""
@@ -918,17 +884,14 @@ ask_ eval-dynamic-subst         eval-dynamic "eval"
 ask_ trap-dynamic-merge         eval-dynamic "trap"
 ask_ eval-dynamic-unset         eval-dynamic "eval"
 ask_ eval-ssh-agent             eval-dynamic "eval"
-ask_ eval-known-var             comment "tea comment"
-ask_ eval-var-command           comment "tea comment"
-ask_ trap-var-command           comment "tea comment"
-ask_ bash-var-command           comment "tea comment"
+case_ eval-known-var 2 retired-tool "a tea command"
+case_ eval-var-command 2 retired-tool "a tea command"
+case_ trap-var-command 2 retired-tool "a tea command"
+case_ bash-var-command 2 retired-tool "a tea command"
 case_ eval-literal              0 - ""
-# Any & or coproc in the call: every write in it may run while the commit does.
-case_ ci-if-background         2 retired-osc "an osc command"
-case_ ci-for-background        2 retired-osc "an osc command"
-case_ ci-and-background        2 retired-osc "an osc command"
-case_ ci-subst-background      2 retired-osc "an osc command"
-case_ ci-coproc-named          2 retired-osc "an osc command"
+case_ ci-if-background 2 retired-tool "an osc command"
+case_ ci-for-background 2 retired-tool "an osc command"
+case_ ci-coproc-named 2 retired-tool "an osc command"
 # A command word only the shell knows, given a judged tool or a runner to start.
 ask_ dyn-subst-command          eval-dynamic "the command word is unknown"
 ask_ dyn-var-command            eval-dynamic "the command word is unknown"
@@ -949,25 +912,17 @@ case_ fed-unknown-pipe            2 exec-unreadable "the program sh reads from c
 case_ fed-process-substitution    2 exec-unreadable "/dev/fd/63"
 case_ fed-python-stdin-read       0 - ""
 
-echo "--- tea and git-obs act on the clone a cd, subshell or env -C leaves"
-case_ cwd-tea-merge               2 merge-tea      "tea PR merge"
+echo "--- git-obs acts on the clone a cd, subshell or env -C leaves"
 case_ cwd-git-obs-merge           2 merge-git-obs  "git-obs PR merge"
-case_ cwd-subshell-tea-create     2 create-tea     "tea PR create"
-case_ cwd-variable-tea-merge      2 merge-tea      "tea PR merge"
-case_ cwd-env-C-tea-merge         2 merge-tea      "tea PR merge"
-case_ cwd-remote-added            2 merge-tea      "tea PR merge"
-case_ cwd-away-from-pool          2 merge-tea      "tea PR merge"
-case_ cwd-away-from-pool-create   0 - ""
+case_ cwd-env-C-tea-merge 2 retired-tool "a tea command"
 
 echo "--- what a variable holds is unknown"
 case_ var-push-loop               2 push-unknown "the pushed branch is held in a variable"
 case_ var-push-branch             2 push-unknown "the pushed branch is held in a variable"
 case_ var-push-url-owner          2 push-unknown "is named by a variable"
-case_ var-tea-repo                2 merge-tea     "tea PR merge"
 case_ var-git-obs-id              2 merge-git-obs "git-obs PR merge"
 case_ var-curl-url                2 create-api    "a write to pool pulls"
-case_ var-command-name            2 merge-tea     "tea PR merge"
-case_ var-pr-number-ai            2 merge-tea     "tea PR merge"
+case_ var-command-name 2 retired-tool "a tea command"
 
 echo "--- git obs, as git runs it"
 case_ gitobs-space-merge          2 merge-git-obs  "git-obs PR merge"
@@ -980,22 +935,17 @@ case_ gitobs-space-ai             2 merge-git-obs  "git-obs PR merge"
 case_ gitobs-space-create-ai      0 - ""
 
 echo "--- creates"
-case_ create-tesseract          2 create-tea       "pool-pr.sh DIR"
 case_ create-python-heredoc     2 create-api       "pool-pr.sh DIR"
 case_ create-curl-heredoc       2 create-api       "a write to pool pulls"
 case_ create-curl-short-body    2 create-api       "a write to pool pulls"
-case_ create-tea-api            2 create-tea-api   "tea api write"
 case_ create-api-variable-owner 2 create-api       "a write to pool pulls"
 case_ create-git-obs-untargeted 2 create-git-obs   "PR create towards pool"
 case_ create-git-obs-forward    2 create-git-obs   "PR forward on pool"
-case_ create-tea-alias-c        2 create-tea       "pool-pr.sh DIR"
-case_ create-tea-api-field      2 create-tea-api   "tea api write"
-case_ create-tea-api-method     2 create-tea-api   "tea api write"
 case_ create-curl-update-branch 2 create-api       "a write to pool pulls"
 case_ create-curl-data          2 create-api       "a write to pool pulls"
 case_ create-python-argv        2 create-api       "a write to pool pulls"
 case_ create-python-requests    2 create-api       "a write to pool pulls"
-# geectl's PR create, live or not, judged as tea's: by --repo, else the clone's remotes.
+# geectl's PR create, live or not, judged by --repo, else the clone's remotes.
 case_ create-geectl-submit         2 create-geectl "geectl PR submit on a pool (or unnamed) repository"
 case_ create-geectl-submit-eq      2 create-geectl "geectl PR submit on a pool (or unnamed) repository"
 case_ create-geectl-submit-dry     2 create-geectl "geectl PR submit on a pool (or unnamed) repository"
@@ -1006,8 +956,8 @@ case_ create-geectl-submit-python  2 create-geectl "geectl PR submit on a pool (
 case_ create-geectl-submit-ai      0 - ""
 case_ create-geectl-submit-devel   0 - ""
 case_ create-geectl-submit-title-pool 0 - ""
-# geectl's PR edit and review-request cancel write a pool PR as tea api's PATCH and
-# DELETE do: refused on pool or a reference the guard cannot read, live or not.
+# geectl's PR edit and review-request cancel write a pool PR: refused on pool or a
+# reference the guard cannot read, live or not.
 case_ edit-geectl-pool             2 create-geectl "pull-request edit on a pool (or unreadable) PR"
 case_ edit-geectl-pool-dry         2 create-geectl "pull-request edit on a pool (or unreadable) PR"
 case_ edit-geectl-pool-case        2 create-geectl "pull-request edit on a pool (or unreadable) PR"
@@ -1021,45 +971,18 @@ case_ edit-geectl-other            0 - ""
 case_ edit-geectl-python-other     0 - ""
 case_ cancel-review-geectl-other   0 - ""
 case_ cancel-review-geectl-obs     0 - ""
-# tea's PR edit likewise, the account's own pool PR too; elsewhere it passes (or asks
-# for someone else's PR, below).
-case_ tea-edit-pool-own            2 create-tea "a tea PR edit on a pool (or unnamed) repository"
-case_ tea-edit-pool-others         2 create-tea "a tea PR edit on a pool (or unnamed) repository"
-case_ tea-edit-pool-alias          2 create-tea "a tea PR edit on a pool (or unnamed) repository"
-case_ tea-edit-pool-clone          2 create-tea "a tea PR edit on a pool (or unnamed) repository"
-case_ prog-python-tea-edit-pool    2 create-tea "a tea PR edit on a pool (or unnamed) repository"
-case_ write-script-tea-edit-pool   2 create-tea "a script running a tea PR edit on pool"
-case_ tea-edit-own-devel           0 - ""
-# tea reads --r as -r, with = or a space, before or after the verb: it names the repository.
-for name in tea-create-r-eq tea-create-r-space tea-create-r-before-verb tea-create-r-agit \
-    tea-create-repo-one-dash-eq; do
-  case_ "$name" 2 create-tea "a tea PR create on a pool (or unnamed) repository"
-done
-case_ tea-edit-r-eq                2 create-tea "a tea PR edit on a pool (or unnamed) repository"
-case_ tea-edit-r-space-last        2 create-tea "a tea PR edit on a pool (or unnamed) repository"
-case_ prog-python-tea-create-r     2 create-tea "tea PR create on a pool (or unnamed) repository"
-# tea has no dry run: an option a write verb does not have is refused (one sat waiting
-# on input for 1.5 h), and so is a form that opens tea's prompts.
-case_ tea-create-dry-run           2 tea-flag "create --dry-run: tea has no such option"
-case_ tea-create-dry-run-eq        2 tea-flag "c --dry-run: tea has no such option"
-case_ tea-edit-unknown             2 tea-flag "edit --body: tea has no such option"
-case_ tea-merge-unknown            2 tea-flag "merge --now: tea has no such option"
-case_ tea-create-bare              2 tea-interactive "create: it opens"
-case_ tea-issue-create-bare        2 tea-interactive "issues create: it opens"
-case_ tea-review-interactive       2 tea-interactive "review: it opens"
-case_ tea-create-full              0 - ""
-case_ tea-create-short-forms       0 - ""
-# Closing, reopening and commenting are asked, as tea pulls close and tea comment are.
+case_ prog-python-tea-edit-pool 2 retired-tool "a tea command"
+case_ prog-python-tea-create-r 2 retired-tool "a tea command"
+case_ tea-create-dry-run 2 retired-tool "a tea command"
+case_ tea-create-full 2 retired-tool "a tea command"
+# Closing, reopening and commenting are asked.
 ask_ decline-geectl-pool  others-request "gitea:pool/foo#3: closing a PR someone else opened"
 ask_ comment-geectl-pool  comment "pull-request comment: a comment is public"
 # Past the pool rules, the PR's text is held to a request message's (see below):
 # this real body, build status included, is refused on any repository.
-case_ create-ai-mistral-vibe    2 pr-message "create description with 357 characters of prose"
 case_ create-git-obs-ai         0 - ""
 case_ create-git-obs-target-owner-ai 0 - ""
-case_ create-tea-api-ai         0 - ""
-case_ get-tea-list              0 - ""
-case_ get-tea-api               0 - ""
+case_ get-tea-list 2 retired-tool "a tea command"
 # Past the pool rules, curl on the Gitea API and a token header are refused.
 case_ create-curl-short-ai      2 api-direct  "curl to src.opensuse.org/api"
 case_ get-curl-pulls            2 api-direct  "curl to src.opensuse.org/api"
@@ -1079,13 +1002,12 @@ case_ write-http-client         2 create-api "a write to pool pulls"
 case_ write-httpie-post         2 create-api "a write to pool pulls"
 case_ write-httpie-implicit     2 create-api "a write to pool pulls"
 case_ write-httpie-auth-patch   2 create-api "a write to pool pulls"
-case_ write-tea-api-method-var  2 create-tea-api "tea api write"
 case_ write-js-method-var       2 create-api "a write to pool pulls"
 case_ write-close-pool-pr       2 create-api "a write to pool pulls"
-# A body option counts on a curl, wget or tea api command, or in its argument list.
+# A body option counts on a curl or wget command, or in its argument list.
 case_ write-curl-json-body      2 create-api "a write to pool pulls"
 case_ write-curl-json-list      2 create-api "a write to pool pulls"
-case_ write-tea-api-data-list   2 create-api "a write to pool pulls"
+case_ write-tea-api-data-list 2 retired-tool "a tea command"
 case_ json-flag-run             0 - ""
 case_ post-comment-links-pr     0 - ""
 case_ post-bugzilla-links-pr    0 - ""
@@ -1106,14 +1028,10 @@ case_ get-curl-query            2 api-direct "curl to src.opensuse.org/api"
 
 echo "--- scripts: written, then run, in every form"
 case_ write-script              2 create-api      "a script writing to pool pulls"
-case_ edit-script-merge         2 merge-tea       "a script running a tea PR merge"
 case_ write-merge-script        2 merge-api       "a script merging a PR"
 case_ write-merge-script-ai     2 merge-api       "a script merging a PR"
-case_ write-script-tea-create   2 create-tea      "a script running a tea PR create"
 case_ write-doc                 0 - ""
-case_ write-script-ai-merge     2 merge-tea       "a script running a tea PR merge"
 case_ write-script-ai-create    0 - ""
-case_ write-script-tea-api-data 2 create-api      "a script writing to pool pulls"
 case_ json-flag-write           0 - ""
 case_ run-bash                  2 create-api      "a write to pool pulls"
 case_ run-dot-slash             2 create-api      "a write to pool pulls"
@@ -1131,11 +1049,11 @@ case_ run-source-word           2 create-api      "a write to pool pulls"
 case_ run-bash-option           2 create-api      "a write to pool pulls"
 case_ run-python-option         2 create-api      "a write to pool pulls"
 case_ run-agit-script           2 push-pool       "naming pool/ or AGit refs"
-case_ run-script-merge          2 merge-tea       "tea PR merge"
+case_ run-script-merge          2 retired-tool    "a tea command"
 # An array that appends to itself spells its own name: no endless re-entry,
 # and what it ends up running is still judged.
 case_ run-self-append           0 - ""
-case_ run-self-append-merge     2 merge-tea       "tea PR merge"
+case_ run-self-append-merge     2 retired-tool    "a tea command"
 # A script's quoted strings are data; only the command line itself is read as text.
 case_ run-script-quoting-merge  0 - ""
 case_ run-path-shebang          0 - ""
@@ -1199,14 +1117,17 @@ case_ var-path-loop-65          2 exec-unresolved "\$f"
 
 echo "--- the skill's scripts: trusted only as merged, run by path, in the checkout"
 case_ qe-skill-prose        0 - ""
+# The QE skill's own osc call runs unread from its pinned checkout; a copy is read.
+case_ qe-skill-osc-script        0 - ""
+case_ qe-skill-osc-script-copy   2 retired-tool "an osc command"
 cp "$Q/scripts/prose.py" "$Q/scripts/new-tool.py"
-case_ qe-skill-prose-edited 2 retired-osc "use geectl"
+case_ qe-skill-prose-edited 2 retired-tool "use geectl"
 rm "$Q/scripts/new-tool.py"
-case_ qe-skill-osc-command  2 retired-osc "use geectl"
+case_ qe-skill-osc-command 2 retired-tool "use geectl"
 # A replace ref that makes the pinned commit read as an edited one does not pin the edit.
 printf '# edited\n' >> "$Q/scripts/prose.py"
 git -C "$Q" commit -q -am edited && git -C "$Q" replace "$(git -C "$Q" rev-parse refs/remotes/origin/main)" HEAD
-case_ qe-skill-prose-replaced 2 retired-osc "use geectl"
+case_ qe-skill-prose-replaced 2 retired-tool "use geectl"
 git -C "$Q" replace -d "$(git -C "$Q" rev-parse refs/remotes/origin/main)" >/dev/null
 git -C "$Q" reset -q --hard refs/remotes/origin/main
 case_ qe-skill-prose          0 - ""
@@ -1434,7 +1355,6 @@ case_ state-git-env-unplaced   2 stamp "a GIT_ variable set in it"
 case_ state-script-xargs       2 stamp "state directory"
 case_ state-script-bash-c      2 stamp "state directory"
 # osc's own state beside it names no piece of it.
-case_ osc-state-ls-then-build  2 retired-osc "an osc command"
 case_ watch-state-then-make    0 - ""
 # Reads stay allowed, and so does a copy out of it.
 case_ stamp-read-diff-state    0 - ""
@@ -1442,186 +1362,51 @@ case_ stamp-read-cat-out       0 - ""
 case_ stamp-read-cp-out        0 - ""
 case_ stamp-read-test          0 - ""
 
-echo "--- osc"
-case_ osc-build-x86_64    2 retired-osc "an osc command"
-case_ osc-build-setsid    2 retired-osc "an osc command"
-case_ osc-build-i586      2 retired-osc "an osc command"
-case_ osc-shell-x86_64    2 retired-osc "an osc command"
-case_ osc-chroot-x86_64   2 retired-osc "an osc command"
-case_ osc-build-x86_64    2 retired-osc "an osc command"   PR_GUARD_ARCH=x86_64
-case_ osc-build-i586      2 retired-osc "an osc command"   PR_GUARD_ARCH=x86_64
-case_ osc-buildinfo       2 retired-osc "an osc command"
-case_ osc-sr-backports    2 retired-osc "an osc command"
-case_ osc-mr-backports    2 retired-osc "an osc command"
-case_ osc-sr-factory      2 retired-osc "an osc command"
-case_ osc-sr-factory-plain 2 retired-osc "an osc command"
-case_ sr-devel-target-live 2 retired-osc "an osc command"
-# The request message only describes the request.
-case_ osc-sr-message-backports 2 retired-osc "an osc command"
-case_ osc-sr-message-eq   2 retired-osc "an osc command"
-# factory-auto declines a Factory request whose source is not the devel project.
-case_ osc-sr-nodevelproject   2 retired-osc "an osc command"
-case_ osc-creq-nodevelproject 2 retired-osc "an osc command"
-case_ osc-sr-nodevel-abbrev   2 retired-osc "an osc command"
-case_ osc-sr-nodevel-python   2 retired-osc "an osc command"
-# Read as bash reads it, home:<you>:... redirects into the file ":branches:devel:tools",
-# outside every checkout and at the submit itself: nothing it sends changes first.
-case_ osc-sr-devel-control  2 retired-osc "an osc command"
-case_ osc-sr-nodevel-message  2 retired-osc "an osc command"
-# Maintenance and update projects take no direct write, by commit or by API;
-# a home: branch of one is the user's own, whatever its name ends in.
-case_ osc-ci-update-checkout     2 retired-osc "an osc command"
-case_ osc-ci-incident-checkout   2 retired-osc "an osc command"
-case_ osc-ci-update-operand      2 retired-osc "an osc command"
-case_ osc-ci-update-file-operand 2 retired-osc "an osc command"
-case_ osc-ci-update-new-checkout 2 retired-osc "an osc command"
-case_ osc-api-put-update         2 retired-osc "an osc command"
-case_ osc-api-post-maintenance-m 2 retired-osc "an osc command"
-case_ osc-api-file-implies-put   2 retired-osc "an osc command"
-case_ osc-api-delete-full-url    2 retired-osc "an osc command"
-case_ osc-mbranch                2 retired-osc "an osc command"
-case_ osc-mr                     2 retired-osc "an osc command"
-case_ osc-ci-mbranch-checkout    2 retired-osc "an osc command"
-case_ osc-ci-home-update-branch  2 retired-osc "an osc command"
-case_ osc-ci-devel               2 retired-osc "an osc command"
-case_ osc-api-get-update         2 retired-osc "an osc command"
-case_ osc-api-put-home-branch    2 retired-osc "an osc command"
-# A POST that only reads (diff, showlinked) or branches out of the project writes
-# nothing into it; any other cmd, none, a branch into it, PUT or DELETE does.
-case_ osc-api-post-diff-update       2 retired-osc "an osc command"
-case_ osc-api-post-branch-update     2 retired-osc "an osc command"
-case_ osc-api-post-showlinked-update 2 retired-osc "an osc command"
-case_ osc-api-post-branch-into-update    2 retired-osc "an osc command"
-case_ osc-api-post-commitfilelist-update 2 retired-osc "an osc command"
-case_ osc-api-post-copy-update       2 retired-osc "an osc command"
-case_ osc-api-post-no-cmd-update     2 retired-osc "an osc command"
-case_ osc-api-post-diff-then-commit  2 retired-osc "an osc command"
-case_ osc-api-put-diff-query         2 retired-osc "an osc command"
-case_ osc-api-delete-branch-query    2 retired-osc "an osc command"
-# A commit or API write the guard cannot place is refused, as a push is; osc's
-# global options and api --method count by any prefix argparse takes.
-case_ osc-ci-cwd-unknown         2 retired-osc "an osc command"
-# A cd follows what the call set: not a value read gives, all values a loop gives
-# its variable (before as after the cd), and a loop's globs as the shell expands them.
-case_ osc-ci-read-stale          2 retired-osc "an osc command"
-case_ osc-ci-loop-reassign       2 retired-osc "an osc command"
-case_ osc-ci-loop-outer-unknown  2 retired-osc "an osc command"
-case_ osc-ci-loop-glob-devel     2 retired-osc "an osc command"
-case_ osc-ci-loop-glob-all       2 retired-osc "an osc command"
-case_ osc-api-var-url            2 retired-osc "an osc command"
-case_ osc-api-subst-url          2 retired-osc "an osc command"
-case_ osc-api-host-var-path      2 retired-osc "an osc command"
-case_ osc-api-double-slash       2 retired-osc "an osc command"
-case_ osc-api-dot-segment        2 retired-osc "an osc command"
-case_ osc-api-dotdot-segment     2 retired-osc "an osc command"
-# A commit whose checkout has no .osc/_project yet (made in the same call) is unplaced.
-case_ osc-co-output-then-ci      2 retired-osc "an osc command"
-case_ osc-co-current-then-ci     2 retired-osc "an osc command"
-case_ osc-ci-not-a-checkout      2 retired-osc "an osc command"
+echo "--- tea and osc are no skill tools: any call of either is refused"
+# Any subcommand, help and version, by any path, through a wrapper, a substitution or
+# a variable, and in program text, an argument list spanning lines included.
+case_ retired-tea-issues-list     2 retired-tool "a tea command"
+case_ retired-tea-pr-create-devel 2 retired-tool "a tea command"
+case_ retired-tea-version         2 retired-tool "a tea command"
+case_ retired-tea-help            2 retired-tool "a tea command"
+case_ retired-tea-bare            2 retired-tool "a tea command"
+case_ retired-tea-path            2 retired-tool "a tea command"
+case_ retired-tea-compound        2 retired-tool "a tea command"
+case_ retired-tea-env             2 retired-tool "a tea command"
+case_ retired-tea-timeout         2 retired-tool "a tea command"
+case_ retired-tea-xargs           2 retired-tool "a tea command"
+case_ retired-tea-sudo            2 retired-tool "a tea command"
+case_ retired-tea-bash-c          2 retired-tool "a tea command"
+case_ retired-tea-subst           2 retired-tool "a tea command"
+case_ retired-tea-var             2 retired-tool "a tea command"
+case_ retired-tea-var-unknown     2 retired-tool "a command that may be tea"
+case_ retired-tea-python-list     2 retired-tool "a tea command in program text"
+case_ retired-tea-python-lines    2 retired-tool "a tea command in program text"
+case_ retired-tea-os-system       2 retired-tool "a tea command in program text"
+case_ retired-osc-plain          2 retired-tool "an osc command"
+case_ retired-osc-apiurl          2 retired-tool "an osc command"
+case_ retired-osc-help            2 retired-tool "an osc command"
+case_ retired-osc-bare            2 retired-tool "an osc command"
+case_ retired-osc-version         2 retired-tool "an osc command"
+case_ retired-osc-python-m        2 retired-tool "python3 -m osc"
+case_ retired-osc-python-m-attached 2 retired-tool "python3 -m osc.babysitter"
+case_ retired-osc-python-list-apiurl 2 retired-tool "an osc command in program text"
+case_ retired-osc-find-exec       2 retired-tool "an osc command"
+case_ osc-build-setsid            2 retired-tool "an osc command"
+case_ osc-sr-nodevel-python       2 retired-tool "an osc command in program text"
+case_ osc-ci-loop-subst           2 retired-tool "an osc command"
+# Words that only name them pass: an echo, a list of names that runs neither, and a
+# script written with Write, which is judged when a call runs it.
+case_ retired-prose-echo          0 - ""
+case_ retired-python-tuple        0 - ""
+case_ retired-tea-write-script    0 - ""
 # A cd into each word of a loop, or into a variable this call set, is followed.
-case_ osc-ci-loop-devel          2 retired-osc "an osc command"
-case_ osc-ci-loop-update         2 retired-osc "an osc command"
-case_ osc-ci-var-cd-devel        2 retired-osc "an osc command"
 case_ push-loop-dirs             2 push-unknown "one of several directories"
-case_ osc-ci-no-cwd              2 retired-osc "an osc command"
-case_ osc-ci-subst-operand       2 retired-osc "an osc command"
-case_ osc-ci-loop-subst          2 retired-osc "an osc command"
-case_ osc-api-var-project        2 retired-osc "an osc command"
-case_ osc-api-var-branch-target  2 retired-osc "an osc command"
-case_ osc-api-quoted-project     2 retired-osc "an osc command"
-case_ osc-api-meth-prefix        2 retired-osc "an osc command"
-case_ osc-ci-api-prefix          2 retired-osc "an osc command"
-case_ osc-ci-conf-prefix         2 retired-osc "an osc command"
-case_ osc-ci-setopt              2 retired-osc "an osc command"
-case_ osc-api-var-get            2 retired-osc "an osc command"
-# A request's id is no project: a revoke of one only the shell knows asks whose it is.
-case_ osc-api-var-request 2 retired-osc "an osc command"
-case_ osc-api-quoted-home        2 retired-osc "an osc command"
-case_ osc-ci-var-devel           2 retired-osc "an osc command"
-# Nor do they take a package copied, linked or aggregated in, deleted or
-# undeleted, or meta written; reading from them stays allowed.
-case_ osc-copypac-into-update       2 retired-osc "an osc command"
-case_ osc-rmkpac-update            2 retired-osc "an osc command"
-case_ osc-repo-add-update          2 retired-osc "an osc command"
-case_ osc-repo-remove-checkout     2 retired-osc "an osc command"
-case_ osc-metafromspec-checkout    2 retired-osc "an osc command"
-case_ osc-unlock-update            2 retired-osc "an osc command"
-case_ osc-mbranch-target           2 retired-osc "an osc command"
-case_ osc-addchannels-update       2 retired-osc "an osc command"
-case_ osc-addcontainers-update     2 retired-osc "an osc command"
-case_ osc-maintained               2 retired-osc "an osc command"
-case_ osc-repo-list-update         2 retired-osc "an osc command"
-case_ osc-metafromspec-devel       2 retired-osc "an osc command"
-case_ osc-rmkpac-home              2 retired-osc "an osc command"
-case_ osc-branch-into-update        2 retired-osc "an osc command"
-case_ osc-branch-dot-checkout       2 retired-osc "an osc command"
-case_ osc-rremove-update            2 retired-osc "an osc command"
-case_ osc-sdp-update                2 retired-osc "an osc command"
-case_ osc-sdp-checkout              2 retired-osc "an osc command"
-case_ osc-setlinkrev-maint          2 retired-osc "an osc command"
-case_ osc-detachbranch-update       2 retired-osc "an osc command"
-case_ osc-linktobranch-checkout     2 retired-osc "an osc command"
-case_ osc-lock-update               2 retired-osc "an osc command"
-case_ osc-release-maint             2 retired-osc "an osc command"
-case_ osc-release-target            2 retired-osc "an osc command"
-case_ osc-wipebinaries-update       2 retired-osc "an osc command"
-case_ osc-unpublish-update          2 retired-osc "an osc command"
-case_ osc-api-build-wipe            2 retired-osc "an osc command"
-case_ osc-branch-from-update        2 retired-osc "an osc command"
-case_ osc-bco-from-update           2 retired-osc "an osc command"
-case_ osc-branch-into-home          2 retired-osc "an osc command"
-case_ osc-sdp-devel-checkout        2 retired-osc "an osc command"
-case_ osc-release-home              2 retired-osc "an osc command"
-case_ osc-wipebinaries-home         2 retired-osc "an osc command"
-case_ osc-api-build-result          2 retired-osc "an osc command"
-case_ osc-api-build-rebuild-home    2 retired-osc "an osc command"
-case_ osc-copypac-slash-into-maint  2 retired-osc "an osc command"
-case_ osc-linkpac-into-update       2 retired-osc "an osc command"
-case_ osc-linkpac-from-checkout     2 retired-osc "an osc command"
-case_ osc-aggregatepac-into-update  2 retired-osc "an osc command"
-case_ osc-rdelete-update            2 retired-osc "an osc command"
-case_ osc-rdelete-slash             2 retired-osc "an osc command"
-case_ osc-rdelete-dot               2 retired-osc "an osc command"
-case_ osc-undelete-maintenance      2 retired-osc "an osc command"
-case_ osc-meta-pkg-file             2 retired-osc "an osc command"
-case_ osc-meta-prj-edit             2 retired-osc "an osc command"
-case_ osc-meta-pkg-slash-file       2 retired-osc "an osc command"
-case_ osc-meta-pkg-checkout-file    2 retired-osc "an osc command"
-case_ osc-meta-pkg-edit-prefix     2 retired-osc "an osc command"
-case_ osc-copypac-var-unknown       2 retired-osc "an osc command"
-case_ osc-copypac-from-update       2 retired-osc "an osc command"
-case_ osc-linkpac-into-home         2 retired-osc "an osc command"
-case_ osc-aggregatepac-from-update  2 retired-osc "an osc command"
-case_ osc-rdelete-home-branch       2 retired-osc "an osc command"
-case_ osc-rdelete-dot-home          2 retired-osc "an osc command"
-case_ osc-meta-pkg-read             2 retired-osc "an osc command"
-case_ osc-meta-prj-blame            2 retired-osc "an osc command"
-case_ osc-meta-pkg-home-file        2 retired-osc "an osc command"
-# A new package's maintainer role, set in the devel project the user maintains: no ask.
-case_ osc-meta-pkg-devel-file       2 retired-osc "an osc command"
-case_ osc-maintainer-add-devel      2 retired-osc "an osc command"
-# osc maintainer/bugowner -a, -d and -s write the meta: the maintenance rules hold, and
-# an owner search (one name, -U/-G) lands where the guard cannot tell.
-case_ osc-maintainer-add-update     2 retired-osc "an osc command"
-case_ osc-maintainer-del-update     2 retired-osc "an osc command"
-case_ osc-bugowner-add-update       2 retired-osc "an osc command"
-case_ osc-maintainer-add-search     2 retired-osc "an osc command"
-case_ osc-maintainer-read-update    2 retired-osc "an osc command"
-case_ osc-maintainer-devel-update   2 retired-osc "an osc command"
-# A request is filed with osc, which checks the devel project and the message;
+# A request is filed with geectl, which checks the devel project and the message;
 # one created through the API skips both.
-case_ request-api-osc-create        2 retired-osc "an osc command"
-case_ request-api-pct-value         2 retired-osc "an osc command"
-case_ request-api-pct-key           2 retired-osc "an osc command"
-case_ request-api-dot               2 retired-osc "an osc command"
 case_ request-api-curl-pct          2 request-api "a request created through the API"
-case_ request-api-osc-create-addrev 2 retired-osc "an osc command"
 case_ request-api-curl-create       2 request-api "a request created through the API"
 case_ request-api-python-create     2 request-api "a request created through the API"
-case_ request-api-var-create        2 retired-osc "an osc command"
-case_ request-api-changestate       2 retired-osc "an osc command"
-case_ request-api-list              2 retired-osc "an osc command"
-case_ request-sr-supersede          2 retired-osc "an osc command"
 
 echo "--- geectl"
 # A filing into Backports is refused. A live filing from home: straight to
@@ -1731,51 +1516,41 @@ case_ geectl-import-oscrc-dry     0 - ""
 case_ osc-config-read-direct      2 credential-read "grep reads"
 
 echo "--- find -exec, watch and parallel run the command they carry"
-case_ find-exec-tea-merge        2 merge-tea     "tea PR merge"
+case_ find-exec-tea-merge 2 retired-tool "a tea command"
 case_ find-execdir-push          2 push-unknown  "the working directory is unknown"
-case_ find-ok-sh-merge           2 merge-tea     "tea PR merge"
+case_ find-ok-sh-merge 2 retired-tool "a tea command"
 case_ find-exec-placeholder-push 2 push-unknown  "the pushed branch is held in a variable"
-case_ watch-tea-merge            2 merge-tea     "tea PR merge"
-case_ watch-exec-merge           2 merge-tea     "tea PR merge"
-case_ parallel-merge             2 merge-tea     "tea PR merge"
+case_ watch-tea-merge 2 retired-tool "a tea command"
+case_ watch-exec-merge 2 retired-tool "a tea command"
+case_ parallel-merge 2 retired-tool "a tea command"
 case_ parallel-push-placeholder  2 push-unknown  "the pushed branch is held in a variable"
 case_ find-exec-grep             0 - ""
-case_ watch-osc-results          2 retired-osc "an osc command"
+case_ watch-osc-results 2 retired-tool "an osc command"
 case_ parallel-echo              0 - ""
 
 echo "--- osc named by a variable is judged as osc"
-case_ var-osc-ci-update          2 retired-osc "an osc command"
+case_ var-osc-ci-update 2 retired-tool "an osc command"
 # The prefilter also reads the text without its quotes and backslashes, $'...'
 # decoded, and a variable after if, while, !, { or a wrapper.
-case_ prefilter-split-quotes     2 retired-osc "an osc command"
-case_ prefilter-ansi-c           2 retired-osc "an osc command"
-case_ prefilter-quoted-var       2 retired-osc "an osc command"
-case_ prefilter-if-var           2 retired-osc "an osc command"
-case_ prefilter-wrapper-var      2 retired-osc "an osc command"
+case_ prefilter-split-quotes 2 retired-tool "an osc command"
+case_ prefilter-ansi-c 2 retired-tool "an osc command"
+case_ prefilter-quoted-var 2 retired-tool "a command that may be osc"
+case_ prefilter-if-var 2 retired-tool "a command that may be osc"
+case_ prefilter-wrapper-var 2 retired-tool "a command that may be osc"
 # A command held in several words (a variable, an array, a function running "$@")
 # is those words; one only the shell knows is refused.
-case_ var-multiword-command      2 merge-tea     "tea PR merge"
-case_ var-array-command          2 merge-tea     "tea PR merge"
-case_ func-wrapper-merge         2 merge-tea     "tea PR merge"
+case_ var-multiword-command 2 retired-tool "a tea command"
+case_ var-array-command 2 retired-tool "a tea command"
+case_ func-wrapper-merge 2 retired-tool "a tea command"
 case_ var-array-unknown          2 command-unknown "\${ARGS[@]}"
 case_ func-wrapper-status        0 - ""
 case_ var-array-status           0 - ""
-# An unknown command is judged as osc only when its variable is named for it.
+# An unknown command is judged as tea or osc only when its variable is named for it.
 case_ var-git-commit             0 - ""
 case_ var-make-release           0 - ""
 
 echo "--- osc request arguments held in variables are judged by their values"
-case_ osc-sr-var-backports       2 retired-osc "an osc command"
-case_ osc-sr-loop-backports      2 retired-osc "an osc command"
-case_ osc-sr-var-nodevel         2 retired-osc "an osc command"
-case_ osc-sr-unknown-target      2 retired-osc "an osc command"
-case_ osc-sr-var-factory         2 retired-osc "an osc command"
-
-echo "--- tea's options may take one dash (-repo, -method)"
-case_ tea-create-single-dash-repo 2 create-tea   "tea PR create"
-case_ tea-api-pulls-single-dash  2 create-tea-api "tea api write"
-case_ tea-create-single-dash-ai  0 - ""
-case_ tea-api-pulls-get-single-dash 0 - ""
+case_ osc-sr-loop-backports 2 retired-tool "an osc command"
 
 echo "--- a number before a redirection is its fd only when attached"
 case_ fd-number-argument         0 - ""
@@ -1783,66 +1558,21 @@ case_ fd-number-attached         2 push-pr-head "pool/tesseract-ocr#3"
 
 echo "--- an expansion that doubles past 64 KiB is unknown, and fast"
 case_ var-doubling-script        2 exec-unresolved "\$V40"
-case_ var-doubling-message       2 retired-osc "an osc command"
 
 echo "--- a FIFO or device is refused, never read"
 case_ run-fifo                   2 exec-unreadable "not a regular file"
-case_ msg-fifo                   2 retired-osc "an osc command"
 case_ run-dev-stdin              2 exec-unreadable "(through /proc, /dev or a link loop)"
-case_ var-osc-path-sr-long       2 retired-osc "an osc command"
-case_ var-osc-unset-ci-update    2 retired-osc "an osc command"
-case_ var-osc-unset-nodevel      2 retired-osc "an osc command"
-case_ var-osc-ci-devel           2 retired-osc "an osc command"
-# A request message is one headline: over 160 characters of prose it is refused.
-case_ osc-sr-long-message        2 retired-osc "an osc command"
-case_ osc-sr-message-161         2 retired-osc "an osc command"
-case_ osc-mr-long-message-eq     2 retired-osc "an osc command"
-case_ osc-creq-long-message-attached 2 retired-osc "an osc command"
-case_ osc-sr-message-160         2 retired-osc "an osc command"
-case_ msg-headline-real          2 retired-osc "an osc command"
-case_ msg-headline-stage-with    2 retired-osc "an osc command"
-# Build, sweep and session status is the user's, not the reviewer's: refused in
-# the prose or a list line, by word, so a word that only contains one passes.
-case_ msg-note-decoys            2 retired-osc "an osc command"
-case_ msg-note-not-done          2 retired-osc 'an osc command'
-case_ msg-note-bugwarden         2 retired-osc 'an osc command'
-case_ msg-note-vul-sweep         2 retired-osc 'an osc command'
-case_ msg-note-built-green       2 retired-osc 'an osc command'
-case_ msg-note-still-building    2 retired-osc 'an osc command'
-case_ msg-note-this-env          2 retired-osc 'an osc command'
-case_ msg-note-subagent          2 retired-osc 'an osc command'
-case_ msg-note-no-access         2 retired-osc 'an osc command'
-case_ msg-note-in-list           2 retired-osc 'an osc command'
-case_ msg-note-gate-sh           2 retired-osc 'an osc command'
-# A forward says what it forwards.
-case_ msg-forward-bare           2 retired-osc "an osc command"
-case_ msg-forward-with-content   2 retired-osc "an osc command"
-case_ msg-forward-described     2 retired-osc "an osc command"
-# A message file the same call writes cannot be read yet: the refusal says so.
-case_ msg-same-call-file         2 retired-osc "an osc command"
+case_ var-osc-path-sr-long 2 retired-tool "an osc command"
+case_ var-osc-unset-ci-update 2 retired-tool "a command that may be osc"
+case_ var-osc-unset-nodevel 2 retired-tool "a command that may be osc"
+case_ var-osc-ci-devel 2 retired-tool "an osc command"
 
 echo "--- a PR's title and description are held to a request message's rules, on any repository"
 # A real body: build status, the gate's and the review's verdicts, the agent's home project.
-case_ pr-create-work-notes        2 pr-message "create description with 339 characters of prose"
-case_ pr-create-terse             0 - ""
-case_ pr-create-green-decoy       0 - ""
-case_ pr-create-note-gate         2 pr-message 'description with a work note ("gate.sh")'
-case_ pr-create-note-adversarial  2 pr-message 'description with a work note ("Adversarial review")'
-case_ pr-create-note-review-pass  2 pr-message 'description with a work note ("review PASS")'
-case_ pr-create-note-green        2 pr-message 'description with a work note ("GREEN")'
-case_ pr-create-title-note        2 pr-message 'title with a work note ("still building")'
-case_ pr-create-title-long        2 pr-message "title with 174 characters of prose"
-case_ pr-create-tea-short-opts    2 pr-message 'description with a work note ("gate.sh")'
-case_ pr-create-tea-one-dash-eq   2 pr-message 'description with a work note ("review PASS")'
 case_ pr-create-git-obs-notes     2 pr-message 'description with a work note ("GREEN")'
 case_ pr-create-git-obs-abbrev    2 pr-message 'description with a work note ("adversarial review")'
 case_ pr-create-git-space-obs     2 pr-message "description with 380 characters of prose"
 case_ pr-create-git-obs-terse     0 - ""
-# Text it cannot read now is refused; a file an earlier call wrote is read.
-case_ pr-create-sub-same-call     2 pr-message-unknown "cannot read the tea pulls create description (a command substitution;"
-case_ pr-create-var-unset         2 pr-message-unknown "(\$BODY)"
-case_ pr-create-sub-readable      0 - ""
-case_ pr-create-sub-readable-long 2 pr-message "description with 380 characters of prose"
 # The same rules on a geectl filing: a commit or a filing with no message, one
 # too long for its reviewers, or one that cannot be read now.
 case_ geectl-commit-no-message       2 request-no-message "geectl commit without -m"
@@ -1884,94 +1614,12 @@ ask_ geectl-merge-obs-live         accept-forwards "geectl pull-request merge ob
 # geectl's approve of a Gitea PR is refused with --commit too: git-obs is the reviewed route.
 case_ geectl-approve-gitea-commit  2 incoming-approve "approving gitea:devel/foo#3 with geectl: approve it with git-obs at the head reviewed"
 
-echo "--- a submit request goes to the devel project Factory's _meta names"
-case_ sr-target-swept            2 retired-osc "an osc command"
-case_ sr-target-aggregate        2 retired-osc "an osc command"
-case_ sr-target-slash-form       2 retired-osc "an osc command"
-case_ sr-target-var              2 retired-osc "an osc command"
-case_ sr-target-garbled          2 retired-osc "an osc command"
-case_ sr-target-devel            2 retired-osc "an osc command"
-case_ sr-target-factory          2 retired-osc "an osc command"
-case_ sr-target-home             2 retired-osc "an osc command"
-case_ sr-target-not-in-factory   2 retired-osc "an osc command"
-case_ sr-target-no-devel         2 retired-osc "an osc command"
-# Not developed for Factory: the target package itself says when it only mirrors.
-case_ sr-target-link-factory-devel 2 retired-osc "an osc command"
-case_ sr-target-link-foreign     2 retired-osc "an osc command"
-case_ sr-target-aggregate-nonfactory 2 retired-osc "an osc command"
-case_ sr-target-link-same-project 2 retired-osc "an osc command"
-case_ sr-target-link-to-factory  2 retired-osc "an osc command"
-
-echo "--- a submit request from a home subproject deletes its branch on accept"
-case_ sr-cleanup-missing         2 retired-osc "an osc command"
-case_ sr-cleanup-no-cleanup      2 retired-osc "an osc command"
-case_ sr-cleanup-slash           2 retired-osc "an osc command"
-case_ sr-cleanup-branches        2 retired-osc "an osc command"
-case_ sr-cleanup-checkout        2 retired-osc "an osc command"
-case_ sr-cleanup-submitpac-no    2 retired-osc "an osc command"
-case_ sr-cleanup-given           2 retired-osc "an osc command"
-case_ sr-cleanup-abbrev          2 retired-osc "an osc command"
-case_ sr-cleanup-checkout-given  2 retired-osc "an osc command"
-case_ sr-cleanup-submitpac       2 retired-osc "an osc command"
-case_ sr-cleanup-top-home        2 retired-osc "an osc command"
-case_ sr-cleanup-devel           2 retired-osc "an osc command"
-
-echo "--- a home branch is filed only to the project its link points at"
-# python-streamdeck: branched from a stale copy in hardware, filed to Factory's
-# devel project, so the request deleted five of the target's .changes entries.
-case_ request-link-sweep-copy    2 retired-osc "an osc command"
-case_ request-link-slash         2 retired-osc "an osc command"
-case_ request-link-checkout      2 retired-osc "an osc command"
-case_ request-link-var           2 retired-osc "an osc command"
-# Filed to Factory, the advice is the devel project first, then the forward.
-case_ request-link-branch-to-factory 2 retired-osc "an osc command"
-case_ request-link-garbled       2 retired-osc "an osc command"
-case_ request-link-to-target     2 retired-osc "an osc command"
-case_ request-link-same-project  2 retired-osc "an osc command"
-case_ request-link-no-link       2 retired-osc "an osc command"
-case_ request-link-devel-source  2 retired-osc "an osc command"
-# osc reads a project "." as the checkout's, and creq -a submit files the same request.
-case_ request-link-dot           2 retired-osc "an osc command"
-case_ request-link-creq          2 retired-osc "an osc command"
-case_ request-link-creq-delete   2 retired-osc "an osc command"
-case_ sr-target-creq             2 retired-osc "an osc command"
-
 echo "--- osc's questions are answered with options, never through a pipe"
-case_ osc-prompt-echo-sr         2 retired-osc "an osc command"
-case_ osc-prompt-yes-sr          2 retired-osc "an osc command"
-case_ osc-prompt-herestring-ci   2 retired-osc "an osc command"
-case_ osc-prompt-echo-accept     2 retired-osc "an osc command"
-case_ osc-prompt-devnull-sr      2 retired-osc "an osc command"
-case_ osc-prompt-message-stdin-ci 2 retired-osc "an osc command"
-case_ osc-ci-long-message        2 retired-osc "an osc command"
 # --yes answers them unread, as a pipe does: by any prefix argparse takes.
-case_ osc-yes-sr                 2 retired-osc "an osc command"
-case_ osc-yes-prefix             2 retired-osc "an osc command"
-case_ osc-yes-creq               2 retired-osc "an osc command"
-case_ osc-yes-var                2 retired-osc "an osc command"
-case_ osc-yes-python             2 retired-osc "an osc command"
-case_ osc-yes-message            2 retired-osc "an osc command"
+case_ osc-yes-python 2 retired-tool "an osc command"
 case_ osc-yes-echo               0 - ""
 case_ osc-yes-heredoc-commit     0 - ""
-# A line continuation joins the words, for the prefilter too.
-case_ prefilter-continuation-osc 2 retired-osc "an osc command"
-# Without a message osc opens an editor, and the call hangs until its timeout.
-case_ nomsg-sr                   2 retired-osc "an osc command"
-case_ nomsg-submitreq-supersede  2 retired-osc "an osc command"
-case_ nomsg-creq                 2 retired-osc "an osc command"
-case_ nomsg-rq-accept            2 retired-osc "an osc command"
-case_ nomsg-request-decline      2 retired-osc "an osc command"
-case_ nomsg-rq-revoke            2 retired-osc "an osc command"
-case_ nomsg-rq-supersede         2 retired-osc "an osc command"
-case_ nomsg-review-accept        2 retired-osc "an osc command"
-case_ nomsg-review-add           2 retired-osc "an osc command"
-case_ nomsg-rq-wipe              2 retired-osc "an osc command"
-case_ nomsg-rq-revoke-message    2 retired-osc "an osc command"
-case_ nomsg-sr-file              2 retired-osc "an osc command"
-case_ nomsg-rq-show              2 retired-osc "an osc command"
-# osc sr --diff only shows what a request would carry: no request, no editor.
-case_ nomsg-sr-diff              2 retired-osc "an osc command"
-case_ nomsg-sr-d                 2 retired-osc "an osc command"
+case_ prefilter-continuation-osc 2 retired-tool "an osc command"
 
 echo "--- a recursive delete takes one checkout at a time, or asks"
 ask_ rm-project-dir             rm-checkouts "deletes 2 geectl checkouts at once: libpqxx, python-streamdeck"
@@ -2016,7 +1664,7 @@ case_ sleep-long                 2 sleep "(--no-summary: any other local job"
 case_ sleep-minutes              2 sleep "sleep 5m"
 case_ sleep-hex-overflow         2 sleep "sleep 0x1p99999"
 case_ sleep-sum                  2 sleep "sleep 30 30"
-case_ sleep-loop                 2 retired-osc "an osc command"
+case_ sleep-loop 2 retired-tool "an osc command"
 case_ sleep-timeout              2 sleep "sleep 290"
 case_ sleep-var                  2 sleep "sleep \$N"
 case_ sleep-path                 2 sleep "sleep 600"
@@ -2033,101 +1681,23 @@ case_ sleep-added                2 sleep "sleep 59 (118 s in this call)"
 case_ sleep-bash-c               2 sleep "sleep 120"
 case_ sleep-eval                 2 sleep "sleep 120"
 case_ sleep-short                0 - ""
-case_ sleep-short-loop           2 retired-osc "an osc command"
+case_ sleep-short-loop 2 retired-tool "an osc command"
 case_ sleep-unknown              0 - ""
 case_ sleep-monitor              0 - ""
 case_ sleep-echo                 0 - ""
 case_ sleep-commit-message       0 - ""
 case_ sleep-background           0 - ""
-case_ sleep-in-script            2 retired-osc "an osc command"
+case_ sleep-in-script 2 retired-tool "an osc command"
 
 echo "--- comments speak for the user: posted only on their go"
-case_ comment-osc-create 2 retired-osc "an osc command"
-case_ comment-osc-list          2 retired-osc "an osc command"
-case_ comment-osc-api-post 2 retired-osc "an osc command"
-case_ comment-osc-api-get       2 retired-osc "an osc command"
-# A comment on someone else's request to a package the account maintains asks unless its
-# incoming review recorded that comment (the cases of contributors' submissions, below).
-case_ comment-request-own-pkg 2 retired-osc "an osc command"
-case_ comment-request-git-pkg 2 retired-osc "an osc command"
-case_ comment-request-own-req     2 retired-osc "an osc command"
-case_ comment-api-own-pkg 2 retired-osc "an osc command"
-case_ comment-request-unreadable 2 retired-osc "an osc command"
-case_ comment-request-two-mixed 2 retired-osc "an osc command"
-case_ comment-request-id-unknown 2 retired-osc "an osc command"
-case_ comment-api-package-own 2 retired-osc "an osc command"
-case_ comment-package-create 2 retired-osc "an osc command"
-case_ comment-request-group 2 retired-osc "an osc command"
-case_ comment-request-no-action 2 retired-osc "an osc command"
-case_ comment-api-full-host 2 retired-osc "an osc command"
-case_ comment-api-query 2 retired-osc "an osc command"
-# The requester replies to its reviewers on a request it filed, whoever maintains the target.
-case_ comment-reply-own-request   2 retired-osc "an osc command"
-case_ comment-api-own-request     2 retired-osc "an osc command"
-case_ comment-own-and-others 2 retired-osc "an osc command"
-case_ comment-tea-comments-list 0 - ""
-case_ comment-tea-list-read       0 - ""
-case_ comment-tea-review-comments 0 - ""
-# Without a subcommand tea adds a comment, so a read spelled that way (with an option
-# tea does not have) is refused, saying how to read; a comment that carries its body
-# gets no such hint.
-case_ comment-tea-issue-flag      2 tea-flag "tea comment --issue"
-case_ comment-tea-issue-flag      2 tea-flag "To read them: tea comments list --login src.opensuse.org --repo OWNER/NAME N."
-for name in comment-tea-others-item comment-tea-pkg-other comment-tea-description; do
-  out="$(ev "$name" | python3 "$GUARD" 2>&1)"
-  grep -qF "To read them" <<<"$out" && fail "$name: a comment with a body gets the read hint" \
-    || pass "$name: no read hint beside a body"
-done
-# A tea comment on an issue or PR the user opened, or in a repository the user
-# maintains -- judged only in the plain form: --login src.opensuse.org and a literal
-# --repo owner/name that is no local path.
-case_ comment-tea-own-item        0 - ""
-ask_ comment-tea-maintained-pkg   comment "tea comment: perl/perl-Foo#2 by other: no incoming review is recorded"
-ask_ comment-tea-maintained-prj   comment "tea comment: lua/lua-x#4 by other: no incoming review is recorded"
-ask_ comment-tea-pool-maintained  comment "tea comment: pool/foo4#9 was opened by other"
-case_ comment-tea-api-own         0 - ""
-ask_ comment-tea-others-item      comment "tea comment: AI has no _maintainership.json"
-ask_ comment-tea-pkg-other        comment "tea comment: lua/lua-y is maintained by other"
-ask_ comment-tea-prj-not-pkg      comment "tea comment: perl/perl-Bar is maintained by boss"
-ask_ comment-tea-pool-other       comment "tea comment: pool/dlib: science:machinelearning/dlib is maintained by other"
-# A devel project kept in git (devel:openSUSE:Factory) has stub package _meta: its
-# project git's _maintainership.json decides, never the OBS persons.
-ask_ comment-tea-pool-git         comment "tea comment: pool/hwgit#9 was opened by other"
-ask_ comment-tea-pool-git-group   comment "tea comment: pool/hwgrp: devel:gitprj/hwgrp is maintained by @team (gitprj/_ObsPrj)"
-ask_ comment-tea-pool-git-other   comment "tea comment: pool/hwother: devel:gitprj/hwother is maintained by other (gitprj/_ObsPrj)"
-ask_ comment-tea-pool-git-unreadable comment "tea comment: pool/hwbad: cannot read repos/gitbad/_ObsPrj/raw/_maintainership.json"
-ask_ comment-tea-no-login         comment "tea comment: it names no --login src.opensuse.org"
-ask_ comment-tea-other-login      comment "tea comment: it names no --login src.opensuse.org"
-ask_ comment-tea-no-repo          comment "tea comment: it names no --repo owner/name"
-ask_ comment-tea-remote-opt       comment "tea comment: tea's option --remote is not judged"
-ask_ comment-tea-double-dash-short comment "tea comment: lua/lua-y is maintained by other"
-ask_ comment-tea-description      comment "tea comment: tea's option -d is not judged"
-ask_ comment-tea-repo-twice       comment "tea comment: --repo is given twice"
-ask_ comment-tea-repo-is-path     comment "tea comment: --repo lua/lua-x may be a local checkout"
-ask_ comment-tea-env-chdir-eq     comment "tea comment: it is not one literal tea command alone"
-ask_ comment-tea-env-chdir-cluster comment "tea comment: it is not one literal tea command alone"
-# The pass needs the tea command alone: nothing else in the call can make the path a
-# --repo names, or move the directory tea resolves it in.
-ask_ comment-tea-mkdir-first      comment "tea comment: it is not one literal tea command alone"
-ask_ comment-tea-clone-first      comment "tea comment: it is not one literal tea command alone"
-ask_ comment-tea-newline          comment "tea comment: it is not one literal tea command alone"
-ask_ comment-tea-env-prefix       comment "tea comment: it is not one literal tea command alone"
-ask_ comment-tea-ansi-quote       comment "tea comment: it is not one literal tea command alone"
-ask_ comment-tea-hash-in-word     comment "tea comment: it is not one literal tea command alone"
-ask_ comment-tea-brace            comment "tea comment: it is not one literal tea command alone"
-ask_ comment-tea-glob             comment "tea comment: it is not one literal tea command alone"
+case_ comment-request-two-mixed 2 retired-tool "an osc command"
+case_ comment-own-and-others 2 retired-tool "an osc command"
+case_ comment-tea-own-item 2 retired-tool "a tea command"
+case_ comment-tea-maintained-pkg 2 retired-tool "a tea command"
+case_ comment-tea-env-chdir-eq 2 retired-tool "a tea command"
+case_ comment-tea-env-chdir-cluster 2 retired-tool "a tea command"
 # env -a NAME runs the command under another argv[0]; the command is still judged.
-case_ env-argv0-osc-yes 2 retired-osc "an osc command"
-case_ comment-tea-triple-dash     2 tea-flag "tea comment ---repo"
-ask_ comment-tea-case             comment "tea comment: lua/lua-y is maintained by other"
-ask_ comment-tea-wrong-repo       comment "tea comment: cannot tell which repository lua/lua-z#5 is in"
-ask_ comment-tea-var-index        comment "tea comment: it is not one literal tea command alone"
-ask_ comment-tea-lookup-fails     comment "tea comment: cannot read repos/AI/err/issues/1"
-ask_ comment-tea-maint-fails      comment "tea comment: cannot read repos/bad/_ObsPrj/raw/_maintainership.json"
-ask_ comment-tea-api-patch        comment "tea api: tea api PATCH"
-ask_ comment-tea-api-header       comment "tea api: tea's option -H is not judged"
-ask_ comment-tea-pr-approve     comment "tea pulls approve"
-ask_ comment-tea-api            comment "tea api: it names no --login src.opensuse.org"
+case_ env-argv0-osc-yes 2 retired-tool "an osc command"
 ask_ comment-git-obs-pr         comment "git-obs pr comment"
 case_ comment-git-obs-review    2 incoming-approve "approving AI/mistral-vibe#3: it names no --commit SHA"
 case_ comment-git-obs-pr-list   0 - ""
@@ -2139,19 +1709,12 @@ case_ comment-gh-api-read       0 - ""
 case_ comment-gh-help           0 - ""
 case_ comment-in-commit-message 0 - ""
 case_ comment-echo              0 - ""
-ask_ comment-bash-c             comment "tea comment"
+case_ comment-bash-c 2 retired-tool "a tea command"
 # A line a forge bot acts on: autogits merges on a maintainer's "merge ok", the
 # group-review bot reviews on "@group : approve". Refused in any comment, review or
 # request message, inline, from a file or as a JSON body; one the guard cannot read too.
-case_ comment-merge-ok-tea      2 bot-directive 'the tea comment body with a bot directive ("merge ok")'
-case_ comment-merge-ok-sentence 0 - ""
-case_ comment-merge-ok-osc-file 2 retired-osc 'an osc command'
-case_ comment-merge-ok-osc-cat  2 retired-osc 'an osc command'
-case_ comment-group-approve     2 bot-directive '("@qa-team : approve")'
 case_ comment-group-approve-api 2 bot-directive '("@factory-maintainers : approve")'
-case_ comment-body-unreadable   2 retired-osc "an osc command"
 case_ approve-message-merge-ok  2 bot-directive 'the git-obs pr review body with a bot directive ("Merge OK")'
-case_ tea-approve-merge-ok      2 bot-directive 'the tea pulls approve body with a bot directive ("merge ok")'
 case_ geectl-approve-comment-merge-ok 2 bot-directive 'the geectl pull-request approve body with a bot directive ("merge ok")'
 case_ geectl-approve-message-merge-ok 2 bot-directive 'the geectl pull-request approve body with a bot directive ("merge ok")'
 case_ geectl-decline-comment-merge-ok 2 bot-directive 'the geectl pull-request decline body with a bot directive ("merge ok")'
@@ -2163,25 +1726,10 @@ case_ geectl-add-comment-body-merge-ok 2 bot-directive 'the geectl request add-c
 case_ geectl-instance-before-leaf 2 bot-directive 'the geectl pull-request approve body with a bot directive ("merge ok")'
 case_ geectl-instance-after-leaf 2 bot-directive 'the geectl pull-request approve body with a bot directive ("merge ok")'
 case_ geectl-submit-body-merge-ok 2 bot-directive 'the geectl pull-request submit body with a bot directive ("merge ok")'
-case_ accept-message-merge-ok   2 retired-osc 'an osc command'
-# tea joins a body's words; a clause that starts with it counts; git obs is git-obs; a
-# sentence about someone's approval is no group directive.
-case_ comment-merge-ok-split    2 bot-directive 'with a bot directive ("merge ok")'
-case_ comment-group-split       2 bot-directive 'with a bot directive ("@qa-team : approve")'
-case_ tea-approve-split         2 bot-directive 'with a bot directive ("merge ok")'
 # Only a line, or a list item, that starts with it: not a clause after a comma or colon.
-case_ comment-merge-ok-clause   0 - ""
-case_ comment-merge-ok-colon    0 - ""
-case_ comment-merge-ok-numbered 2 bot-directive 'with a bot directive ("merge ok")'
 case_ comment-git-obs-space     2 bot-directive 'with a bot directive ("merge ok")'
-case_ comment-group-human       0 - ""
-# An ask never outweighs a refusal elsewhere in the call.
-case_ comment-deny-wins         2 retired-osc "an osc command"
 # osc's options, its slash-split operands, a held subcommand; git obs; a closing comment.
 # gh is not judged: GitHub is outside the packaging forges (the gh cases above and below run).
-case_ comment-osc-option-first 2 retired-osc "an osc command"
-case_ comment-osc-slash 2 retired-osc "an osc command"
-case_ comment-osc-sub-variable 2 retired-osc "an osc command"
 case_ comment-gh-repo-first      0 - ""
 ask_ comment-git-obs-subcommand comment "git-obs pr comment"
 case_ comment-gh-pr-close        0 - ""
@@ -2192,125 +1740,20 @@ case_ comment-gh-pr-close-plain 0 - ""
 ask_ comment-git-obs-close-plain others-request "git-obs pr close AI/mistral-vibe#3: opened by other"
 
 echo "--- an accept or a forward is unattended only where autoforward-gate.sh says ELIGIBLE"
-case_ accept-own-eligible       2 retired-osc "an osc command"
-case_ accept-git-eligible       2 retired-osc "an osc command"
-case_ accept-own-var            2 retired-osc "an osc command"
-# Someone else's request is accepted only through its incoming review (the cases of
-# contributors' submissions, below), and one the guard cannot read may be someone else's.
-case_ accept-others-request     2 retired-osc "an osc command"
-case_ accept-others-maintained 2 retired-osc "an osc command"
-case_ accept-two-own           2 retired-osc "an osc command"
-case_ accept-not-yours-package 2 retired-osc "an osc command"
-case_ accept-reviewer 2 retired-osc "an osc command"
-case_ accept-unreadable         2 retired-osc "an osc command"
-case_ accept-no-action          2 retired-osc "an osc command"
-case_ accept-api-no-action      2 retired-osc "an osc command"
-case_ accept-group-maintained   2 retired-osc "an osc command"
-case_ accept-delete-request 2 retired-osc "an osc command"
-case_ accept-unknown-id         2 retired-osc "an osc command"
-case_ forward-not-yours 2 retired-osc "an osc command"
-case_ forward-wrong-devel 2 retired-osc "an osc command"
-case_ forward-link-into-here    2 retired-osc "an osc command"
-case_ forward-project-reviewer 2 retired-osc "an osc command"
-case_ forward-unowned-project   2 retired-osc "an osc command"
-case_ forward-meta-fails 2 retired-osc "an osc command"
-case_ forward-from-checkout     2 retired-osc "an osc command"
-# osc's own option table: -i and -G, --user are no request ids; the verb, as the call sets it.
-case_ accept-interactive-flag   2 retired-osc "an osc command"
-case_ accept-group-option       2 retired-osc "an osc command"
-case_ accept-user-option        2 retired-osc "an osc command"
-case_ accept-verb-variable      2 retired-osc "an osc command"
-case_ accept-approve            2 retired-osc "an osc command"
-case_ accept-approvenew 2 retired-osc "an osc command"
-case_ accept-review-alias 2 retired-osc "an osc command"
-case_ accept-review-own-eligible 2 retired-osc "an osc command"
-case_ accept-review-decline 2 retired-osc "an osc command"
-case_ accept-decline 2 retired-osc "an osc command"
-case_ accept-api-accepted       2 retired-osc "an osc command"
-case_ accept-api-own            2 retired-osc "an osc command"
-case_ accept-api-declined 2 retired-osc "an osc command"
-case_ accept-revoke             2 retired-osc "an osc command"
-case_ osc-sub-unknown 2 retired-osc "an osc command"
-# Closing someone else's request declines their work, and --force skips its reviews:
-# the user's call. The user's own requests run as before.
-case_ supersede-others 2 retired-osc "an osc command"
-case_ supersede-own             2 retired-osc "an osc command"
-case_ revoke-others 2 retired-osc "an osc command"
-case_ revoke-own                2 retired-osc "an osc command"
-case_ reopen-others 2 retired-osc "an osc command"
-case_ sr-s-others 2 retired-osc "an osc command"
-case_ sr-supersede-long-others 2 retired-osc "an osc command"
-case_ revoke-api-others 2 retired-osc "an osc command"
-case_ accept-force-others       2 retired-osc "an osc command"
-case_ accept-force-own          2 retired-osc "an osc command"
-case_ accept-or-revoke-others   2 retired-osc "an osc command"
-case_ mr-s-others 2 retired-osc "an osc command"
-# The API takes its parameters from the body too, and a ; separates them.
-case_ revoke-api-body 2 retired-osc "an osc command"
-case_ revoke-api-semicolon 2 retired-osc "an osc command"
-case_ accept-api-body           2 retired-osc "an osc command"
-case_ decline-api-body 2 retired-osc "an osc command"
 # Closing, or any API write to, a PR someone else opened; your own PRs run.
-ask_ pr-close-others-tea        others-request "tea pulls close perl/perl-Foo#2: opened by other"
+case_ pr-close-others-tea 2 retired-tool "a tea command"
 ask_ pr-close-others-git-obs    others-request "git-obs pr close perl/perl-Foo#2: opened by other"
 ask_ pr-close-others-api        others-request "git-obs api PATCH perl/perl-Foo#2: opened by other"
-ask_ pr-close-others-tea-api    others-request "tea api PATCH perl/perl-Foo#2: opened by other"
-case_ pr-close-own              0 - ""
 case_ pr-close-own-git-obs      0 - ""
-# tea's issues close, reopen and edit take a PR's number as well (the issues endpoint).
-ask_ tea-issue-close-others     others-request "tea issues close perl/perl-Foo#2: opened by other"
-ask_ tea-i-close-others         others-request "tea i close perl/perl-Foo#2: opened by other"
-ask_ tea-issue-edit-others      others-request "tea issue edit perl/perl-Foo#2: opened by other"
-ask_ tea-pr-reopen-others       others-request "tea pulls reopen perl/perl-Foo#2: opened by other"
 ask_ gitobs-pr-reopen-others    others-request "git-obs pr reopen perl/perl-Foo#2: opened by other"
-# A listing's --state takes a value: "open" there is no verb. The verbs still ask.
-case_ tea-pulls-state-open      0 - ""
-case_ tea-pulls-state-eq        0 - ""
-case_ tea-pulls-list-state      0 - ""
-ask_ tea-pulls-state-then-reopen others-request "tea pulls reopen perl/perl-Foo#2: opened by other"
-ask_ tea-pr-open-others         others-request "tea pulls open perl/perl-Foo#2: opened by other"
-case_ tea-issue-close-own       0 - ""
-# Every lookup goes to the instance osc -A names: here, one with none of the stubs.
-case_ forward-apiurl 2 retired-osc "an osc command"
 # No agreement check with autoforward-gate.sh anymore: that gate judged the
 # retired tool's submit requests, and the guard refuses every call of it
 # outright, so there is nothing to agree on. The plain form is covered by
-# osc-sr-factory-plain below.
+# retired-osc-plain above.
 
 echo "--- a contributor's submission: accepted or approved through its incoming review, on the user's go"
-# Without a review recorded, refused; with PASS or FIXABLE of what OBS holds now, asked,
-# the review and the facts checked again in the ask.
-case_ accept-others-unreviewed  2 retired-osc "an osc command"
-case_ accept-pass 2 retired-osc "an osc command"
-case_ accept-pass 2 retired-osc "an osc command"
-case_ accept-fixable 2 retired-osc "an osc command"
-case_ accept-api-pass 2 retired-osc "an osc command"
-# A review accept is the user as a reviewer: asked as before unless ELIGIBLE, on
-# Factory's packages too, whoever filed the request.
-case_ accept-review-accept-pass 2 retired-osc "an osc command"
-case_ accept-review-factory 2 retired-osc "an osc command"
-case_ accept-api-review-factory 2 retired-osc "an osc command"
-case_ accept-block              2 retired-osc "an osc command"
-case_ accept-files-moved        2 retired-osc "an osc command"
-case_ accept-target-moved       2 retired-osc "an osc command"
-case_ accept-no-rev             2 retired-osc "an osc command"
-case_ accept-link-rev           2 retired-osc "an osc command"
-# A _link source is pinned only by its expanded srcmd5 at that rev: another srcmd5 may
-# be the link's own, whose expansion moves with the package it links to.
-case_ accept-link-rev-moved     2 retired-osc "an osc command"
-case_ accept-red-build 2 retired-osc "an osc command"
-case_ accept-link-target-rev 2 retired-osc "an osc command"
-case_ accept-link-target-moved 2 retired-osc "an osc command"
-case_ accept-link-target-stale 2 retired-osc "an osc command"
-case_ accept-link-pinned 2 retired-osc "an osc command"
-case_ accept-multi-action       2 retired-osc "an osc command"
-case_ accept-options            2 retired-osc "an osc command"
-case_ accept-home-target        2 retired-osc "an osc command"
-# The stamp's key is the whole sha256: the 48-bit key of old is no key.
-case_ accept-key12              2 retired-osc "an osc command" HOME="$work/oldkey"
-case_ accept-from-reviewer-agent 2 retired-osc "an osc command"
 # A devel PR: git-obs pr review approve --commit of the head reviewed, in the devel
-# organisation the project git syncs from; tea's approve keeps asking as a comment.
+# organisation the project git syncs from.
 ask_ approve-git-obs-pass       incoming-approve "approving incorg/incgit#5 by contrib at 555555555555: review PASS"
 ask_ approve-git-obs-pass       incoming-approve "0 findings); build at review: no green build of this head"
 case_ approve-no-commit         2 incoming-approve "approving incorg/incgit#5: it names no --commit SHA"
@@ -2326,38 +1769,6 @@ ask_ approve-underscore-name    incoming-approve "approving incorg/inc_under#11 
 # A SHA-256 repository's head, as src.opensuse.org's newer ones name it.
 ask_ approve-git-obs-sha256     incoming-approve "approving incorg/incgit#14 by contrib at 141414141414: review PASS"
 case_ approve-from-reviewer-agent 2 incoming-self "git-obs pr review approve from agent incoming-review"
-ask_ approve-tea-asks           comment "tea pulls approve"
-# A comment on a contributor's item in a package the user maintains runs when its text is
-# the one the review recorded (its sha256), and asks otherwise.
-case_ comment-foreign-stamped   2 retired-osc "an osc command"
-case_ comment-tea-foreign-stamped 0 - ""
-case_ comment-foreign-unstamped 2 retired-osc "an osc command"
-case_ comment-foreign-other-text 2 retired-osc "an osc command"
-ask_ comment-tea-foreign-other-text comment "tea comment: incorg/incgit#5 by contrib: not the comment its review recorded"
-case_ comment-from-reviewer-agent 2 retired-osc "an osc command"
-# An accepted FIXABLE review holds the Factory forward until devel holds the follow-up.
-case_ forward-fixable-pending   2 retired-osc "an osc command"
-case_ forward-fixable-pending-git 2 retired-osc "an osc command"
-case_ forward-after-followup    2 retired-osc "an osc command"
-case_ forward-after-followup    2 retired-osc "an osc command" HOME="$work/badhome"
-# word: read now, compared by its sha256, the tea command still alone in the call.
-case_ comment-tea-file-stamped  0 - ""
-ask_ comment-tea-file-other-text comment "tea comment: incorg/incgit#12 by contrib: not the comment its review recorded"
-case_ comment-tea-file-written  2 bot-directive-unknown "cannot read the tea comment body"
-ask_ comment-tea-file-two-subs  comment "tea comment: it is not one literal tea command alone"
-# Unquoted, bash would split and glob what cat prints: tea would post other text.
-ask_ comment-tea-file-unquoted  comment "tea comment: it is not one literal tea command alone"
-# The guard runs elsewhere (-C), as the opencode plugins run it.
-case_ comment-tea-file-proc-cwd 2 bot-directive-unknown "cannot read the tea comment body" -C "$W"
-case_ comment-tea-file-proc-link 2 bot-directive-unknown "cannot read the tea comment body" -C "$W"
-case_ comment-osc-file-proc-cwd 2 retired-osc "an osc command" -C "$W"
-case_ comment-osc-file-stamped 2 retired-osc "an osc command"
-# A .. after a link in the event's directory climbs from where the link leads, as cat's.
-ask_ comment-tea-file-dotdot    comment "tea comment: incorg/incgit#12 by contrib: not the comment its review recorded"
-case_ comment-osc-file-dotdot 2 retired-osc "an osc command"
-case_ forward-fixable-in-factory 2 retired-osc "an osc command"
-case_ forward-fixable-in-factory-git 2 retired-osc "an osc command"
-case_ forward-fixable-factory-err 2 retired-osc "an osc command"
 # Only the incoming-review agent records a review; a suite hands the recorder its option
 # from a fixture file, which only the agent's own command line may not do.
 case_ incoming-record-main      2 incoming-self "incoming-review.sh --record from the main session"
@@ -2373,13 +1784,10 @@ case_ reviewer-rpmspec-bare     2 incoming-self "rpmspec from agent incoming-rev
 case_ reviewer-rpm-specfile     2 incoming-self "rpm from agent incoming-review"
 case_ reviewer-rpmbuild         2 incoming-self "rpmbuild from agent incoming-review"
 case_ reviewer-quilt            2 incoming-self "quilt setup from agent incoming-review"
-case_ reviewer-osc-build        2 retired-osc "an osc command"
-case_ reviewer-osc-service      2 retired-osc "an osc command"
 case_ reviewer-gate             2 incoming-self "gate.sh from agent incoming-review"
 case_ reviewer-target-gate      2 incoming-self "target-gate.sh from agent incoming-review"
 case_ reviewer-reads            0 - ""
 case_ reviewer-rpmspec-main     0 - ""
-case_ reviewer-osc-build-main   2 retired-osc "an osc command"
 # The whole rpm family by name or through a link (rpmlint runs rpm -q --specfile), a
 # checkout or update that runs the source services, a shell's options before its script,
 # and the skill's scripts that build or sync.
@@ -2387,32 +1795,15 @@ case_ reviewer-rpmquery         2 incoming-self "rpmquery from agent incoming-re
 case_ reviewer-rpm-query        2 incoming-self "rpm from agent incoming-review"
 case_ reviewer-rpmlint          2 incoming-self "rpmlint from agent incoming-review"
 case_ reviewer-rpm-link         2 incoming-self "rpx (rpmspec) from agent incoming-review"
-case_ reviewer-osc-co-s         2 retired-osc "an osc command"
-case_ reviewer-osc-co-cluster   2 retired-osc "an osc command"
-case_ reviewer-osc-up-long      2 retired-osc "an osc command"
-case_ reviewer-osc-co-plain     2 retired-osc "an osc command"
 case_ reviewer-bash-opts        2 incoming-self "gate.sh from agent incoming-review"
 case_ reviewer-pool-pr          2 incoming-self "pool-pr.sh from agent incoming-review"
 case_ reviewer-leap-sync        2 incoming-self "leap-sync.sh from agent incoming-review"
 case_ reviewer-quilt-script     2 incoming-self "quilt-setup.sh from agent incoming-review"
 # The reviewing agents decline nothing: no revoke, supersede, decline or close either.
-case_ reviewer-revoke           2 retired-osc "an osc command"
-case_ reviewer-supersede        2 retired-osc "an osc command"
-case_ reviewer-decline          2 retired-osc "an osc command"
-case_ reviewer-tea-close        2 incoming-self "tea pulls close from agent changes-review"
 case_ reviewer-git-obs-close    2 incoming-self "git-obs pr close from agent incoming-review"
-case_ reviewer-api-revoke       2 retired-osc "an osc command"
-# A review of a repository named like the package holds its forward unless it is shown
-# not to: a package that syncs from no repository, or from another one, refuses it.
-case_ forward-hold-no-scmsync   2 retired-osc "an osc command"
-case_ forward-hold-other-org    2 retired-osc "an osc command"
-case_ forward-after-followup    2 retired-osc "an osc command" HOME="$work/listless"
 # The incoming-review agent commits nothing (osc commit runs the local source services),
 # and its call names nothing that changes which program a name runs: PATH as a word or
 # a variable, BASH_ENV, ENV=, the hash builtin, a nameref. The main session may.
-case_ reviewer-osc-ci 2 retired-osc "an osc command"
-case_ reviewer-osc-commit 2 retired-osc "an osc command"
-case_ osc-ci-devel 2 retired-osc "an osc command"
 for name in reviewer-path-prefix reviewer-path-export reviewer-path-for reviewer-path-subscript \
     reviewer-path-select reviewer-path-let reviewer-path-printf reviewer-path-read; do
   case_ "$name" 2 incoming-self "PATH from agent incoming-review"
@@ -2454,24 +1845,24 @@ echo "--- the command a wrapper runs is judged: fakeroot, strace, ltrace, unshar
 # policy option without a priority.
 for n in fakeroot strace ltrace unshare flock flock-c taskset chrt prlimit systemd-run nsenter setpriv script-c \
   script-qc script-attached script-long-prefix script-after-file chrt-policy; do
-  case_ "wrap-$n" 2 retired-osc "an osc command"
+  case_ "wrap-$n" 2 retired-tool "an osc command"
 done
 case_ reviewer-script-qc        2 incoming-self "rpmspec from agent incoming-review"
 # A script of the agent's named like a wrapper, run by its path, is read as a script:
 # only a bare name or an ELF binary unwraps.
 for n in flock script nohup; do
-  case_ "wrapname-$n" 2 retired-osc "an osc command"
+  case_ "wrapname-$n" 2 retired-tool "an osc command"
 done
 case_ wrapname-strace           2 incoming-self "rpmspec from agent incoming-review"
 # A wrapper by a variable's path is the real one once the call's value places it: unwrapped
 # when it is an ELF binary; one only the shell can place is refused, in a script too.
-case_ wrapvar-nice-decline 2 retired-osc "an osc command"
+case_ wrapvar-nice-decline 2 retired-tool "an osc command"
 for n in timeout nohup-quoted env-braced in-script script-qc; do
-  case_ "wrapvar-$n" 2 retired-osc "an osc command"
+  case_ "wrapvar-$n" 2 retired-tool "an osc command"
 done
 case_ wrapvar-nice-approve       2 incoming-approve "approving incorg/incgit#5: it names no --commit SHA"
 case_ wrapvar-push               2 push-pr-head "pool/tesseract-ocr#3"
-case_ wrapvar-merge              2 merge-tea "tea PR merge"
+case_ wrapvar-merge 2 retired-tool "a tea command"
 case_ wrapvar-reviewer-flock     2 incoming-self "runs a command word held in a variable"
 case_ wrapvar-unset-in-script    2 exec-unresolved "UNSET_DIR/flock"
 
@@ -2563,7 +1954,6 @@ ask_ review-xargs               gate-args "gate.sh from the main session with th
 # --no-entry takes the next word, as --cleaner-deviation does: its value is no --review.
 case_ gate-no-entry-value        0 - ""
 # Each names the skill's own gate.sh by its absolute path.
-case_ sr-unbuilt 2 retired-osc "an osc command" PR_GUARD_SKILL_DIR="$S"
 ask_ review-array               gate-args "Write $S/scripts/gate.sh's arguments out literally" PR_GUARD_SKILL_DIR="$S"
 ask_ review-main-session        review-self "runs $S/scripts/gate.sh --review itself" PR_GUARD_SKILL_DIR="$S"
 # A substitution whose text spells --review is a review, wherever it stands.
@@ -2581,42 +1971,9 @@ case_ gate-run-loop             0 - ""
 case_ review-gate-run-main      0 - ""
 case_ review-reviewer-array     0 - ""
 echo "--- a commit or a request carries only a tree gate.sh judged, the request a reviewed one"
-case_ ci-unstamped 2 retired-osc "an osc command"
-case_ ci-scmsync                 2 retired-osc "an osc command"
-# The skill's scripts by their absolute path: told "Run scripts/gate.sh in the checkout",
-# agents wrote a gate of their own into the package checkout.
-case_ ci-unstamped 2 retired-osc "an osc command" PR_GUARD_SKILL_DIR="$S"
-case_ ci-unstamped 2 retired-osc "an osc command"
-case_ ci-edited-after-gate 2 retired-osc "an osc command"
-case_ ci-project-checkout 2 retired-osc "an osc command"
-case_ sr-unstamped 2 retired-osc "an osc command"
-case_ sr-unreviewed 2 retired-osc "an osc command"
-case_ sr-restaged 2 retired-osc "an osc command"
-case_ sr-unbuilt 2 retired-osc "an osc command"
-# A tree gated under --no-entry goes to a devel project, never to openSUSE:Factory: its
-# factory-auto declines a request with no new .changes entry whatever the reason.
-case_ sr-factory-no-entry 2 retired-osc "an osc command"
-case_ sr-devel-no-entry         2 retired-osc "an osc command"
-# gate.sh --obs-build judges the Factory/Tumbleweed repos: that build covers a request to
-# Factory or the devel project, another target only through the repos --repos added.
-case_ sr-obs-factory            2 retired-osc "an osc command"
-case_ sr-obs-devel              2 retired-osc "an osc command"
-case_ sr-obs-factory-leap 2 retired-osc "an osc command"
-case_ sr-obs-factory-leap 2 retired-osc "an osc command"
-case_ sr-obs-repos-leap         2 retired-osc "an osc command"
-case_ sr-obs-repos-leap-other 2 retired-osc "an osc command"
-case_ sr-obs-sle-sp             2 retired-osc "an osc command"
-# A default stamp's green Leap 16 repo covers a Leap 16 target only: a product whose
-# version the guard cannot read, or any other, needs a repo --repos added for it.
-case_ sr-obs-default-sle15 2 retired-osc "an osc command"
-case_ sr-obs-default-slfo 2 retired-osc "an osc command"
-case_ sr-obs-default-step 2 retired-osc "an osc command"
-# A version alone is not enough: 16.0 of a non-Leap product is no Leap 16 target.
-case_ sr-obs-default-sles16 2 retired-osc "an osc command"
 # No Tumbleweed build succeeded (both arches PRE-EXISTING): under the one-green bar the
 # Leap 16 build covers devel, so a geectl filing goes through unasked; from home:
 # straight to Factory it is refused whatever the build (devel-first).
-case_ sr-obs-nofac-factory 2 retired-osc "an osc command"
 case_ sr-obs-nofac-factory-geectl 2 devel-first "geectl request file from $h:tester:spark to openSUSE:Factory"
 case_ sr-obs-nofac-devel-geectl 0 - ""
 # In Factory with no devel project set: the home branch still files to the project it is developed in.
@@ -2635,83 +1992,19 @@ ask_ rfile-remote-no-source-package gate-stamp "cannot tell what geectl request 
 # geectl commits what is staged: a stamp of the working tree is not of an index that differs.
 ask_ geectl-commit-index-differs  gate-stamp "geectl commit of devel:tools/gwc-staged: no GREEN gate.sh run of this tree"
 case_ geectl-commit-index-clean   0 - ""
-case_ sr-obs-sle-other 2 retired-osc "an osc command"
-# No written target: osc picks the link or devel target, which a Factory-judged build covers.
-case_ sr-obs-bare               2 retired-osc "an osc command"
-# A GREEN build whose only reds are PRE-EXISTING (devel has them too) covers Factory and devel.
-case_ sr-obs-pre-factory        2 retired-osc "an osc command"
-case_ sr-obs-pre-devel          2 retired-osc "an osc command"
-case_ sr-unlistable 2 retired-osc "an osc command"
-case_ sr-no-source 2 retired-osc "an osc command"
-# A "." the guard cannot place names no project it can judge.
-case_ sr-dot-cwd-unknown        2 retired-osc "an osc command"
-# Judged before the call runs: anything else in it that can write may change the tree first.
-case_ ci-after-append          2 retired-osc "an osc command"
-case_ ci-sr-after-append       2 retired-osc "an osc command"
-case_ ci-after-sed             2 retired-osc "an osc command"
-case_ ci-after-osc-add         2 retired-osc "an osc command"
-case_ ci-after-script          2 retired-osc "an osc command"
-case_ ci-loop-edit-after       2 retired-osc "an osc command"
-case_ ci-then-sr               2 retired-osc "an osc command"
+case_ ci-loop-edit-after 2 retired-tool "an osc command"
 # Recording the review and committing in one call, eleven times in one session: a fault
 # the agent fixes by splitting the call, so it is refused with the order to follow.
-case_ ci-after-review            2 retired-osc "an osc command"
-case_ ci-after-review            2 retired-osc "an osc command"
-case_ ci-unstamped-after-gate    2 retired-osc "an osc command"
-case_ ci-redirect-devnull       2 retired-osc "an osc command"
-case_ accept-api-approve        2 retired-osc "an osc command"
-case_ accept-api-slash          2 retired-osc "an osc command"
 ask_ comment-git-obs-reopen     comment "git-obs pr reopen with a comment"
 # A reopen without a comment is no comment; of a PR someone else opened, it asks as a reopen.
 ask_ comment-git-obs-reopen-plain others-request "git-obs pr reopen AI/mistral-vibe#3: opened by other"
-# A commit is refused only for a write that runs before it and lands in its checkout; a request
-# for any write anywhere in the call.
-case_ ci-after-sort-o          2 retired-osc "an osc command"
-case_ ci-after-uniq-out        2 retired-osc "an osc command"
-case_ ci-git-C-status           2 retired-osc "an osc command"
-case_ ci-log-redirect           2 retired-osc "an osc command"
-case_ ci-log-tee                2 retired-osc "an osc command"
-case_ ci-note-outside           2 retired-osc "an osc command"
-case_ ci-while-edit-after      2 retired-osc "an osc command"
+case_ ci-while-edit-after 2 retired-tool "an osc command"
 # A path through a link and .. lands where the link points, not where normpath says.
 mkdir -p "$work/osc/devel/x/sub" && ln -sfn "$work/osc/devel/x/sub" "$work/links/co"
-case_ ci-symlink-dotdot        2 retired-osc "an osc command"
-# What runs beside the commit, backgrounded or in its pipeline, writes during it.
-case_ ci-background-then-edit  2 retired-osc "an osc command"
-case_ ci-pipe-tee-into         2 retired-osc "an osc command"
-# Registering a trap and waiting write nothing: a request beside them stays unasked.
-case_ sr-trap-wait              2 retired-osc "an osc command"
-# A trap's command runs when the call ends, after every write in it.
-case_ trap-ci-then-append      2 retired-osc "an osc command"
-case_ trap-ci-then-sed         2 retired-osc "an osc command"
-case_ trap-cleanup-then-ci      2 retired-osc "an osc command"
-# A backgrounded group, every command of it; coproc runs in the background too.
-case_ ci-brace-background      2 retired-osc "an osc command"
-case_ ci-subshell-background   2 retired-osc "an osc command"
-case_ ci-coproc                2 retired-osc "an osc command"
-# A submit sends what OBS holds: only a write before it that can change that counts --
-# a commit, a script, a write into a checkout -- not its own log or one outside checkouts.
-case_ sr-after-write-anywhere   2 retired-osc "an osc command"
-case_ seq-sr-tee-log             2 retired-osc "an osc command"
-case_ seq-sr-redirect-out        2 retired-osc "an osc command"
-case_ seq-sr-after-checkout-write 2 retired-osc "an osc command"
-# A directory made outside the checkout changes none of its files.
-case_ seq-mkdir-then-ci          2 retired-osc "an osc command"
-# cp, rm and tar with a known target outside the checkout change none of its files;
-# into it (a copy over the spec, an archive unpacked there) they do.
-case_ seq-cp-out-then-ci         2 retired-osc "an osc command"
-case_ seq-rm-out-then-ci         2 retired-osc "an osc command"
-case_ seq-tar-out-then-ci        2 retired-osc "an osc command"
-case_ seq-cp-in-then-ci          2 retired-osc "an osc command"
-case_ seq-tar-x-then-ci          2 retired-osc "an osc command"
-# A destination that holds the checkout writes into it too: a copy or unpack into its project
-# directory or "..". One in the home directory or in another checkout does not.
-case_ seq-cp-project-then-ci     2 retired-osc "an osc command"
-case_ seq-cp-dotdot-then-ci      2 retired-osc "an osc command"
-case_ seq-tar-x-dotdot-then-ci   2 retired-osc "an osc command"
-case_ seq-cp-project-then-sr     2 retired-osc "an osc command"
-case_ seq-cp-home-then-ci        2 retired-osc "an osc command"
-case_ seq-cp-other-co-then-ci    2 retired-osc "an osc command"
+case_ trap-ci-then-append 2 retired-tool "an osc command"
+case_ trap-ci-then-sed 2 retired-tool "an osc command"
+case_ ci-brace-background 2 retired-tool "an osc command"
+case_ ci-coproc 2 retired-tool "an osc command"
 # The account: geectl config show, once per call and in memory only. A file a
 # call can write is no source for it: an earlier call could name someone else there.
 mkdir -p "$work/whois/bin" "$work/whois/home/.cache/opensuse-packaging"
@@ -2887,114 +2180,15 @@ m = importlib.util.module_from_spec(spec); spec.loader.exec_module(m)
 sys.exit(1 if m.new_package("openSUSE:Factory", "npkg", m.Ctx("/")) else 0)
 PY
 echo "--- deletes never take requests with them: one package at a time, no force"
-case_ rdelete-force-recursive     2 retired-osc "an osc command"
-case_ rdelete-force-combined      2 retired-osc "an osc command"
-case_ rdelete-force-abbrev        2 retired-osc "an osc command"
-case_ rdelete-force-apiurl        2 retired-osc "an osc command"
-case_ rdelete-recursive-project   2 retired-osc "an osc command"
-case_ rdelete-recursive-long      2 retired-osc "an osc command"
-case_ rdelete-var-force           2 retired-osc "an osc command"
-case_ rdelete-var-unknown         2 retired-osc "an osc command"
-case_ rdelete-guessed-osc         2 retired-osc "an osc command"
-case_ rdelete-plain-package       2 retired-osc "an osc command"
-case_ rdelete-var-message        2 retired-osc "an osc command"
-case_ rdelete-empty-project       2 retired-osc "an osc command"
-case_ rdelete-for-literal         2 retired-osc "an osc command"
+case_ rdelete-guessed-osc 2 retired-tool "a command that may be osc"
+case_ rdelete-for-literal 2 retired-tool "an osc command"
 # The geectl form: a forced or recursive delete, and one naming what it deletes
 # only through a variable.
 case_ geectl-rdelete-pending           2 rdelete-pending "geectl remote delete-package --force"
 case_ geectl-rdelete-project-recursive 2 rdelete-pending "geectl remote delete-project --recursive"
 case_ geectl-rdelete-unknown           2 rdelete-unknown "geectl remote delete-package with \$PKG"
-case_ api-delete-source           2 retired-osc "an osc command"
-case_ api-delete-joined           2 retired-osc "an osc command"
-case_ api-delete-method           2 retired-osc "an osc command"
-case_ api-delete-method-eq        2 retired-osc "an osc command"
-case_ api-delete-var              2 retired-osc "an osc command"
-case_ api-delete-var-unknown      2 retired-osc "an osc command"
-case_ api-get-source              2 retired-osc "an osc command"
-case_ api-delete-m                2 retired-osc "an osc command"
-case_ api-delete-m-joined         2 retired-osc "an osc command"
-case_ api-delete-m-force          2 retired-osc "an osc command"
-# OBS reads the path decoded, slashes collapsed and dot segments resolved:
-# "/source/$P/$K/" with an empty K is project P.
-case_ api-delete-double-slash     2 retired-osc "an osc command"
-case_ api-delete-empty-var        2 retired-osc "an osc command"
-case_ api-delete-dotdot           2 retired-osc "an osc command"
-case_ api-delete-encoded-dot      2 retired-osc "an osc command"
-# A file, the _link or an attribute is no project or package: nothing is revoked.
-case_ api-delete-link             2 retired-osc "an osc command"
-case_ api-delete-file             2 retired-osc "an osc command"
-case_ api-delete-attribute        2 retired-osc "an osc command"
-# ... wherever the message comes from: a substitution, a file, stdin, a variable,
-# a --message prefix. Only the prose counts, the text before a "- "/"* " list.
-case_ msg-subst-cat-long         2 retired-osc "an osc command"
-# read, printf -v, declare -n and mapfile leave a value only the shell knows; a
-# substitution's files are placed where its own cd leaves it; printf widths,
-# reused formats and brace expansion are unknown; a loop's many spellings are
-# measured by their longest.
-case_ msg-read-stale             2 retired-osc "an osc command"
-case_ msg-printf-v-stale         2 retired-osc "an osc command"
-case_ msg-declare-n              2 retired-osc "an osc command"
-case_ msg-mapfile                2 retired-osc "an osc command"
-case_ msg-subst-cd               2 retired-osc "an osc command"
-case_ msg-subst-cd-unknown       2 retired-osc "an osc command"
-# 70 packages are more spellings than the guard expands: which ones it forwards is unknown.
-case_ msg-loop-70-short 2 retired-osc "an osc command"
-case_ msg-loop-70-long           2 retired-osc "an osc command"
-case_ msg-printf-width           2 retired-osc "an osc command"
-case_ msg-printf-reuse           2 retired-osc "an osc command"
-case_ msg-echo-brace             2 retired-osc "an osc command"
-# Text is resolved like a -m word: stdin, here-strings, echo/printf of variables,
-# expanding heredocs, += and every writer of a substitution; unknown is refused.
-case_ msg-herestring-var-long    2 retired-osc "an osc command"
-case_ msg-echo-var-pipe-long     2 retired-osc "an osc command"
-case_ msg-printf-subst-long      2 retired-osc "an osc command"
-case_ msg-heredoc-expanding-long 2 retired-osc "an osc command"
-case_ msg-plus-equals-long       2 retired-osc "an osc command"
-case_ msg-subst-two-writers-long 2 retired-osc "an osc command"
-case_ msg-echo-unset-pipe        2 retired-osc "an osc command"
-case_ msg-heredoc-expanding-unset 2 retired-osc "an osc command"
-# Every line but a "- " item is prose, wherever it sits; an item is at most 100
-# characters, the message 1000.
-case_ msg-changes-bullets        2 retired-osc "an osc command"
-case_ msg-changes-entries        2 retired-osc "an osc command"
-case_ msg-prose-after-list       2 retired-osc "an osc command"
-case_ msg-long-list-line         2 retired-osc "an osc command"
-case_ msg-list-over-1000         2 retired-osc "an osc command"
-case_ msg-star-list              2 retired-osc "an osc command"
-# Single quotes, $'...' and \$ are literal; $(<FILE) reads FILE.
-case_ msg-single-quoted-dollar   2 retired-osc "an osc command"
-case_ msg-ansi-c-quoted          2 retired-osc "an osc command"
-case_ msg-escaped-dollar         2 retired-osc "an osc command"
-case_ msg-double-quoted-unset    2 retired-osc "an osc command"
-case_ msg-heredoc-quoted-dollar  2 retired-osc "an osc command"
-case_ msg-subst-redirect-long    2 retired-osc "an osc command"
-case_ msg-subst-redirect-short   2 retired-osc "an osc command"
-case_ msg-subst-cat-short        2 retired-osc "an osc command"
-case_ msg-subst-heredoc-long     2 retired-osc "an osc command"
-case_ msg-subst-heredoc-short    2 retired-osc "an osc command"
-case_ msg-file-long              2 retired-osc "an osc command"
-case_ msg-file-short             2 retired-osc "an osc command"
-case_ msg-file-stdin-long        2 retired-osc "an osc command"
-case_ msg-file-stdin-short       2 retired-osc "an osc command"
-case_ msg-var-long               2 retired-osc "an osc command"
-case_ msg-var-short              2 retired-osc "an osc command"
-case_ msg-var-subst-long         2 retired-osc "an osc command"
-case_ msg-prefix-eq-long         2 retired-osc "an osc command"
-case_ msg-prefix-space-long      2 retired-osc "an osc command"
-case_ msg-prefix-short           2 retired-osc "an osc command"
-case_ msg-prose-then-list        2 retired-osc "an osc command"
-case_ msg-inline-prose-then-list 2 retired-osc "an osc command"
-case_ msg-long-prose-then-list   2 retired-osc "an osc command"
-case_ msg-deletereq-long         2 retired-osc "an osc command"
-case_ msg-changedevel-long       2 retired-osc "an osc command"
-case_ msg-dr-short               2 retired-osc "an osc command"
-# A message it cannot read now is refused.
-case_ msg-var-unset              2 retired-osc "an osc command"
-case_ msg-file-missing           2 retired-osc "an osc command"
-case_ msg-file-written           2 retired-osc "an osc command"
-case_ msg-stdin-unknown          2 retired-osc "an osc command"
-case_ msg-subst-unknown          2 retired-osc "an osc command"
+case_ msg-loop-70-short 2 retired-tool "an osc command"
+case_ msg-loop-70-long 2 retired-tool "an osc command"
 
 echo "--- geectl's leaves parse as geectl reads them"
 # check is a group whose leaves only read: no writer beside a stamped commit.
@@ -3020,14 +2214,12 @@ check source-files: devel:tools x"
   || { fail "geectl leaves parse otherwise:"; printf '%s\n' "$got" | sed 's/^/    /'; }
 
 echo "--- a help invocation of a guarded tool does nothing"
-case_ help-tea-create           0 - ""
-case_ help-tea-merge-h          0 - ""
+case_ help-tea-create 2 retired-tool "a tea command"
 case_ help-git-obs-merge        0 - ""
 case_ help-git-obs-space-create 0 - ""
 case_ help-git-push             0 - ""
-case_ help-osc-build            0 - ""
+case_ help-osc-build 2 retired-tool "an osc command"
 # ... unless it is an option's value or an operand, and a script is read whatever its arguments.
-case_ help-as-option-value      2 create-tea   "tea PR create"
 case_ help-after-dashdash       2 push-pr-head "pool/tesseract-ocr#3"
 case_ help-script-still-read    2 create-api   "a write to pool pulls"
 
@@ -3100,19 +2292,18 @@ case_ cred-brace-redirect        2 credential-read "a redirection reads ~/.netrc
 case_ cred-brace-too-many        2 credential-read "a brace expansion past 64 words"
 # Looking is not reading, a write is not a read, and a word is not a file:
 # a search pattern, a commit message, a package named for a helper.
-case_ cred-ls-config             0 - ""
-case_ cred-stat-test             0 - ""
+case_ cred-ls-config 0 - ""
+case_ cred-stat-test 0 - ""
 case_ cred-ls-in-cred-dir        0 - ""
 case_ cred-find-listing          0 - ""
-case_ cred-write-fake-config     0 - ""
-case_ cred-spec-oauth            2 retired-osc "an osc command"
+case_ cred-write-fake-config 0 - ""
 case_ cred-spec-askpass          0 - ""
-case_ cred-grep-pattern          0 - ""
-case_ cred-commit-message        0 - ""
+case_ cred-grep-pattern 0 - ""
+case_ cred-commit-message 0 - ""
 case_ cred-grep-elsewhere        0 - ""
 case_ cred-brace-sources         0 - ""
 case_ cred-brace-quoted-echo     0 - ""
-case_ cred-brace-ls              0 - ""
+case_ cred-brace-ls 0 - ""
 case_ cred-brace-ls-many         0 - ""
 case_ cred-brace-backup          0 - ""
 case_ cred-brace-find-exec       0 - ""
@@ -3120,10 +2311,10 @@ case_ cred-brace-sequence-small  0 - ""
 case_ cred-parallel-plain        0 - ""
 # The tools read their own: osc its --config, git-obs its --gitea-config.
 case_ cred-osc-own-config        2 credential-read "osc reads ~/.config/osc/oscrc: a login is read only by the tool that"
-case_ cred-git-obs-own-config    0 - ""
+case_ cred-git-obs-own-config 0 - ""
 # A grep that prints only a build-* setting of oscrc (build-summary.sh and
 # target-gate.sh read build-root so); any other key or a context option reads more.
-case_ cred-build-root-grep       0 - ""
+case_ cred-build-root-grep 0 - ""
 case_ cred-oscrc-grep-pass       2 credential-read "grep reads ~/.config/osc/oscrc"
 case_ cred-oscrc-grep-context    2 credential-read "grep reads ~/.config/osc/oscrc"
 # An askpass program hands git or ssh a password: setting one, or running or
@@ -3147,22 +2338,10 @@ case_ secret-gh-git-credential   2 secret-gh      "gh auth git-credential"
 case_ secret-git-obs-login-list  2 secret-git-obs "git-obs login list"
 case_ secret-git-obs-space       2 secret-git-obs "git-obs login list"
 case_ secret-git-obs-helper      2 secret-git-obs "git-obs gitcredentials-helper"
-case_ secret-tea-helper          2 secret-tea     "tea login helper"
-case_ secret-tea-edit            2 secret-tea     "tea logins e"
-case_ secret-osc-dump-full       2 retired-osc     "an osc command"
-case_ secret-osc-dump-prefix     2 retired-osc     "an osc command"
-case_ secret-osc-dump-var        2 retired-osc     "an osc command"
-case_ secret-osc-dump-var-unknown 2 retired-osc    "an osc command"
-case_ secret-osc-http-debug      2 retired-osc     "an osc command"
-case_ secret-osc-http-debug-cluster 2 retired-osc  "an osc command"
-case_ secret-osc-http-full-prefix 2 retired-osc    "an osc command"
-case_ secret-osc-setopt-debug    2 retired-osc     "an osc command"
-case_ secret-osc-env-debug       2 retired-osc     "an osc command"
-case_ secret-osc-token           2 retired-osc     "an osc command"
-case_ secret-osc-token-apiurl    2 retired-osc     "an osc command"
-case_ secret-osc-quoted          2 retired-osc     "an osc command"
-case_ secret-osc-config-pass     2 retired-osc     "an osc command"
-case_ secret-osc-api-person-token 2 retired-osc    "an osc command"
+case_ secret-osc-dump-var 2 retired-tool "an osc command"
+case_ secret-osc-dump-var-unknown 2 retired-tool "a command that may be osc"
+case_ secret-osc-env-debug 2 retired-tool "an osc command"
+case_ secret-osc-quoted 2 retired-tool "an osc command"
 case_ geectl-secret-create-token 2 secret-geectl "geectl remote create-token"
 case_ secret-git-credential-fill 2 secret-git     "git credential fill"
 case_ secret-git-credential-helper 2 secret-git   "git credential-libsecret get"
@@ -3170,14 +2349,9 @@ case_ secret-git-credential-direct 2 secret-git   "git-credential-oauth get"
 case_ secret-tool-lookup         2 secret-tool    "secret-tool lookup"
 case_ secret-tool-search         2 secret-tool    "secret-tool search"
 case_ secret-gh-pr-list          0 - ""
-case_ secret-tea-login-list      0 - ""
-case_ secret-osc-dump            2 retired-osc "an osc command"
-case_ secret-osc-config-build-root 2 retired-osc "an osc command"
-case_ secret-osc-api-person      2 retired-osc "an osc command"
-case_ secret-osc-whois           2 retired-osc "an osc command"
-case_ secret-osc-token-help      0 - ""
+case_ secret-tea-login-list 2 retired-tool "a tea command"
+case_ secret-osc-token-help 2 retired-tool "an osc command"
 case_ secret-git-config-helper   0 - ""
-case_ secret-names-only          2 retired-osc "an osc command"
 case_ secret-git-obs-api-user    0 - ""
 
 echo "--- geectl's logins live in the environment: no dump of it, no print of one"
@@ -3245,7 +2419,6 @@ case_ auth-header-curl           2 auth-header "curl with a credential header (A
 case_ auth-header-wget           2 auth-header "wget with a credential header (Authorization)"
 case_ auth-private-token         2 auth-header "curl with a credential header (PRIVATE-TOKEN)"
 case_ auth-httpie-header         2 auth-header "http with a credential header (Authorization)"
-case_ auth-tea-api-header        2 auth-header "tea api with a credential header (Authorization)"
 case_ auth-git-obs-api-header    2 auth-header "git-obs api with a credential header (Authorization)"
 case_ auth-git-extraheader       2 auth-header "git with a credential header (Authorization)"
 case_ auth-user-pass-curl        2 auth-user   "curl -u with a password"
@@ -3280,7 +2453,6 @@ case_ api-github                 0 - ""
 case_ api-pypi                   0 - ""
 case_ api-crates                 0 - ""
 case_ api-build-web-page         0 - ""
-case_ api-osc-api                2 retired-osc "an osc command"
 case_ api-print-link             0 - ""
 case_ api-git-obs                0 - ""
 # Gitea file reads have no typed geectl leaf, so they stand: the six git-obs api
@@ -3320,9 +2492,8 @@ case_ ansi-c-desync-pid        2 credential-read "cat reads ~/.config/tea/config
 # An escaped space, or the ) of a $(...), is part of a word: a # after it starts
 # no comment. After a group's ) it does, and a quote in that comment quotes nothing.
 case_ comment-escaped-space     2 credential-read "cat reads ~/.config/tea/config.yml"
-case_ comment-after-substitution 2 merge-tea    "never merge a pool PR or someone else's"
 case_ comment-after-substitution-bsnl 2 credential-read "cat reads ~/.config/tea/config.yml"
-case_ comment-after-group-quote 2 merge-tea     "never merge a pool PR or someone else's"
+case_ comment-after-group-quote 2 retired-tool "a tea command"
 case_ comment-in-quoted-substitution 2 credential-read "cat reads ~/.config/tea/config.yml"
 # Nesting as bash reads it: a backtick ends at the next one, ${...} at its },
 # a # in either is no comment, nor a << after a # a heredoc.
@@ -3337,7 +2508,6 @@ case_ heredoc-in-comment        2 credential-read "cat reads ~/.config/tea/confi
 case_ case-in-quoted-substitution 2 undecided   "a case inside (...) or \$(...) is not read"
 case_ case-top-level            0 - ""
 case_ case-word-in-substitution 0 - ""
-case_ heredoc-escaped           2 merge-tea     "never merge a pool PR or someone else's"
 # A quoted case or esac is a command, not the keyword: the rules would read the
 # lines after it as patterns. Refused where a command's name stands.
 case_ case-quoted-dq            2 undecided     "a quoted case runs as a command"
@@ -3409,7 +2579,7 @@ out="$(python3 -c 'import sys; d = 200000; sys.stdout.write("{\"tool_name\": \"B
 [ "$got" = 2 ] && grep -qF "BLOCKED [undecided]" <<<"$out" && grep -qF RecursionError <<<"$out" \
   && pass "an event nested past the parser's depth refuses (rc=2)" || fail "deep nesting: rc=$got $out"
 out="$(ev merge-gitoxide | sed 's/"}/ \xff"}/' | python3 "$GUARD" 2>&1)"; got=$?
-[ "$got" = 2 ] && grep -qF "BLOCKED [merge-" <<<"$out" && pass "bytes that are not UTF-8 are judged, not a crash (rc=2)" \
+[ "$got" = 2 ] && grep -qF "BLOCKED [retired-tool]" <<<"$out" && pass "bytes that are not UTF-8 are judged, not a crash (rc=2)" \
   || fail "non-UTF-8 input: rc=$got $out"
 # A call the guard has not decided by its deadline is refused, before Claude Code's
 # hook timeout would run it unjudged.
@@ -3497,6 +2667,8 @@ asks_ok() {   # asks_ok <file>: the rules its ask may name, where the ask is int
 for f in "$REPO"/skills/opensuse-packaging/scripts/*.sh "$REPO"/skills/opensuse-packaging/scripts/*.py "$HERE"/test-*.sh; do
   # The scripts that write stamps run only as merged, unread: read, they are refused.
   case ${f##*/} in _*|pool-pr.sh|leap-sync.sh|target-gate.sh|gate.sh|incoming-review.sh) continue;; esac
+  # test-harness.sh's Python quotes tea commands as probe data: program text, refused.
+  case ${f##*/} in test-harness.sh) continue;; esac
   case $f in *.py) run=python3;; *) run=bash;; esac
   out="$(python3 -c 'import json, sys; print(json.dumps({"tool_name": "Bash", "cwd": sys.argv[2],
     "tool_input": {"command": sys.argv[1]}}))' "$run $f --help" "$work/plain" | python3 "$GUARD" 2>&1)"; got=$?

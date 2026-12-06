@@ -85,7 +85,7 @@ AWK_PROGRAM = {"-f", "-e", "-E", "--file", "--source", "--exec"}
 # the command line it becomes.
 SEP = r"[\s\"',]+"
 OPTS = rf"(?:{SEP}-[^\s\"',]+(?:{SEP}[^-\s\"',][^\s\"',]*)?)*"
-# Owners a URL names: API paths and clone URLs. On a tea or git-obs command line
+# Owners a URL names: API paths and clone URLs. On a geectl or git-obs command line
 # its repository options and git-obs "owner/repo#N" ids name owners too. A
 # value may be a Python f/b/r string, and hold {placeholders}: an owner that
 # holds one is no literal owner.
@@ -114,36 +114,17 @@ LITERAL = Rx(r"[A-Za-z0-9][\w.-]*")
 FORGE = Rx(r"(?i:src\.opensuse\.org)(?::\d+)?[:/]+([^/\s]+)/([^/\s]+?)(?:\.git)?/?$")
 
 
-# Program text splits an argument list any way (['tea'] + ['pr', 'merge']).
+# Program text splits an argument list any way (['geectl'] + ['request', 'accept']).
 WSEP = r"[\s\"',\[\]()+]+"
 WOPTS = rf"(?:{WSEP}-[^\s\"',\[\]()+]+(?:{WSEP}[^-\s\"',\[\]()+][^\s\"',\[\]()+]*)?)*"
 
 
-def tea(sub):
-    """Patterns of tea's pr/pulls subcommand sub: for program text, anywhere
-    after tea; for a command line, matched from its start over options only,
-    so a description or comment that quotes one is text."""
-    return (
-        Rx(rf"\btea\b.*?(?<![-\w])(?:pr|pulls?)[\"']?{WOPTS}{WSEP}(?:{sub})(?![-\w])"),
-        Rx(
-            rf"\btea\b[\"']?{OPTS}{SEP}(?:pr|pulls?)[\"']?{OPTS}{SEP}(?:{sub})(?![-\w])"
-        ),
-    )
-
-
-TEA_MERGE, TEA_MERGE_ARGV = tea("merge|m")
-TEA_CREATE, TEA_CREATE_ARGV = tea("create|c")
-TEA_EDIT, TEA_EDIT_ARGV = tea("edit|e")
 # tea's flags parse Go-style: a long option may take a single dash.
 TEA_LONG = Rx(r"^-(?=[A-Za-z][\w-]+(?:=|$))")
-TEA_API = Rx(r"\btea\b.*?(?<![-\w])api(?![-\w])")
 # A method that is not a literal GET or HEAD: a write, or one the text hides.
 METHOD = (
     r"(?:[=\s\"',]+)[\"']?(?!(?i:get|head)\b)[^\s\"',-]"
     r"|-X(?!(?i:get|head)\b)[A-Za-z$]"
-)
-TEA_WRITE = Rx(
-    rf"(?<![\w-])(?:-[fFd](?![\w-])|--(?:field|Field|data)\b|(?:-X|--method){METHOD})"
 )
 # git-obs, also spelled "git obs" (git runs it as a subcommand).
 GIT_OBS = Rx(
@@ -176,7 +157,7 @@ def geectl_pool_create(ln, ctx, cwd):
     )
 
 
-# geectl's writes to an open PR's text or reviewers, as tea api's PATCH and DELETE.
+# geectl's writes to an open PR's text or reviewers.
 GEETL_PR_WRITE = Rx(
     rf"\bgeectl[\"']?{WOPTS}{WSEP}pull-request[\"']?{WOPTS}{WSEP}"
     r"(edit|cancel-review-request)(?![-\w])"
@@ -238,13 +219,13 @@ CURL_METHOD = Rx(rf"(?<![\w-])(?:(?:-X|--request|--method){METHOD})")
 CURL_FILE = Rx(r"(?<![\w-])-[a-zA-Z]*[FT](?=[\s\"'@{$]|$)")
 CURL_BODY = Rx(r"(?<![\w-])-[a-zA-Z]*d(?=[\s\"'@{$]|$)")
 CURL_GET = Rx(r"(?<![\w-])(?:-[a-zA-Z]*G[a-zA-Z]*|--get)(?![\w-])")
-# Body options count on a curl, wget or tea api command only: elsewhere
+# Body options count on a curl or wget command only: elsewhere
 # ("--json" of an argparse parser) they are a program's own flags.
 BODY_LONG = Rx(
     r"(?<![\w-])--(?:data(?:-[a-z]+)?|json|form|upload-file|post-data|post-file)\b"
 )
 # The tool as one quoted element of an argument list, which may span lines.
-ARGV_TOOL = Rx(r"[\"'](curl|wget|tea)[\"']")
+ARGV_TOOL = Rx(r"[\"'](curl|wget)[\"']")
 # urllib's Request and urlopen take the body as the second argument; the
 # request() of requests, httpx, urllib3 and http.client the method as the first.
 CALL = Rx(r"(?:(?<!\w)(Request|urlopen)|\.(request))\(")
@@ -262,7 +243,7 @@ HTTPIE_VALUED = {
 }  # fmt: skip
 # A request item that sends data: field=value, field:=json, field@file.
 HTTPIE_DATA = Rx(r"[^=:@\s]+(?::=|=(?!=)|@)")
-# What a call to curl, tea api or git-obs api may carry and still provably
+# What a call to curl or git-obs api may carry and still provably
 # only read: its short flags, the short options that take a value, its long
 # flags and the long options that take a value. Anything else may send a body
 # or another method; the method option itself must say GET or HEAD, a header
@@ -278,10 +259,9 @@ READ_OPTS = {
         "connect-timeout retry retry-delay retry-max-time cacert capath cert key "
         "output-dir url dump-header netrc-file noproxy",
     ),
-    "tea": ("ih", "HloRr", "include debug vvv help", "header output login repo remote"),
     "git-obs": ("qh", "G", "quiet help", "gitea-config gitea-login"),
 }
-METHOD_OPT = {"curl": "--request", "tea": "--method", "git-obs": "--method"}
+METHOD_OPT = {"curl": "--request", "git-obs": "--method"}
 # git-obs is argparse: a long option may be any unique prefix of its name.
 GIT_OBS_LONG = ("--quiet", "--help", "--gitea-config", "--gitea-login", "--method")
 GIT_OBS_LONG += ("--data",)
@@ -316,26 +296,24 @@ CURL_VALUED = set("EKCbcdDFPHhmoxUQreXYytzTuAw")
 COPY_VALUED = {"cp": "tS", "mv": "tS", "install": "mogSt"}
 COPY_LONG = {"--suffix", "--no-preserve", "--sparse", "--mode", "--owner", "--group"}
 COPY_LONG |= {"--strip-program", "--target-directory"}
-# A literal osc invocation in program text: retired outright, except a bare
-# osc and osc help, which only print usage. Either spelling counts: osc with
-# its subcommand after spaces, or as the first element of an argument list
-# (subprocess.run(["osc", "sr", ...])), where the comma takes the space's place.
-# A list spelling with a global option first (["osc", "-A", url, "sr", ...])
-# is not caught: the option and its value are not skipped in the list form.
-# osc's global options, with their values: apiurl (-A), config (-c) and
-# setopt take one, the rest are flags. A literal osc invocation is refused
-# outright, except a bare osc and osc help, which only print usage.
-RETIRED_OSC = Rx(
-    r"\bosc\b(?:[ \t]+(?:--(?:apiurl|config|setopt)(?:=\S+|[ \t]+\S+)?"
-    r"|-[Ac](?:\S+|[ \t]+\S+)?"
-    r"|--(?:debug|debugger|help|http-debug|http-full-debug|no-keyring"
-    r"|no-pager|post-mortem|quiet|traceback|verbose)|-[hvqHd][\w]*))*"
-    r"[ \t]+(?!help\b|-[-\w])[A-Za-z][\w.-]*(?![\w.-]*://)"
-    r"|"
-    r"""["']osc["']\s*,\s*["'](?!help\b)[A-Za-z][\w.-]*["']"""
+# tea's subcommands and their aliases (tea --help).
+TEA_SUBS = (
+    "logins?|logout|shellcompletion|autocomplete|whoami|issues?|i|pulls?|pr"
+    "|labels?|milestones?|ms|releases?|r|times?|t|organizations?|org|repos?"
+    "|branch(?:es)?|b|actions|webhooks?|hooks?|comments?|c|open|o"
+    "|notifications?|n|clone|C|admin|a|api|help|h"
 )
-# (A subcommand is never followed by ://, so that guard keeps an option's
-# URL value from reading as the subcommand when no subcommand follows.)
+# A tea or osc invocation in program text, which is refused: the tool with an
+# option or a subcommand after spaces (osc's, any word that is no URL), or as
+# the first element of an argument list (["osc", "-A", url, ...], ['tea'] +
+# [...], execFileSync('tea', [...])) followed by one. A bare word is prose.
+NEXT_ARG = r"""["']\s*(?:,\s*[\[(]?|[\])]\s*\+\s*[\[(])\s*[bBrRuUfF]{0,2}["']"""
+RETIRED = Rx(
+    r"\bosc\b[\"']?[ \t]+[\"']?(?:-[-\w]|[A-Za-z][\w.-]*(?![\w.-]*://))"
+    rf"|\btea\b[\"']?[ \t]+[\"']?(?:-[-\w]|(?:{TEA_SUBS})(?![\w.-]))"
+    rf"""|["'](?:[^"'\s]*/)?osc{NEXT_ARG}(?:-[-\w]|[A-Za-z])"""
+    rf"""|["'](?:[^"'\s]*/)?tea{NEXT_ARG}(?:-[-\w]|(?:{TEA_SUBS})["'])"""
+)
 # geectl's filing leaves that take a target project: a request into
 # openSUSE:Backports:SLE-16.x is refused (scmsync'd from pool). A request
 # naming openSUSE:Factory as its target is not refused here: geectl's own
@@ -1055,12 +1033,6 @@ MESSAGES = {
     "ELIGIBLE, with no review pending and the required approvals given: geectl "
     "pull-request merge gitea:OWNER/REPO#N --no-forward --live. Otherwise watch it: "
     "{s}/sr-status.py --pr <owner>/<pkg>#<n>.",
-    "tea-flag": "{0}: tea has no such option, and one it does not take has left tea "
-    "waiting on input for hours. tea has no dry run: give only the options tea's "
-    "--help for that command lists, each with its value, stdin closed (< /dev/null).",
-    "tea-interactive": "{0}: it opens tea's prompts, which wait for input that never "
-    "comes. Give the options instead (a PR: --title, --description, --base, --head), "
-    "stdin closed (< /dev/null).",
     "skill-pin": "{0}: the skill checkout's pin is set by its real origin; ask the "
     "user. A trusted skill checkout (~/.claude/skills or ~/.agents/skills) moves "
     "only by a plain git fetch or git pull --ff-only from its origin, and no "
@@ -1114,7 +1086,8 @@ MESSAGES = {
     "request-api": "{0}: file requests with geectl (geectl request refile ... "
     "--supersede ID supersedes exactly the one named), which checks the devel "
     "project and the message.",
-    "retired": "{0}: osc is retired; use geectl.",
+    "retired-tool": "tea and osc are not skill tools; use geectl (see "
+    "references/geectl-usage.md), or hand the step to the user ({0}).",
     "maintenance": "{0}: no direct writes into maintenance/update projects — use "
     "geectl maintenance maintenance-branch + geectl request file-maintenance-incident.",
     "maintenance-unknown": "cannot tell where {0} lands, so it is refused. Run it in "
@@ -1181,7 +1154,7 @@ MESSAGES = {
     "as arguments.",
     "canonical-read": "{0}: the skill's scripts find their siblings from their own "
     "path, so they are run by path ({s}/NAME ...), never sourced or fed on stdin.",
-    "credential": "{0}: a login is read only by the tool that owns it (geectl, tea, "
+    "credential": "{0}: a login is read only by the tool that owns it (geectl, "
     "git-obs, gh). Run that tool or a skill script; ls and stat may look.",
     "askpass": "{0}: an askpass program hands git or ssh a password. git-obs's "
     "credential helper and SSH carry the logins.",
@@ -1214,8 +1187,8 @@ MESSAGES = {
     "reference is refused, --commit or not), once {s}/incoming-review.sh "
     "recorded PASS or FIXABLE at that head, in the devel organisation of a package "
     "the user maintains and may move unattended, and then only on the user's go. "
-    "The bot merges it; agents never merge. tea pulls approve and an API review "
-    "POST ask the user too, without the review's facts.",
+    "The bot merges it; agents never merge. An API review POST asks the user "
+    "too, without the review's facts.",
     "harness": "{0}: the installed guard, Claude Code's settings and the opencode "
     "plugins are the user's to change, by hand; no agent command writes, moves or "
     "deletes them.",
@@ -1233,7 +1206,7 @@ MESSAGES = {
 }
 # Allowed only on the user's go: the harness asks them. opencode cannot ask, so
 # its plugin refuses: on the agent's own commit or request that names a step to
-# take and retry, never a geectl, tea or git-obs command to hand the user.
+# take and retry, never a geectl or git-obs command to hand the user.
 ASKS = {
     "comment": "{0}: a comment is public and speaks for the user. Post only "
     "what they asked for, as they approved it; a note for them goes in your report.",
@@ -1291,10 +1264,6 @@ ASKS = {
     "fix is in devel, nor compare openSUSE:Factory with what was accepted. Forward "
     "only on the user's go.",
 }
-# The read a tea comment with no subcommand and no body may have meant.
-COMMENT_READ = (
-    "To read them: tea comments list --login src.opensuse.org --repo OWNER/NAME N."
-)
 
 
 # Credentials a message may echo from a remote URL or a command: a URL's
@@ -1432,7 +1401,7 @@ def git(cwd, gargs, *args):
 
 def remote_owners(ctx, cwd):
     """Owners of the src.opensuse.org remotes of cwd, counting remotes this
-    call adds; tea and git-obs act on those when no repository is named."""
+    call adds; geectl and git-obs act on those when no repository is named."""
     if cwd not in ctx.owners:
         out = git(cwd, (), "remote", "-v")
         owners = set()
@@ -1448,7 +1417,7 @@ def remote_owners(ctx, cwd):
 
 def pool_or_unknown(text, ctx, cwd, cmd=False, extra=None):
     """False only when every owner the text names -- or, naming none, every
-    remote of cwd -- is a literal owner other than pool. cmd: a tea or git-obs
+    remote of cwd -- is a literal owner other than pool. cmd: a geectl or git-obs
     command line, whose repository options name owners too."""
     if VAR_REPOS.search(text) or (cmd and VAR_OPT.search(text)):
         return True
@@ -1481,135 +1450,7 @@ def code_lines(text):
     return out
 
 
-TEA_MERGE_VALUED = {"--style", "-s", "--title", "-t", "--message", "-m"}
-TEA_MERGE_VALUED |= {"--repo", "-r", "--remote", "-R", "--login", "-l"}
-TEA_MERGE_VALUED |= {"--output", "-o"}
-
-
-def flag_set(spec):
-    """The options a spec of names spells: one letter a short one, else long."""
-    return {("-" if len(w) == 1 else "--") + w for w in spec.split()}
-
-
-# The options of tea 0.15.1's write verbs, as their --help lists them: (those
-# that take a value, those that do not), with --help, -h, --debug and --vvv.
-TEA_AT = "repo r remote R login l"
-TEA_TEXT = "title t description d referenced-version v milestone m deadline D"
-TEA_ITEM_EDIT = f"{TEA_TEXT} {TEA_AT} add-assignees a set-assignees remove-assignees"
-TEA_ITEM_EDIT += " add-labels L remove-labels"
-TEA_NEW = f"{TEA_TEXT} {TEA_AT} assignees a labels L"
-TEA_WRITES = {
-    ("pulls", "create"): (
-        flag_set(f"{TEA_NEW} head base b topic"),
-        flag_set("allow-maintainer-edits edits agit draft"),
-    ),
-    ("pulls", "edit"): (
-        flag_set(f"{TEA_ITEM_EDIT} add-reviewers remove-reviewers"),
-        flag_set("draft ready"),
-    ),
-    ("pulls", "merge"): (
-        flag_set(f"{TEA_AT} output o style s title t message m"),
-        set(),
-    ),
-    ("pulls", "clean"): (flag_set(f"{TEA_AT} output o"), flag_set("ignore-sha")),
-    ("issues", "create"): (flag_set(TEA_NEW), set()),
-    ("issues", "edit"): (flag_set(TEA_ITEM_EDIT), set()),
-    ("comment", "add"): (flag_set(f"{TEA_AT} output o description d"), set()),
-    ("comment", "edit"): (flag_set(f"{TEA_AT} output o description d"), set()),
-    ("comment", "delete"): (flag_set(f"{TEA_AT} output o"), set()),
-}
-for _v in ("close", "reopen", "approve", "reject", "reply", "resolve", "unresolve"):
-    TEA_WRITES["pulls", _v] = (flag_set(f"{TEA_AT} output o"), set())
-for _v in ("close", "reopen"):
-    TEA_WRITES["issues", _v] = (flag_set(f"{TEA_AT} output o"), set())
-TEA_FLAGS = {"--help", "-h", "--debug", "--vvv"}
-TEA_ANY_VALUED = set().union(*(v for v, _ in TEA_WRITES.values()))
-# a listing's options, which may stand before the verb
-TEA_LISTING = flag_set(f"{TEA_AT} output o state fields f page p limit lm")
-TEA_ANY_VALUED |= TEA_LISTING
-TEA_GROUP = {"pr": "pulls", "pull": "pulls", "issue": "issues", "i": "issues"}
-TEA_GROUP |= {"pulls": "pulls", "issues": "issues"}
-TEA_GROUP |= {"comment": "comment", "comments": "comment", "c": "comment"}
-TEA_VERB = {"c": "create", "e": "edit", "m": "merge", "a": "approve", "lgtm": "approve"}
-TEA_VERB |= {"open": "reopen", "rm": "delete", "ls": "list"}
-
-
-def tea_flags(args):
-    """A tea write verb (TEA_WRITES) given an option it does not have, which
-    tea may meet by waiting on input that never comes (it has no dry run), or
-    one that opens tea's prompts: a PR or issue create with no option at all,
-    a PR's interactive review. args: tea's, long options as --."""
-    words, opts, i = [], [], 0
-    while i < len(args):
-        a = args[i]
-        i += 1
-        if a == "--":
-            break
-        if a[:1] == "-" and a != "-":
-            k = a.partition("=")[0]
-            k = k[1:] if re.fullmatch(r"--[A-Za-z]", k) else k  # Go reads --l as -l
-            opts.append((k, len(words)))
-            i += "=" not in a and k in TEA_ANY_VALUED
-        else:
-            words.append(a)
-    group = TEA_GROUP.get(words[0]) if words else None
-    verb = TEA_VERB.get(words[1], words[1]) if len(words) > 1 else ""
-    if group == "comment" and verb not in ("add", "edit", "delete", "list"):
-        verb = "add"  # tea comment N BODY adds one
-    what = " ".join(["tea", *words[:2]]) if group != "comment" else "tea comment"
-    new = group in ("pulls", "issues") and verb == "create"
-    if (group, verb) == ("pulls", "review") or new and not opts:
-        block("tea-interactive", what)
-    valued, bare = TEA_WRITES.get((group, verb), (None, None))
-    for k, at in opts if valued is not None else ():
-        # before the verb an option is the group's: its listing's
-        known = (
-            TEA_LISTING | {"--comments"}
-            if at < 2 and group != "comment"
-            else valued | bare
-        )
-        if k not in known | TEA_FLAGS:
-            # a comment with no body may have meant a read
-            read = group == "comment" and len(words) <= 2
-            block("tea-flag", f"{what} {k}" + (f" ({COMMENT_READ})" if read else ""))
-
-
 SWITCHES = "an own merge runs under the default login and instance, the account checked"
-
-
-def tea_merge(args, ctx, cwd):
-    """A command line of tea's PR merge (args: tea's, long options as --):
-    own_merge() of the PR its one literal --repo OWNER/REPO and index name;
-    False for any other tea command."""
-    if not TEA_MERGE_ARGV.match(" ".join(["tea", *args])):
-        return False
-    repos, pos, i = [], [], 0
-    while i < len(args):
-        a = args[i]
-        i += 1
-        if a == "--":
-            pos += args[i:]
-            break
-        k, eq, v = a.partition("=")
-        if a[:1] == "-" and a != "-":
-            if k in TEA_MERGE_VALUED and not eq:
-                v, i = (args[i] if i < len(args) else ""), i + 1
-            elif k not in TEA_MERGE_VALUED and k not in ("--debug", "--vvv"):
-                repos.append("")  # an option the merge may not have
-            if k in ("--repo", "-r"):
-                repos.append(v)
-            if k in ("--login", "-l", "--remote", "-R"):
-                block("merge-tea", f"a tea PR merge with {k}: {SWITCHES}", "merge")
-        else:
-            pos.append(a)
-    repo = repos[0] if len(repos) == 1 else ""
-    if VARIABLE.search(repo) or cwd and os.path.exists(os.path.join(cwd, repo or "/")):
-        repo = ""  # tea reads a local path as a clone, whose remote it picks
-    idx = pos[2:]
-    one = len(idx) == 1 and idx[0].isdigit()
-    item = f"{repo}#{idx[0]}" if repo and one else ""
-    own_merge("merge-tea", "tea", item, ctx, cwd)
-    return True
 
 
 def git_obs_merge(args, ctx, cwd):
@@ -1632,16 +1473,9 @@ def git_obs_merge(args, ctx, cwd):
     return True
 
 
-def tool_rules(ln, ctx, cwd, argv=False, own=False):
-    """tea and git-obs, on one command line or one line of a program. argv:
-    a command line, whose tea subcommand is its first word after options.
-    own: a merge own_merge() let through."""
-    merge, create = (
-        (TEA_MERGE_ARGV, TEA_CREATE_ARGV) if argv else (TEA_MERGE, TEA_CREATE)
-    )
-    tea = "match" if argv else "search"
-    if getattr(merge, tea)(ln) and not own:
-        block("merge-tea", "a tea PR merge")
+def tool_rules(ln, ctx, cwd, own=False):
+    """git-obs, on one command line or one line of a program, and geectl's
+    PR acts in program code. own: a merge own_merge() let through."""
     m = GIT_OBS.search(ln)
     # A PR id or repository held in a variable names no owner.
     held = bool(m) and bool(VAR_WORD.search(ln[m.end() :]))
@@ -1653,46 +1487,22 @@ def tool_rules(ln, ctx, cwd, argv=False, own=False):
     if m and m.group(1) == "forward":
         if held or pool_or_unknown(ln, ctx, cwd, True, BARE_REPO):
             block("create-git-obs", "a git-obs PR forward on pool")
-    if getattr(create, tea)(ln) and pool_or_unknown(ln, ctx, cwd, cmd=True):
-        block("create-tea", "a tea PR create on a pool (or unnamed) repository")
-    # an edit writes a pool PR as tea api's PATCH does
-    edit = TEA_EDIT_ARGV if argv else TEA_EDIT
-    if getattr(edit, tea)(ln) and pool_or_unknown(ln, ctx, cwd, cmd=True):
-        block("create-tea", "a tea PR edit on a pool (or unnamed) repository")
-    if not argv:  # a command line's own call is judged by its options
-        tea_api_merge(ln, ctx, cwd)
-        m = GEETL_PR_ACT.search(ln)
-        if m:
-            noun, verb = geectl_act(m)
-            block(
-                "merge-geectl",
-                f"a geectl {noun} {verb} in program code",
-                "merge" if verb in ("merge", "approve") else "act-geectl",
-            )
-        if geectl_pool_create(ln, ctx, cwd):
-            block(
-                "create-geectl", "a geectl PR submit on a pool (or unnamed) repository"
-            )
-        verb = geectl_pool_write(ln)
-        if verb:
-            block(
-                "create-geectl",
-                f"a geectl PR {verb} in program code on a pool (or unnamed) PR",
-            )
-    if TEA_API.search(ln) and "pulls" in ln and TEA_WRITE.search(ln):
-        if pool_or_unknown(ln, ctx, cwd, cmd=True):
-            block("create-tea-api", "a tea api write to pool pulls")
-
-
-def tea_api_merge(ln, ctx, cwd, reads=None):
-    """A tea api call on a merge URL: on a pool (or unknown) repository, or
-    one that does not provably only read."""
-    ln = norm_urls(ln)
-    if TEA_API.search(ln) and MERGE_URL.search(ln):
-        if pool_or_unknown(ln, ctx, cwd, cmd=True) or not (
-            code_reads(ln) if reads is None else reads
-        ):
-            block("merge-api", "an API merge of a PR")
+    m = GEETL_PR_ACT.search(ln)
+    if m:
+        noun, verb = geectl_act(m)
+        block(
+            "merge-geectl",
+            f"a geectl {noun} {verb} in program code",
+            "merge" if verb in ("merge", "approve") else "act-geectl",
+        )
+    if geectl_pool_create(ln, ctx, cwd):
+        block("create-geectl", "a geectl PR submit on a pool (or unnamed) repository")
+    verb = geectl_pool_write(ln)
+    if verb:
+        block(
+            "create-geectl",
+            f"a geectl PR {verb} in program code on a pool (or unnamed) PR",
+        )
 
 
 def expansions(words, ctx, cwd):
@@ -1916,14 +1726,9 @@ def unread(word, ctx, cwd, is_file=False):
     return what
 
 
-# The options of tea pulls create that carry the PR's text, and its others that
-# take a value; git-obs pr create's long options, which argparse takes by prefix.
-PR_TEXT = {"--title": "title", "-t": "title", "--description": "description"}
-PR_TEXT["-d"] = "description"
-TEA_CREATES = {(p, c) for p in ("pr", "pulls", "pull") for c in ("create", "c")}
-TEA_CREATE_VALUED = {"--head", "--base", "-b", "--topic", "--assignees", "-a"}
-TEA_CREATE_VALUED |= {"--labels", "-L", "--referenced-version", "-v", "--milestone"}
-TEA_CREATE_VALUED |= {"-m", "--deadline", "-D", "--output", "-o"}
+# git-obs pr create's options that carry the PR's text, and its long options,
+# which argparse takes by prefix.
+PR_TEXT = {"--title": "title", "--description": "description"}
 GIT_OBS_FLAGS = ("--self", "--separate-requests", "--dry-run", "--allow-empty")
 GIT_OBS_CREATE = GIT_OBS_FLAGS + ("--title", "--description", "--source", "--target")
 GIT_OBS_CREATE += ("--source-owner", "--source-repo", "--source-branch")
@@ -1931,31 +1736,24 @@ GIT_OBS_CREATE += ("--target-owner", "--target-repo", "--target-branch")
 GIT_OBS_CREATE += ("--allow-maintainer-edit",)
 
 
-def pr_message(tool, args, largs, ctx, cwd):
-    """A PR title or description that message_fault() faults, or one that
-    cannot be read now, towards any repository. tool: "tea", whose pulls
-    create (pr c) carries them, args with its long options as --, or
-    "git-obs" (pr create). largs: args as literal-aware text, or None."""
-    if tool == "tea":
-        words = tea_words(args)
-        if tuple(words[:2]) not in TEA_CREATES:
-            return
-        start, cmd = 0, " ".join(["tea", *words[:2]])
-    else:
-        rest = git_obs_rest(args)
-        if [a for a in rest if a[:1] != "-"][:2] != ["pr", "create"]:
-            return
-        start, cmd = len(args) - len(rest), "git-obs pr create"
+def pr_message(args, largs, ctx, cwd):
+    """A git-obs pr create title or description that message_fault() faults,
+    or one that cannot be read now, towards any repository. largs: args as
+    literal-aware text, or None."""
+    rest = git_obs_rest(args)
+    if [a for a in rest if a[:1] != "-"][:2] != ["pr", "create"]:
+        return
+    start, cmd = len(args) - len(rest), "git-obs pr create"
     if largs is None or len(largs) != len(args):  # any $ or backtick is unknown
         largs = [literal(a) if not VARIABLE.search(a) else a for a in args]
     i = start
     while i < len(args):
-        a = args[i] if tool == "tea" else long_prefix(args[i], GIT_OBS_CREATE)
+        a = long_prefix(args[i], GIT_OBS_CREATE)
         k, eq, _ = a.partition("=")
         i += 1
         if a == "--":
             break
-        if k in PR_TEXT and (tool == "tea" or k in GIT_OBS_CREATE):
+        if k in PR_TEXT:
             word = largs[i - 1].partition("=")[2] if eq else "".join(largs[i : i + 1])
             i += 0 if eq else 1
             named = f"the {cmd} {PR_TEXT[k]}"
@@ -1964,11 +1762,7 @@ def pr_message(tool, args, largs, ctx, cwd):
                 block("pr-message-unknown", f"{named} ({unread(word, ctx, cwd)})")
             for fault in filter(None, map(message_fault, texts)):
                 block("pr-message", f"{named} {fault}")
-        elif not eq and (
-            k in TEA_VALUED | TEA_CREATE_VALUED
-            if tool == "tea"
-            else k in GIT_OBS_CREATE and k not in GIT_OBS_FLAGS
-        ):
+        elif not eq and k in GIT_OBS_CREATE and k not in GIT_OBS_FLAGS:
             i += 1
 
 
@@ -2385,7 +2179,7 @@ def geectl_push(run, ctx, cwd):
 
 def geectl_pool_submit(run, ctx, cwd):
     """pull-request submit on its Gitea arm, live or not, on pool or a repo the
-    guard cannot read: --repo, else the clone's remotes, as a tea PR create."""
+    guard cannot read: --repo, else the clone's remotes."""
     leaf, args = geectl_sub(run)
     if leaf != "pull-request submit":
         return
@@ -2398,7 +2192,7 @@ def geectl_pool_submit(run, ctx, cwd):
 
 def geectl_pool_pr_write(run, ctx, cwd):
     """pull-request edit or cancel-review-request, live or not, on a pool PR or
-    a reference the guard cannot read: tea api's PATCH or DELETE on pool pulls."""
+    a reference the guard cannot read."""
     leaf, args = geectl_sub(run)
     if leaf not in ("pull-request edit", "pull-request cancel-review-request"):
         return
@@ -4665,15 +4459,6 @@ def maintained_requests(ids, ctx, comment=None):
 
 # A src.opensuse.org repository named literally, owner/name.
 OWNER_REPO = Rx(r"([A-Za-z0-9][\w.-]*)/([A-Za-z0-9_][\w.+-]*)")
-# The API endpoint that posts a comment on one issue or PR.
-ISSUE_COMMENT = Rx(
-    r"/*repos/([A-Za-z0-9][\w.-]*)/([A-Za-z0-9_][\w.+-]*)/issues/(\d+)/comments/*"
-)
-# The options a judged tea comment may carry, and those a tea api POST adds;
-# any other option asks, since it can change where the comment goes.
-TEA_COMMENT_OPTS = {"repo": "repo", "r": "repo", "login": "login", "l": "login"}
-TEA_API_OPTS = {"X": "method", "method": "method", "f": "field", "field": "field"}
-TEA_API_OPTS |= {"F": "field", "Field": "field", "d": "data", "data": "data"}
 
 
 def gitea_get(path, ctx, raw=False):
@@ -4722,51 +4507,6 @@ def gitea_get(path, ctx, raw=False):
         got = (False, f"{path} ({type(e).__name__}: {e})")
     ctx.devel[key] = got
     return got
-
-
-def tea_item(owner, repo, n, ctx, text=None):
-    """Why a comment on src.opensuse.org issue or PR owner/repo#n needs the
-    user's go; empty when this account opened it, or maintains the repository
-    (its project's _maintainership.json) and the item's incoming review
-    recorded this comment, text (stamped_comment()). Someone else's on pool
-    always asks, after the maintainer check of Factory's devel project."""
-    user = obs_user(ctx)
-    if not user:
-        return "the account is unknown (geectl config show failed)"
-    ok, item = gitea_get(f"repos/{owner}/{repo}/issues/{n}", ctx)
-    if not ok:
-        return f"cannot read {item}"
-    if not isinstance(item, dict):
-        return f"{owner}/{repo}#{n} does not exist"
-    # Gitea matches owner and name in any case: judge the canonical ones.
-    full = (item.get("repository") or {}).get("full_name") or ""
-    if full.lower() != f"{owner}/{repo}".lower() or not OWNER_REPO.fullmatch(full):
-        return f"cannot tell which repository {owner}/{repo}#{n} is in"
-    owner, repo = full.split("/")
-    poster = item.get("user")
-    login = poster.get("login") if isinstance(poster, dict) else None
-    if login == user:
-        return ""
-    if owner == "pool":
-        ok, meta = obs_get(f"/source/openSUSE:Factory/{repo}/_meta", ctx)
-        root = xml_root(meta) if ok and meta else None
-        dev = root.find("devel") if root is not None else None
-        if dev is None or not dev.get("project"):
-            return f"pool/{repo} has no Factory devel project to read"
-        ok, why = maintains(dev.get("project"), dev.get("package") or repo, ctx)
-        if not ok:
-            return f"pool/{repo}: {why}"
-        return f"pool/{repo}#{n} was opened by {login or 'no one named'}"
-    ok, maints = git_maintainers(owner, "_ObsPrj", repo, ctx)
-    if not ok:
-        return maints
-    if user not in maints:
-        return (
-            f"{owner}/{repo} is maintained by {', '.join(sorted(maints)) or 'nobody'}"
-        )
-    return stamped_comment(
-        "gitea", f"{owner}/{repo}#{n}", login or "no one named", text
-    )
 
 
 # A login or reviewer as the project git may name one ("@" a group): nothing
@@ -4905,124 +4645,9 @@ def project_git(pmeta, text):
     return owner, repo, ref
 
 
-# The one substitution a tea comment's text may be: a file cat reads by a
-# plain path, which comment_text() reads now, as for osc comment create -c.
-TEA_TEXT_FILE = Rx(r'"\$\(cat ([A-Za-z0-9_./:=@%+,][A-Za-z0-9_./:=@%+,-]*)\)"')
-
-
-def lone_tea(text, body=False):
-    """Whether a shell call is one bare tea command and nothing else: no
-    other command, wrapper, redirect or substitution that could make the
-    path a --repo names, or move the directory tea resolves it in. body: one
-    "$(cat FILE)" (TEA_TEXT_FILE) may stand as a word of its own outside
-    other quotes, where bash neither splits nor globs what it reads;
-    tea_comment() takes it only as the comment's text."""
-    import shlex
-
-    text = text.strip() if isinstance(text, str) else ""
-    hits = list(TEA_TEXT_FILE.finditer(text)) if body else []
-    if len(hits) == 1:
-        head, tail = text[: hits[0].start()], text[hits[0].end() :]
-        quote = None
-        for c in head:
-            if quote:
-                quote = None if c == quote else quote
-            elif c in "'\"":
-                quote = c
-        if not quote and head[-1:] == " " and tail[:1] in ("", " "):
-            text = head + '"TEXT"' + tail
-    # Without $, \ and `, bash and shlex split the same quotes and words
-    # ($'\'' and "\"" are where they part).
-    if not text or "\n" in text or set("$\\`") & set(text):
-        return False
-    # Outside quotes only plain characters: no brace, glob, tilde or history
-    # expansion can add a word the guard did not judge.
-    quote = None
-    for c in text:
-        if quote:
-            quote = None if c == quote else quote
-        elif c in "'\"":
-            quote = c
-        elif not (c.isascii() and (c.isalnum() or c in " _./:=@%+,-")):
-            return False
-    if quote:
-        return False
-    try:
-        lex = shlex.shlex(text, posix=True, punctuation_chars=True)
-        lex.whitespace_split = True
-        lex.commenters = ""  # bash reads a # inside a word as text
-        words = list(lex)
-    except ValueError:
-        return False
-    return words[:1] == ["tea"] and not any(
-        w and set(w) <= set("();<>|&") for w in words
-    )
-
-
-def tea_comment(args, ctx, cwd, api=False, text=None):
-    """Why a tea comment, or a tea api POST to an issue's comments, needs the
-    user's go; empty when the item passes tea_item(). Only the plain form is
-    judged -- --login src.opensuse.org and a --repo owner/name that is no local
-    path (tea reads one as a checkout), or the API's literal endpoint -- since
-    tea's own remote and login choice is not the guard's to replay. The call
-    must be the tea command alone (lone_tea()). text: the comment it posts,
-    when the guard reads it."""
-
-    def one(w):
-        vals = spellings(w, ctx, cwd, False)
-        return vals[0] if len(vals) == 1 else None
-
-    names = TEA_COMMENT_OPTS | (TEA_API_OPTS if api else {})
-    opts, pos, i, done = {}, [], 0, False
-    while i < len(args):
-        a = args[i]
-        i += 1
-        if done or a[:1] != "-" or a == "-":
-            pos.append(a)
-            continue
-        if a == "--":
-            done = True
-            continue
-        k, eq, v = (a[2:] if a[:2] == "--" else a[1:]).partition("=")
-        key = names.get(k)
-        if key is None:
-            return f"tea's option {shown(a)} is not judged"
-        if not eq:
-            v, i = (args[i] if i < len(args) else ""), i + 1
-        if key in opts and key != "field" and key != "data":
-            return f"{shown(a)} is given twice"
-        opts[key] = one(v)
-    if opts.get("login") != "src.opensuse.org":
-        return "it names no --login src.opensuse.org"
-    if not lone_tea(ctx.command, body=not api):
-        return "it is not one literal tea command alone"
-    held = [a for a in args if VARIABLE.search(a)]
-    if held and (len(pos) != 3 or held != pos[2:] or not SUB_WORD.fullmatch(held[0])):
-        return 'only its text, after the index, may be "$(cat FILE)"'
-    if api:
-        if opts.get("method", "POST").upper() != "POST":
-            return f"tea api {opts.get('method')}"
-        m = ISSUE_COMMENT.fullmatch((one(pos[1]) or "") if len(pos) == 2 else "")
-        if not m:
-            return "a write to comments or reviews"
-        return tea_item(m.group(1), m.group(2), m.group(3), ctx)
-    n = one(pos[1]) if len(pos) > 1 else None
-    if not n or not n.isdigit():
-        return "cannot tell which issue or PR it comments on"
-    m = OWNER_REPO.fullmatch(opts.get("repo") or "")
-    if not m:
-        return "it names no --repo owner/name"
-    here = cwd.dirs if isinstance(cwd, Dirs) else [cwd]
-    if not all(isinstance(d, str) and d for d in here) or any(
-        os.path.lexists(os.path.join(d, m.group(0))) for d in here
-    ):
-        return f"--repo {m.group(0)} may be a local checkout"
-    return tea_item(m.group(1), m.group(2), n, ctx, text)
-
-
 def comment_rules(name, run, ctx, cwd, lit=None):
     """A command that posts a comment or a review on OBS or src.opensuse.org:
-    geectl request add-comment / pull-request comment, tea comment, git-obs pr comment|review, a close with a
+    geectl request add-comment / pull-request comment, git-obs pr comment|review, a close with a
     comment (git-obs -m), and an API write to comments or reviews. gh is not
     judged: GitHub is outside the packaging forges, as for merges. lit: the
     argv as literal-aware text, which comment_text() reads."""
@@ -5068,64 +4693,35 @@ def comment_rules(name, run, ctx, cwd, lit=None):
                             continue
                     ask(ctx, "comment", "geectl pull-request comment")
         return
-    if name == "tea":
-        words = tea_words(args)
-        if words[:1] in (["comment"], ["comments"], ["c"]) and words[1:2] not in (
-            ["list"],
-            ["ls"],
-        ):
-            reviewer_acts(ctx, f"tea {words[0]}")
-            text = comment_text("tea", run, lit, ctx, cwd)
-            why = tea_comment(args, ctx, cwd, text=text)
-            if why:
-                # No subcommand and no body: tea still adds one, but a read was meant.
-                verb = words[1:2] in (
-                    [w] for w in ("add", "a", "edit", "e", "delete", "rm")
-                )
-                body = any(a.split("=")[0] in ("-d", "--description") for a in args)
-                hint = "" if verb or body or len(words) > 2 else COMMENT_READ
-                ask(ctx, "comment", f"tea {words[0]}: {why}", hint)
-        if words[:1] in (["pr"], ["pulls"], ["pull"]) and words[1:2] in (
-            [w] for w in ("review", "approve", "lgtm", "a", "reject", "reply")
-        ):
-            reviewer_acts(ctx, f"tea {words[0]} {words[1]}")
-            ask(ctx, "comment", f"tea {words[0]} {words[1]}")
-        api, reads = words[:1] == ["api"], only_reads("tea", args)
-    elif name == "git-obs":
-        rest = git_obs_rest(args)
-        words = [a for a in rest if a[:1] != "-"]
-        if words[:3] == ["pr", "review", "approve"]:
-            git_obs_approve(rest, ctx, cwd)
-        elif (
-            words[:2] == ["pr", "comment"]
-            or words[:2] == ["pr", "review"]
-            and words[2:3] in (["decline"], ["interactive"])
-        ):
-            reviewer_acts(ctx, "git-obs " + " ".join(words[:3]))
-            ask(ctx, "comment", "git-obs " + " ".join(words[:3]))
-        if words[:2] in (["pr", "close"], ["pr", "reopen"]) and any(
-            long_prefix(a, ("--message",)).split("=")[0] in ("-m", "--message")
-            or a[:2] == "-m"
-            for a in rest
-        ):
-            reviewer_acts(ctx, f"git-obs pr {words[1]} with a comment")
-            ask(ctx, "comment", f"git-obs pr {words[1]} with a comment")
-        api, reads = words[:1] == ["api"], git_obs_reads(args)
-    if api and not reads:
+    if name != "git-obs":
+        return
+    rest = git_obs_rest(args)
+    words = [a for a in rest if a[:1] != "-"]
+    if words[:3] == ["pr", "review", "approve"]:
+        git_obs_approve(rest, ctx, cwd)
+    elif (
+        words[:2] == ["pr", "comment"]
+        or words[:2] == ["pr", "review"]
+        and words[2:3] in (["decline"], ["interactive"])
+    ):
+        reviewer_acts(ctx, "git-obs " + " ".join(words[:3]))
+        ask(ctx, "comment", "git-obs " + " ".join(words[:3]))
+    if words[:2] in (["pr", "close"], ["pr", "reopen"]) and any(
+        long_prefix(a, ("--message",)).split("=")[0] in ("-m", "--message")
+        or a[:2] == "-m"
+        for a in rest
+    ):
+        reviewer_acts(ctx, f"git-obs pr {words[1]} with a comment")
+        ask(ctx, "comment", f"git-obs pr {words[1]} with a comment")
+    if words[:1] == ["api"] and not git_obs_reads(args):
         text = " ".join([*args, *expansions(args, ctx, cwd)])
         if COMMENT_API.search(text):
-            reviewer_acts(ctx, f"a {name} api write to comments or reviews")
-            why = (
-                tea_comment(args, ctx, cwd, api=True)
-                if name == "tea"
-                else "a write to comments or reviews"
-            )
-            if why:
-                ask(ctx, "comment", f"{name} api: {why}")
+            reviewer_acts(ctx, "a git-obs api write to comments or reviews")
+            ask(ctx, "comment", "git-obs api: a write to comments or reviews")
 
 
 def comment_text(name, run, lit, ctx, cwd):
-    """The one text a geectl request add-comment --comment or a plain tea comment posts, as
+    """The one text a geectl request add-comment --comment posts, as
     the shell passes it; None when it carries none, several, a file's, or one
     the guard cannot read now."""
     largs = lit[1:] if lit and len(lit) == len(run) else None
@@ -5161,18 +4757,14 @@ def others_pr(owner, repo, n, ctx):
     return "" if login == user else f"opened by {login or 'no one named'}"
 
 
-# tea's verbs that change an issue or PR's state or text: its issues verbs take
-# a PR's number too (the issues endpoint), and git-obs pr's.
-TEA_ITEM = {"pr", "pulls", "pull", "issues", "issue", "i"}
-TEA_STATE = {"close", "reopen", "open", "edit", "e"}
 GIT_OBS_STATE = {"close", "reopen"}
 
 
-def close_rules(name, args, ctx, cwd):
-    """Closing, reopening or editing, or any API write to, a src.opensuse.org
-    PR (or issue) someone else opened: tea pulls|issues close, reopen or edit,
-    git-obs pr close or reopen, a tea or git-obs api write to one issue or PR
-    item (PR_ITEM). Asked, like the closing of a request."""
+def close_rules(args, ctx, cwd):
+    """Closing or reopening, or any API write to, a src.opensuse.org PR (or
+    issue) someone else opened: git-obs pr close or reopen, a git-obs api
+    write to one issue or PR item (PR_ITEM). Asked, like the closing of a
+    request."""
 
     def one(w):
         vals = spellings(w, ctx, cwd, False)
@@ -5185,43 +4777,26 @@ def close_rules(name, args, ctx, cwd):
         if why:
             ask(ctx, "others-request", f"{what} {o}/{r}#{n}: {why}")
 
-    if name == "tea":
-        # a listing's --state VALUE is no verb
-        opts, pos = split_args(args, None, TEA_BODY_SHORT, TEA_BODY_LONG + ("--state",))
-        words = unlit(pos)
-        if words[:1] and words[0] in TEA_ITEM and words[1:2] and words[1] in TEA_STATE:
-            repos = [one(v) for k, v in opts if k in ("-r", "--repo")]
-            m = OWNER_REPO.fullmatch(repos[-1] if repos else "")
-            o, r = m.groups() if m else ("", "")
-            for w in words[2:] or [""]:
-                judge_item(f"tea {words[0]} {words[1]}", o, r, one(w))
-            return
-        api, endpoints = words[:1] == ["api"], words[1:2]
-        body = {"-d", "--data", "-f", "--field", "-F", "--Field"}
-    elif name == "git-obs":
-        rest = git_obs_rest(args)
-        words = [a for a in rest if a[:1] != "-"]
-        if words[:1] == ["pr"] and words[1:2] and words[1] in GIT_OBS_STATE:
-            for w in [a for a in words[2:] if "#" in a] or [""]:
-                m = GIT_OBS_ID.fullmatch(one(w))
-                what = f"git-obs pr {words[1]}"
-                judge_item(what, *(m.groups() if m else ("", "", "")))
-            return
-        opts, pos = split_args(rest, None, "X", ("--method", "--data"), GIT_OBS_LONG)
-        api, endpoints, body = words[:1] == ["api"], unlit(pos)[1:2], {"--data"}
-    else:
+    rest = git_obs_rest(args)
+    words = [a for a in rest if a[:1] != "-"]
+    if words[:1] == ["pr"] and words[1:2] and words[1] in GIT_OBS_STATE:
+        for w in [a for a in words[2:] if "#" in a] or [""]:
+            m = GIT_OBS_ID.fullmatch(one(w))
+            what = f"git-obs pr {words[1]}"
+            judge_item(what, *(m.groups() if m else ("", "", "")))
         return
-    if not api:
+    if words[:1] != ["api"]:
         return
+    opts, pos = split_args(rest, None, "X", ("--method", "--data"), GIT_OBS_LONG)
     verb = ([v for k, v in opts if k in ("-X", "--method")] or [""])[-1]
-    verb = (verb or ("POST" if body & {k for k, _ in opts} else "GET")).upper()
+    verb = (verb or ("POST" if "--data" in {k for k, _ in opts} else "GET")).upper()
     if verb in GET:
         return
-    for e in endpoints:
+    for e in unlit(pos)[1:2]:
         for url in substitute(e, ctx, cwd) or [e]:
             m = PR_ITEM.search(norm_urls(url))
             if m:
-                judge_item(f"{name} api {verb}", *m.groups())
+                judge_item(f"git-obs api {verb}", *m.groups())
 
 
 # What a forge bot acts on, at the start of a line or of a list item (past
@@ -5230,11 +4805,6 @@ def close_rules(name, args, ctx, cwd):
 LINE_START = r"(?i)(?:[^\w@]|_)*(?:\d+[.)]\s+)?"
 MERGE_OK = Rx(rf"{LINE_START}(merge[\W_]*ok(?:ay)?)(?!\w)")
 GROUP_REVIEW = Rx(rf"{LINE_START}(@[\w.+-]+\s*:\s*(?:approve|decline))(?!\w)")
-# The options that take a value of tea's comment, pulls review verbs and api,
-# short and long; git-obs pr's long options, which argparse takes by prefix.
-TEA_BODY_SHORT = "lrRodXfFH"
-TEA_BODY_LONG = ("--login", "--repo", "--remote", "--output", "--description")
-TEA_BODY_LONG += ("--method", "--field", "--Field", "--header", "--data")
 GIT_OBS_PR_LONG = ("--message", "--commit", "--reviewer", "--help")
 
 
@@ -5306,9 +4876,9 @@ def split_args(args, largs, short, valued, names=()):
 
 def comment_bodies(name, args, largs, ctx, cwd):
     """(what, literal-aware word, whether it names a file) for each comment,
-    review or request message a geectl, tea or git-obs command line carries.
+    review or request message a geectl or git-obs command line carries.
     largs: args as literal-aware text, or None."""
-    bodies = {"tea": tea_bodies, "git-obs": git_obs_bodies, "geectl": geectl_bodies}
+    bodies = {"git-obs": git_obs_bodies, "geectl": geectl_bodies}
     return bodies[name](args, largs, ctx, cwd) if name in bodies else []
 
 
@@ -5322,34 +4892,6 @@ def to_comments(words, ctx, cwd):
     or reviews endpoint."""
     urls = unlit(words)
     return any(COMMENT_API.search(u) for u in [*urls, *expansions(urls, ctx, cwd)])
-
-
-def tea_bodies(args, largs, ctx, cwd):
-    """comment_bodies() of tea: a comment's body (after its index, or -d), a
-    pulls review verb's comment, an api write's data and fields (@FILE read)."""
-    opts, pos = split_args(args, largs, TEA_BODY_SHORT, TEA_BODY_LONG)
-    words, out = unlit(pos), []
-    if words[:1] in (["comment"], ["comments"], ["c"]):
-        if words[1:2] in (["list"], ["ls"], ["delete"], ["rm"]):
-            return []
-        skip = 3 if words[1:2] in (["add"], ["a"], ["edit"], ["e"]) else 2
-        texts = [" ".join(pos[skip:])] if pos[skip:] else []  # tea joins them
-        texts += [v for k, v in opts if k in ("-d", "--description")]
-        return [("the tea comment body", w, False) for w in texts]
-    if words[:1] in (["pr"], ["pulls"], ["pull"]) and words[1:2] in (
-        [w] for w in ("approve", "a", "lgtm", "reject", "review", "reply")
-    ):
-        what = f"the tea {words[0]} {words[1]} body"
-        return [(what, " ".join(pos[3:]), False)] if pos[3:] else []
-    if words[:1] != ["api"] or not to_comments(pos[1:], ctx, cwd):
-        return []
-    for k, v in opts:
-        field = k in ("-f", "--field", "-F", "--Field")
-        v = v.partition("=")[2] if field else v
-        is_file = k in ("-d", "--data", "-F", "--Field") and v[:1] == "@"
-        if field or k in ("-d", "--data"):
-            out.append(("the tea api body", v[1:] if is_file else v, is_file))
-    return out
 
 
 def git_obs_bodies(args, largs, ctx, cwd):
@@ -6202,14 +5744,9 @@ def writes(text):
             or (CURL_BODY.search(seg) and not CURL_GET.search(seg))
         ):
             return True
-        m = TEA_API.search(ln)
-        if m and BODY_LONG.search(re.split(r"[;&|]", ln[m.end() :])[0]):
-            return True
     for m in ARGV_TOOL.finditer(text):
-        seg = " ".join(call_args(text, m.end()))
-        if m.group(1) != "tea" or re.match(r"[\s\"',]*api[\"']", seg):
-            if BODY_LONG.search(seg):
-                return True
+        if BODY_LONG.search(" ".join(call_args(text, m.end()))):
+            return True
     for m in CALL.finditer(text):
         pos = [a for a in call_args(text, m.end()) if not KWARG.match(a)]
         if m.group(1):
@@ -6266,7 +5803,7 @@ def httpie_writes(run):
 
 
 def only_reads(tool, args, names=()):
-    """Whether a curl, tea api or git-obs api call provably only reads: each
+    """Whether a curl or git-obs api call provably only reads: each
     option one of READ_OPTS, its method GET or HEAD. names: the long options a
     prefix may stand for."""
     flags, valued, lflags, lvalued = READ_OPTS[tool]
@@ -6387,8 +5924,6 @@ def line_rules(ln, ctx, cwd):
         if PUSH.search(seg) and not STASH_PUSH.search(seg) and PUSH_POOL.search(seg):
             block("push-pool", "a push naming pool/ or AGit refs")
         geectl_rules(seg)
-        if RETIRED_OSC.search(seg):
-            block("retired-osc", "an osc command")
 
 
 # What runs the text it is given in this shell, by name or held in a variable.
@@ -6451,6 +5986,10 @@ def run_text(text, kind, ctx, cwd, depth):
     for ln in lines:
         line_rules(ln, ctx, cwd)
     whole = "\n".join(lines)
+    m = RETIRED.search(whole)  # whole: an argument list may span lines
+    if m:
+        what = "an osc" if re.search(r"\bosc\b", m.group()) else "a tea"
+        block("retired-tool", f"{what} command in program text")
     api_rules(whole, ctx, cwd)
     if STAMP.search(whole):
         block("stamp", "program text touching the stamp directory")
@@ -7507,7 +7046,12 @@ def interpreter(run, lang, stdin, env, ctx, cwd, depth, via=""):
                     break
                 else:
                     code_next = True
-            elif ch in spec.get("module", "") or ch in spec.get("noexec", ""):
+            elif ch in spec.get("module", ""):
+                module = rest or " ".join(run[i : i + 1])
+                if module.split(".")[0] == "osc":
+                    block("retired-tool", f"{os.path.basename(run[0])} -m {module}")
+                return
+            elif ch in spec.get("noexec", ""):
                 return
             elif ch in spec.get("stdin", ""):
                 from_stdin = True
@@ -8019,10 +7563,10 @@ def git_command(argv, ctx, cwd, lit=None, before=None):
         ln = " ".join(["git-obs", *sub[1:]])
         tool_rules(ln, ctx, cwd, own=git_obs_merge(sub[1:], ctx, cwd))
         lsub = lit[i + 1 :] if lit and len(lit) == len(argv) else None
-        pr_message("git-obs", sub[1:], lsub, ctx, cwd)
+        pr_message(sub[1:], lsub, ctx, cwd)
         lobs = lsub and ["git-obs", *lsub]
         bot_directives("git-obs", ["git-obs", *sub[1:]], (lobs, None), ctx, cwd)
-        close_rules("git-obs", sub[1:], ctx, cwd)
+        close_rules(sub[1:], ctx, cwd)
         wide = " ".join([ln, *expansions(sub[1:], ctx, cwd)])
         api_rules(wide, ctx, cwd, reads=git_obs_reads(sub[1:]))
         comment_rules("git-obs", ["git-obs", *sub[1:]], ctx, cwd)
@@ -8098,12 +7642,11 @@ def git_obs_reads(args):
 def guess(run, ctx, cwd, own=False):
     """A command whose name only the shell knows, judged as each guarded tool
     -- as geectl only when it could be geectl: a value naming geectl, or none
-    known and a variable named for it; as osc only when it could be osc, which
-    is retired and refused. A refusal names the variable. own: a command the
+    known and a variable named for it; as tea or osc only when it could be
+    one, which is refused. A refusal names the variable. own: a command the
     agent runs, which the credential rules judge too."""
     rest = run[1:]
     try:
-        tool_rules(" ".join(["tea", *rest]), ctx, cwd, argv=True)
         tool_rules(" ".join(["git-obs", *rest]), ctx, cwd)
         api_rules(" ".join(["curl", *rest]), ctx, cwd, reads=False)
         gparts = None
@@ -8118,11 +7661,13 @@ def guess(run, ctx, cwd, own=False):
             and re.search(r"(?i)geectl", run[0])
             or any(os.path.basename(h) == "geectl" for h in held or ())
         )
-        osc = (
-            held is None
-            and re.search(r"(?i)osc", run[0])
-            or any(os.path.basename(h) == "osc" for h in held or ())
-        )
+        retired = [
+            t
+            for t, rx in (("osc", r"(?i)osc"), ("tea", r"(?i)(?<![a-z])tea(?![a-z])"))
+            if held is None
+            and re.search(rx, run[0])
+            or any(os.path.basename(h) == t for h in held or ())
+        ]
         if geectl:
             geectl_request_args(["geectl", *rest], ctx, cwd)
             geectl_message(["geectl", *rest], None, ctx, cwd)
@@ -8131,8 +7676,8 @@ def guess(run, ctx, cwd, own=False):
             geectl_link(["geectl", *rest], ctx, cwd)
             geectl_cleanup(["geectl", *rest], ctx, cwd)
             geectl_deletes(["geectl", *rest], ctx, cwd)
-        if osc:
-            block("retired-osc", "an osc command")
+        if retired:
+            block("retired-tool", f"a command that may be {' or '.join(retired)}")
         if own:
             for tool in ("gh", "tea", "git-obs", "secret-tool"):
                 secret_rules(tool, [tool, *rest], ctx, cwd)
@@ -9316,30 +8861,15 @@ def one_command(argv, redirs, stdin, ctx, cwd, depth, lit=(None, None)):
             scan_file(run[0], "auto", ctx, here, depth, env, run=True)
         else:
             guess(run, ctx, here, depth == 0)
-    elif name in ("tea", "git-obs", "git", "osc", "geectl") and asks_help(run[1:]):
+    elif name in ("tea", "osc"):
+        block("retired-tool", "an osc command" if name == "osc" else "a tea command")
+    elif name in ("git-obs", "git", "geectl") and asks_help(run[1:]):
         pass
-    elif name == "tea":
-        args = [TEA_LONG.sub("--", a) for a in run[1:]]  # Go takes -repo as --repo
-        wide = " ".join(["tea", *args, *expansions(args, ctx, here)])
-        reads = only_reads("tea", args)
-        tea_api_merge(wide, ctx, here, reads)
-        tea_flags(args)
-        own = tea_merge(args, ctx, here)
-        tool_rules(" ".join(["tea", *args]), ctx, here, argv=True, own=own)
-        largs = lrun and [TEA_LONG.sub("--", a) for a in lrun[1:]]
-        pr_message("tea", args, largs, ctx, here)
-        ltea = largs and ["tea", *largs]
-        bot_directives("tea", ["tea", *args], (ltea, lit[1]), ctx, here)
-        close_rules("tea", args, ctx, here)
-        if TEA_API.search(wide) and "pulls" in wide and not reads:
-            if pool_or_unknown(wide, ctx, here, cmd=True):
-                block("create-tea-api", "a tea api write to pool pulls")
-        comment_rules("tea", ["tea", *args], ctx, here, ltea)
     elif name == "git-obs":
         tool_rules(joined, ctx, here, own=git_obs_merge(run[1:], ctx, here))
-        pr_message("git-obs", run[1:], lrun and lrun[1:], ctx, here)
+        pr_message(run[1:], lrun and lrun[1:], ctx, here)
         bot_directives("git-obs", run, (lrun, lit[1]), ctx, here)
-        close_rules("git-obs", run[1:], ctx, here)
+        close_rules(run[1:], ctx, here)
         wide = " ".join([joined, *expansions(run[1:], ctx, here)])
         api_rules(wide, ctx, here, reads=git_obs_reads(run[1:]))
         comment_rules("git-obs", run, ctx, here, lrun)
@@ -9368,12 +8898,6 @@ def one_command(argv, redirs, stdin, ctx, cwd, depth, lit=(None, None)):
             geectl_live(one, ctx, here)
             gate_commit(one, ctx, here)
             gate_submit(one, ctx, here)
-    elif name == "osc":
-        # Retired: every osc invocation is refused, but a bare osc and
-        # osc help only print usage, as -h/--help do.
-        words = [a for a in run[1:] if a[:1] != "-"]
-        if words and words[:1] != ["help"]:
-            block("retired-osc", "an osc command")
     elif name in HTTP_TOOLS:
         # A URL held in a variable this call assigned is judged by its value.
         held = [
@@ -10033,7 +9557,7 @@ def secret_rules(name, run, ctx, cwd):
 
 
 def auth_rules(what, args, text):
-    """A credential on the command line of an HTTP tool, tea api or git-obs
+    """A credential on the command line of an HTTP tool or git-obs
     api: a URL's userinfo, a header that carries one, a user:password or
     bearer token option, a wget password option."""
     if USERINFO.search(text):
@@ -10076,14 +9600,14 @@ def direct_api(what, text):
 def credential_rules(name, argv, run, gparts, ctx, cwd):
     """The credential rules for a command the agent runs, after the pool rules:
     askpass assignments, the tools' secret printers, a credential
-    on an HTTP tool's, tea api's or git-obs api's command line, and HTTP to the
+    on an HTTP tool's or git-obs api's command line, and HTTP to the
     OBS or Gitea API past geectl and git-obs. gparts: git's options and
     subcommand, as git_command() parsed them."""
     assignment_rules(argv[: len(argv) - len(run)])
     assignment_rules(run[1:] if name in DECLARE else ())
     if VARIABLE.search(name):
         return  # guess() judged it
-    if name in ("tea", "git-obs", "git", "osc", "geectl") and asks_help(run[1:]):
+    if name in ("git-obs", "git", "geectl") and asks_help(run[1:]):
         return
     secret_rules(name, run, ctx, cwd)
     if gparts:
@@ -10098,9 +9622,6 @@ def credential_rules(name, argv, run, gparts, ctx, cwd):
     if name in HTTP_TOOLS:
         auth_rules(name, args, text)
         direct_api(name, text)
-    tea = [TEA_LONG.sub("--", a) for a in args] if name == "tea" else []
-    if tea_words(tea)[:1] == ["api"]:
-        auth_rules("tea api", args, text)
     if name == "git-obs" and git_obs_rest(args)[:1] == ["api"]:
         auth_rules("git-obs api", args, text)
 
@@ -10119,8 +9640,6 @@ def check_write(path, content, ctx):
     if not path.lower().endswith(DOCS):
         lines = "\n".join(code_lines(content))
         for ln in lines.split("\n"):
-            if TEA_MERGE.search(ln):
-                block("merge-tea", "a script running a tea PR merge")
             m = GEETL_PR_ACT.search(ln)
             if m:
                 noun, verb = geectl_act(m)
@@ -10130,15 +9649,11 @@ def check_write(path, content, ctx):
                     f"{'PR' if noun == 'pull-request' else noun} {verb}",
                     "merge" if verb in ("merge", "approve") else "act-geectl",
                 )
-            if TEA_CREATE.search(ln) and pool_or_unknown(ln, ctx, ctx.cwd, cmd=True):
-                block("create-tea", "a script running a tea PR create on pool")
             if geectl_pool_create(ln, ctx, ctx.cwd):
                 block("create-geectl", "a script running a geectl PR submit on pool")
             verb = geectl_pool_write(ln)
             if verb:
                 block("create-geectl", f"a script running a geectl PR {verb} on pool")
-            if TEA_EDIT.search(ln) and pool_or_unknown(ln, ctx, ctx.cwd, cmd=True):
-                block("create-tea", "a script running a tea PR edit on pool")
         lines = norm_urls(lines)
         if (
             DO_MERGE.search(lines)
