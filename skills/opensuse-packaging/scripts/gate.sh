@@ -2771,7 +2771,7 @@ if [ -e "${changes[0]}" ]; then
     for ch in "${changes[@]}"; do
       if timeout 60 geectl remote cat "$tprj" "$tpkg" "$ch" --format text > "$log/target-base/$ch" 2> "$log/target-base/$ch.err"; then
         echo "### $ch vs $tprj/$tpkg" >> "$log/changes-guard.txt"
-        "$HERE/changes-guard.sh" "${guard[@]+"${guard[@]}"}" --base "$log/target-base/$ch" "$ch" >> "$log/changes-guard.txt" 2>&1 || rc=1
+        "$HERE/changes-guard.sh" "${guard[@]+"${guard[@]}"}" --base "$log/target-base/$ch" --base-is-target "$ch" >> "$log/changes-guard.txt" 2>&1 || rc=1
       elif grep -q -e 'not_found' -e 'returned 404' -e 'returned 410' "$log/target-base/$ch.err"; then
         echo "### $ch: not in $tprj/$tpkg, vs the committed copy" >> "$log/changes-guard.txt"
         "$HERE/changes-guard.sh" "${guard[@]+"${guard[@]}"}" "$ch" >> "$log/changes-guard.txt" 2>&1 || rc=1

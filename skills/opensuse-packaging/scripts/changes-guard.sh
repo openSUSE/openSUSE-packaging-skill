@@ -15,9 +15,12 @@
 # file. That holds iff all new bytes are prepended above the old content —
 # a deletion or a mid-file insertion shifts the suffix and trips it.
 #
-# Usage: changes-guard.sh [--base FILE] [--amend-top AUTHOR] [--squash-mine AUTHOR] [--released DIR] <pkg>.changes [...]
+# Usage: changes-guard.sh [--base FILE] [--base-is-target] [--amend-top AUTHOR] [--squash-mine AUTHOR] [--released DIR] <pkg>.changes [...]
 #   --base FILE  compare against FILE instead of the auto-detected baseline
 #                (useful outside a checkout, or to diff two arbitrary versions)
+#   --base-is-target
+#                the baseline is the SR target's copy: every entry in it is in
+#                the target, so none may be rewrapped (see below)
 #   --amend-top AUTHOR
 #                Also allow the TOPMOST committed entry to be amended — grown,
 #                reworded, or rewritten, date refreshed — provided BOTH the
@@ -46,7 +49,7 @@
 #                folded (swift-lang: a rewrite of the whole file deleted them).
 #   --released DIR
 #                openSUSE:Factory's copy of each .changes, by file name, for the
-#                --amend-top and --squash-mine checks (offline/tests; a file missing there = not in
+#                --amend-top, --squash-mine and rewrap checks (offline/tests; a file missing there = not in
 #                Factory; the identity check still runs). Default: `geectl remote cat openSUSE:Factory <pkg> <file> --format text`, the
 #                package from .osc/_package or the git checkout's directory name;
 #                a 404 means a new package.
@@ -71,19 +74,26 @@
 # The entry's separator and body, and every other entry, stay byte-identical;
 # a well-formed header that changed, or a repair with any other change, fails.
 #
-# Empty lines removed at the very END of the committed file pass and are
-# reported (`geectl changelog validate` and `geectl commit` refuse a .changes
-# ending in them); a whitespace-only line, a blank line anywhere else, or the
-# last line's own newline is content like any other.
+# A format-only rewrap of an older entry the SR target (openSUSE:Factory, or
+# --released DIR) does not hold yet passes and is reported: its header and its
+# words stay identical, only whitespace and bullet markers (-, *, +) move. An
+# entry the target holds, or any entry under --base-is-target, stays
+# insertion-only.
 #
-#   Exit: 0 = insertion-only (or an allowed --amend-top, --squash-mine, reference
-#         or header-repair edit, or new file), 1 = a prior entry was modified, 2 = usage error,
+# Empty or whitespace-only lines removed at the very END of the committed file
+# pass and are reported (`geectl changelog validate` and `geectl commit` refuse
+# a .changes ending in them); such a line anywhere else, or the last line's own
+# newline, is content like any other.
+#
+#   Exit: 0 = insertion-only (or an allowed --amend-top, --squash-mine, reference,
+#         header-repair or rewrap edit, or new file), 1 = a prior entry was modified, 2 = usage error,
 #         3 = an input (a .changes file or the --base FILE) is unreadable, or
 #         --amend-top/--squash-mine cannot tell whose an entry is or whether
 #         Factory has it (wins over 1: the run is incomplete).
 set -euo pipefail
 
 base_override=""
+base_is_target=""
 amend_author=""
 squash_author=""
 released_dir=""
@@ -93,6 +103,7 @@ while :; do
     -h|--help) awk 'NR>1 { if (!/^#/) exit; print }' "$0" | sed 's/^# \{0,1\}//'; exit 0 ;;
     "") awk 'NR>1 { if (!/^#/) exit; print }' "$0" | sed 's/^# \{0,1\}//'; exit 2 ;;
     --base) base_override=$2; shift 2 ;;
+    --base-is-target) base_is_target=1; shift ;;
     --amend-top) amend_author=$2; shift 2 ;;
     --squash-mine) squash_author=$2; shift 2 ;;
     --released) released_dir=$2; shift 2 ;;
@@ -309,8 +320,55 @@ sys.exit(0 if fixed else 1)
 PY
 }
 
-eof_newlines() {                   # $1 = file -> the newlines it ends in
-  python3 -I -c 'import sys; d = open(sys.argv[1], "rb").read(); print(len(d) - len(d.rstrip(b"\n")))' "$1"
+# Every baseline entry survives below the new ones, byte-for-byte or with only
+# its body rewrapped: the same words once each line's leading bullet marker is
+# dropped. Prints the rewrapped entries' header lines; exit 1 otherwise, or
+# when nothing was rewrapped.
+rewrap_only() {                    # $1 = work, $2 = base
+  python3 -I - "$1" "$2" <<'PY'
+import sys
+SEP = "-" * 67
+def entries(path):
+    out = []
+    for line in open(path, encoding="utf-8", errors="surrogateescape").read().split("\n"):
+        if line == SEP: out.append([line])
+        elif not out: return None
+        else: out[-1].append(line)
+    return out
+def words(body):
+    out = []
+    for line in body:
+        w = line.split()
+        out += w[1:] if w and w[0] in ("-", "*", "+") else w
+    return out
+work, base = entries(sys.argv[1]), entries(sys.argv[2])
+if not work or not base or len(work) < len(base): sys.exit(1)
+heads = []
+for b, w in zip(base, work[len(work) - len(base):]):
+    if b == w: continue
+    if len(b) < 2 or b[:2] != w[:2] or words(b[2:]) != words(w[2:]): sys.exit(1)
+    heads.append(b[1])
+print("\n".join(heads))
+sys.exit(0 if heads else 1)
+PY
+}
+
+# What to cut off the baseline's end: the empty or whitespace-only lines after
+# its last content line that the working file no longer ends in. Prints
+# "<bytes> <lines>".
+eof_trim() {                       # $1 = base, $2 = work
+  python3 -I - "$1" "$2" <<'PY'
+import sys
+def tail(path):
+    d = open(path, "rb").read()
+    i = len(d.rstrip())
+    if i == 0: return d
+    nl = d.find(b"\n", i)
+    return d[nl + 1:] if nl >= 0 else b""
+b, w = tail(sys.argv[1]), tail(sys.argv[2])
+cut = b[len(w):] if len(w) < len(b) and b.startswith(w) else b""
+print(len(cut), cut.count(b"\n") + (1 if cut and not cut.endswith(b"\n") else 0))
+PY
 }
 
 rc=0; unreadable=0
@@ -321,12 +379,13 @@ for work in "$@"; do
     echo "$work: OK — no prior committed .changes to protect (new file)"
     rm -f "$base"; continue
   fi
-  # geectl refuses a .changes that ends in blank lines, so dropping those is
-  # the one removal allowed: the baseline is judged without the ones the file lost.
-  bn=$(eof_newlines "$base"); wn=$(eof_newlines "$work"); [ "$wn" -ge 1 ] || wn=1
-  if [ "$bn" -gt "$wn" ]; then
-    truncate -s "-$((bn - wn))" "$base"
-    echo "$work: $((bn - wn)) blank line(s) at the end of the committed .changes trimmed (allowed)"
+  # geectl refuses a .changes that ends in blank or whitespace-only lines, so
+  # dropping those is the one removal allowed: the baseline is judged without
+  # the ones the file lost.
+  read -r cutb cutl < <(eof_trim "$base" "$work")
+  if [ "$cutb" -gt 0 ]; then
+    truncate -s "-$cutb" "$base"
+    echo "$work: $cutl blank line(s) at the end of the committed .changes trimmed (allowed)"
   fi
   bsize=$(wc -c < "$base")
   # The last $bsize bytes of the working file must equal the baseline verbatim.
@@ -358,6 +417,20 @@ for work in "$@"; do
       echo "$work: ERROR — older entries gained bug/CVE references but nothing new is on top:" \
            "also prepend a new entry documenting it (e.g. '- Reference boo#N for CVE-…')." >&2
       rc=1
+    fi
+  elif heads=$(rewrap_only "$work" "$base"); then
+    mapfile -t hl <<<"$heads"
+    if [ -n "$base_is_target" ]; then
+      echo "$work: ERROR — a rewrapped older entry is already in the SR target ('${hl[0]}'):" \
+           "it is history. Restore it byte-for-byte." >&2
+      rc=1
+    else
+      r=0; top_released "$work" "a rewrapped entry" "${hl[@]}" || r=$?
+      if [ $r = 0 ]; then
+        for h in "${hl[@]}"; do echo "$work: rewrapped only (same words): $h"; done
+        echo "$work: OK — older entries the SR target lacks changed only by rewrapping"
+      elif [ $r = 1 ]; then rc=1
+      else unreadable=1; fi
     fi
   else
     echo "$work: ERROR — the committed .changes is not an exact suffix of the new file;" >&2

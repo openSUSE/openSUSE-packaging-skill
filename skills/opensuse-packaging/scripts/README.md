@@ -193,10 +193,17 @@ stacking a twentieth entry.
 separators, line wrapping may move) passes when that is the entry's only change and at least one
 new entry is prepended to carry it; the same reference without a new entry is red.
 
-**Empty lines removed at the very end of the committed file** pass and are reported: `geectl
-changelog validate` and `geectl commit` refuse a `.changes` that ends in them ("trailing blank
-line(s) at end of file"), so trimming them is the only repair. A whitespace-only line, a blank
-line anywhere else and the last line's own newline are content: removing one is red.
+**A format-only rewrap of an older entry the SR target lacks** passes and is reported
+(`rewrapped only (same words): <header>`): the header and the words stay identical, only
+whitespace and bullet markers (`-`, `*`, `+`) move. The target is Factory's copy (`geectl remote
+cat`, or `--released DIR`); an entry it holds stays insertion-only, and so does every entry under
+`--base-is-target` (gate.sh passes it when the baseline is the target's own `.changes`). gpsd's
+own unsubmitted entry, rewrapped, was refused as an edit of history.
+
+**Empty or whitespace-only lines removed at the very end of the committed file** pass and are
+reported: `geectl changelog validate` and `geectl commit` refuse a `.changes` that ends in them
+("trailing blank line(s) at end of file"), so trimming them is the only repair. Such a line
+anywhere else and the last line's own newline are content: removing one is red.
 
 **A malformed header of an older entry repaired** passes and is reported (`header repaired: <old>
 -> <new>`). It is permitted, and required only where `geectl commit` refuses the old header: one

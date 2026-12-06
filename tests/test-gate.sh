@@ -861,6 +861,14 @@ grep -qF "## target: rc=0" <<<"$out" && grep -qF "the checkout is based on devel
   && grep -qF "## changes-guard: rc=0" <<<"$out" && grep -qF "## changes-patches: rc=0" <<<"$out" \
   && pass "current branch of the devel project: target, changes-guard and changes-patches green" \
   || { fail "current branch of the devel project"; printf '%s\n' "$out" | sed 's/^/    /'; }
+# Against the target's copy every entry is in the target: a rewrap of devel's
+# newest entry, which Factory lacks, is still an edit of the target's history.
+co "$work/t-rewrap" 'home:<you>:branches:devel:example' devel:example "$O/devel:example/foo"
+sed -i 's/^- Update to 0\.9\.8$/- Update to\n  0.9.8/' "$work/t-rewrap/foo.changes"
+og "$work/t-rewrap"
+grep -qF "## changes-guard: rc=1" <<<"$out" && grep -qF "already in the SR target" "$work/gate-foo/changes-guard.txt" \
+  && pass "branch of the devel project, devel's entry rewrapped: changes-guard red against the target's copy" \
+  || { fail "branch of the devel project, devel's entry rewrapped"; printf '%s\n' "$out" | sed 's/^/    /'; }
 # Patch tags against the target: a patch the target ships unchanged only gets
 # a note, the same patch edited is red, and without the target's files (a new
 # package there, or a failed listing) every patch counts as changed.
