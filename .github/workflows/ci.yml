@@ -162,7 +162,7 @@ jobs:
       - run: pipx install ruff==0.16.8
       - run: ruff check .
       - run: ruff format --check .
-      - run: shellcheck tests/test-*.sh tests/run-suites.sh
+      - run: shellcheck -x tests/test-*.sh tests/run-suites.sh
       # The pool PR gate's own scripts. The older scripts are not listed: they
       # carry findings nobody has triaged yet.
       - run: shellcheck skills/opensuse-packaging/scripts/{leap-sync,pool-pr,target-gate}.sh

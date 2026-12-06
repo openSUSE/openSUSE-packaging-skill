@@ -228,7 +228,7 @@ python3 tests/repo/check-skills.py
 python3 tests/repo/check-flags.py
 python3 tests/repo/check-geectl.py
 ruff check . && ruff format --check .
-shellcheck tests/test-*.sh tests/run-suites.sh
+shellcheck -x tests/test-*.sh tests/run-suites.sh
 shellcheck skills/opensuse-packaging/scripts/{leap-sync,pool-pr,target-gate}.sh
 QUILT_TESTS=require bash tests/test-quilt-scripts.sh   # in a Tumbleweed container, with quilt and rpm-build
 ```
