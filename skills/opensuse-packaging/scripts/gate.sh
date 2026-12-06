@@ -87,12 +87,12 @@
 #                OBS-ONLY mode): `geectl build verdict` judges it — the judged
 #                repo/arch/flavor (Tumbleweed and Leap 16 on x86_64 and aarch64;
 #                any other repo/arch a note, never red or pending), a red the
-#                link origin has too PRE-EXISTING, one still building, scheduled
+#                link origin has too (the same code; unresolvable: the same
+#                missing capabilities) PRE-EXISTING, one still building, scheduled
 #                or built from older sources PENDING (beside a green one too) —
-#                and this re-reads each PRE-EXISTING one: only the origin's
-#                same code is (unresolvable: the same missing capability names,
-#                version tokens and wording aside; the same detail on a
-#                repo/arch --repos or --arches names), else red; a failed one,
+#                and this keeps a PRE-EXISTING one on a repo/arch --repos or
+#                --arches names only for the origin's same detail, judges one
+#                the origin has no build of as a red geectl leaves; a failed one,
 #                like each green build, counts only once its log and job show the
 #                current sources (unknown or older sources: PENDING; no job of a
 #                link: UNKNOWN), and a payload of another shape is UNKNOWN. A red geectl
@@ -1222,16 +1222,25 @@ def obsbuild(path, d, prj, pkg, tmp, outdir, summary, repos="", arches="", given
                                               for e in payload.get("red") or [] if isinstance(e, dict)])
                            + ("; PRE-EXISTING: " + ", ".join(pre) if pre else ""))
             return rejudge()
-        # geectl calls any red the link origin has at that repo/arch
-        # pre-existing: only the same code is (unresolvable: the same missing
-        # names, the same detail on a repo/arch --repos or --arches names), or
-        # one where the reference never built
+        # geectl compared each pre-existing red with the link origin's at that
+        # repo/arch (the same code, an unresolvable the same missing names): a
+        # repo/arch --repos or --arches names needs the same detail too. One
+        # with no origin_code (the origin has no build there) is judged like a
+        # red geectl left.
         bad, src_of, off = [], {}, []
         for e in payload.get("pre_existing") or []:
             if not isinstance(e, dict):
                 continue
-            how = excuse(e.get("label") or "", e.get("code"))
             entry = "%s %s" % (e.get("label"), e.get("code"))
+            if e.get("origin_code") is not None and origin:
+                repo, arch, _ = cell(e.get("label") or "")
+                named = bool(extra and extra.search(repo) or wide and wide.search(arch))
+                if e.get("origin_code") != e.get("code") or named and e.get("detail") != e.get("origin_detail"):
+                    bad.append(entry)
+                else:
+                    src_of[entry] = (origin[0], "")
+                continue
+            how = excuse(e.get("label") or "", e.get("code"))
             if how is None:
                 bad.append(entry)
             elif how[0] == "off":
