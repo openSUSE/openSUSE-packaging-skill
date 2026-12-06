@@ -241,12 +241,12 @@ own `--help` (installed from crates.io in CI; bump the version to re-validate
 against a newer geectl).
 
 CI splits the suites across jobs: `bash tests/run-suites.sh --shard K/N` runs shard K of N,
-and `--list-shards N` prints which suite lands where. Each Python version runs shards 1/3,
-2/3 and 3/3 plus a job for the Python suite and the repository gates, side by side; its
-`tests (python X)` check passes only when all four did. The split packs suites longest first
+and `--list-shards N` prints which suite lands where. Each Python version runs shards 1/4
+to 4/4 plus a job for the Python suite and the repository gates, side by side; its
+`tests (python X)` check passes only when all five did. The split packs suites longest first
 by the times in `tests/suite-weights.txt` (seconds per suite, measured with
-`RUN_SUITES_JOBS=4`; an unlisted suite weighs 60). `test-gate.sh` alone takes about as long
-as either other shard, so it gets a shard to itself. When a suite's time changes a lot,
+`RUN_SUITES_JOBS=4`; an unlisted suite weighs 60), so the slowest shard takes about as long
+as the slowest suite, `test-pr-guard.sh`. When a suite's time changes a lot,
 update its line from the `(Ns)` that run-suites.sh prints. CI caches the geectl binary,
 keyed on its version, the Rust toolchain and the runner; each is one line in `ci.yml`.
 
