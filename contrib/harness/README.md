@@ -924,6 +924,16 @@ create must be refused too, the `AI/zzz` create must run, and so must
   judged by the clone's remotes. An f-string is judged by its literal owner:
   `f"pool/{pkg}"` is pool, `f"{o}/{pkg}"` is unknown and refused. A merge is refused on
   any repository.
+- A `geectl pull-request submit` with no `--repo` opens the PR in the parent of the
+  checkout's `origin` (the fork's parent), but the guard judges it by the clone's remotes
+  and never looks that parent up: a clone whose `origin` is a fork of a pool repository
+  under another owner submits to pool unjudged.
+- In program text, a repository built by concatenation or held in a variable
+  (`"--repo", owner + "/" + pkg`, `"--repo", repo`) is not judged as a repository: the
+  line counts as naming none, and the clone's remotes decide.
+- geectl 0.3.2 reads a project's `_meta` through the public route (geectl#875), so the
+  guard's project-meta lookups and `target-gate.sh`'s read of the gate project's meta
+  see what that route answers, not the authenticated view.
 - A request body option (`--json`, `--data`, `--form`, `--upload-file`) counts only on
   a `curl`, `wget` or `tea api` line, or in the argument list that names the tool. One
   added to that list later (`cmd += ["--json", body]`) is not seen.
