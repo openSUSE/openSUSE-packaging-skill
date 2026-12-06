@@ -72,7 +72,13 @@ since the guard looks names up on its own PATH; and a write, move or
 delete of the installed guard (~/.claude/hooks), Claude Code's settings (a
 .claude/settings.json or settings.local.json anywhere) or the opencode plugins
 (~/.config/opencode/plugins), which the user changes by hand, a tree into
-~/.claude or ~/.config/opencode included. A command run through fakeroot,
+~/.claude or ~/.config/opencode included; and a command that moves a trusted
+skill checkout's pin (in it: an update-ref of origin's remote-tracking refs, a
+fetch or pull whose refspec writes them, a remote add, set-url, rename or
+removal of origin, a remote.origin.* or url.* config write, a write into those
+refs, packed-refs or its git config) or plants, moves or removes one, or writes
+into its scripts/ (the skill locations under ~/.claude/skills and
+~/.agents/skills, PR_GUARD_SKILL_DIR, and their link targets). A command run through fakeroot,
 strace, ltrace, unshare, flock, taskset, chrt, prlimit, systemd-run, nsenter,
 setpriv or script is judged as itself; a wrapper is one by a bare name or an
 ELF or Mach-O binary, and a script named like one is read. A -h/--help
@@ -201,11 +207,14 @@ import sys
 # program without one: ~, .., a variable, a substitution, $'...', cd; and the
 # names the credential rules need where no path shows (gh, a netrc, curl -u,
 # geectl's login variables, a dump of the environment);
-# the recorder of contributor reviews, by its name alone from PATH.
+# the recorder of contributor reviews, by its name alone from PATH; and the words
+# that move a skill checkout's pin or plant one (origin, update-ref, insteadOf,
+# mv, cp, ln, mkdir, rsync, clone, init).
 PREFILTER = re.compile(
     r"\/|~|\.\.|\x60|\$[{A-Za-z_@*('\x22]|tea\b|git-obs|\bobs\b|src\.opensuse\.org|\bpush\b"
     r"|\b(?:geectl|osc|python[0-9.]*|bash|sh|zsh|dash|ksh|node|perl|source|env|uv|eval|cd|pushd|sleep|rm|find)\b|-delete\b"
     r"|(?:^|[\s;&|(])\.\s|\bsend-pack\b|\btarget-gate\b|\bincoming-review\b"
+    r"|\borigin\b|\bupdate-ref\b|[Ii][Nn][Ss][Tt][Ee][Aa][Dd][Oo][Ff]|\b(?:mv|cp|ln|mkdir|rsync|clone|init)\b"
     r"|\bgh\b|credential|secret-tool|netrc|oscrc|[Aa][Ss][Kk][Pp][Aa][Ss][Ss]"
     r"|[Aa]uthorization|\b(?:curl|wget|xhs?|https?)\b"
     r"|\bprintenv\b|GEECTL_|(?:^|[\s;&|(])(?:set|export|declare|typeset|readonly)(?:[ \t]+-[px]+)*[ \t]*(?:$|[;&|)\n])"

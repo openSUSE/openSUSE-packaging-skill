@@ -665,6 +665,23 @@ resolved through the call's cwd, values, brace expansions, globs and symlinks, a
 through its wrappers (`xargs -a` and GNU `parallel` inputs included), variables and
 options. The Read tool stays with the snippets.
 
+The trusted skill checkouts (`~/.claude/skills/<name>` and `~/.agents/skills/<name>` for
+`opensuse-packaging` and `suse-qe-update-validation`, `PR_GUARD_SKILL_DIR`, and where a
+link there resolves) are pinned by their origin's ref, so the guard refuses (`[skill-pin]`:
+"the skill checkout's pin is set by its real origin; ask the user") a command that moves
+that pin — in such a checkout (the working directory, `git -C`, `--git-dir`,
+`--work-tree`): `git update-ref` of `refs/remotes/origin/…` or `origin/…` (or from
+`--stdin`), a `git fetch` or `pull` whose refspec writes `refs/remotes/origin/…`, a `git
+remote add|set-url|rename|remove origin`, a `git config` (or `-c`) write of
+`remote.origin.*` or `url.*`; anywhere, such a config write to the global or
+system config; any write (a redirection, `cp`, `mv`, `tee`, `sed -i`, …) into its git
+directory's `refs/remotes/origin`, `packed-refs` or `config` — and one that plants, moves
+or removes such a checkout: `ln`, `mv`, `cp`, `rm`, `rsync`, `mkdir`, `git clone`, `git
+init` or `git worktree add` whose target is one of those locations or a directory above
+one below `HOME` (`rm` and `mv`: any directory above it), and any write into a trusted
+checkout's `scripts/`, the Write and Edit tools included. A plain `git fetch`, `git fetch
+origin` and `git pull --ff-only` move the pin as intended and pass.
+
 | File | Goes to | Does |
 |---|---|---|
 | `scripts/pr-guard.py`, `scripts/_pr_guard.py` | `~/.claude/hooks/` | the guard: `pr-guard.py` runs the prefilter, and reads its rules from `_pr_guard.py` beside it only on a match |
@@ -750,7 +767,9 @@ checkout's scripts unread once they match `origin/main`. Until the merge, that i
 
 The prefilter matches any path, `~`, `..`, a variable or substitution anywhere (`$X`,
 `$(…)`, backquotes, `$'…'`), `cd`, `rm`, `find`, `-delete`, `tea`, `git-obs` or `obs`, `src.opensuse.org`, `push`,
-`send-pack`, `target-gate`, `geectl`, a shell or interpreter, `. FILE`, and for the credential
+`send-pack`, `target-gate`, `geectl`, a shell or interpreter, `. FILE`, the words that move
+a skill checkout's pin or plant one (`origin`, `update-ref`, `insteadOf`, `mv`, `cp`, `ln`,
+`mkdir`, `rsync`, `clone`, `init`), and for the credential
 rules `gh`, `credential`, `secret-tool`,
 `netrc`, askpass, `Authorization`, `curl`, `wget`, `http`/`https` and `xh`, each
 also read with its quotes and backslashes dropped (`g''eectl`): a file a command runs is where
@@ -880,8 +899,13 @@ create must be refused too, the `AI/zzz` create must run, and so must
   timeout: the open-PR lookups share a 40 s budget, the git queries a push needs (10 s
   each) are not budgeted, and one word of several hundred kB takes the tokenizer tens of
   seconds.
-- Trust in the skill's scripts is trust in the checkout's `origin/main`: moving that ref
-  by hand (`update-ref`, a fetch from another remote) re-blesses whatever it names.
+- Trust in the skill's scripts is trust in the checkout's `origin/main` as its origin
+  serves it; the guard refuses the commands that move that ref otherwise
+  (`[skill-pin]`), but not a `GIT_DIR` or `GIT_CONFIG_*` set in the environment before
+  the call, an `includeIf` or system config already pointing origin elsewhere, a
+  write by bare relative name from inside a trusted `scripts/` that names no path, nor
+  in a script the agent runs (as against its own command line) a pin move in a
+  checkout the guard cannot place or a `--global`/`--system` config write.
 - A `case` statement inside `(…)` or `$(…)` is refused, in the command or in a script
   it runs by path (`/usr/bin/zgrep`): the guard would take a pattern's `)` for the end
   of the parenthesis. So is a quoted or escaped `case` or `esac` where a command's

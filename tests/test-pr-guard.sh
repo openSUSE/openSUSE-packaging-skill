@@ -1145,7 +1145,8 @@ case_ written-push-run          2 exec-written "$W/iter.sh"
 case_ written-var-run           2 exec-written "\$W/iter.py"
 case_ written-dir-run           2 exec-written "$W/copied/pool-pr.sh"
 case_ written-source-run        2 exec-written "$W/iter.sh"
-case_ written-skill-sibling     2 create-api   "a write to pool pulls" PR_GUARD_SKILL_DIR="$S"
+# A write into a trusted skill's scripts/ is refused before its siblings run.
+case_ written-skill-sibling     2 skill-pin    "cp $S/scripts/target-gate.sh" PR_GUARD_SKILL_DIR="$S"
 case_ written-not-run           0 - ""
 case_ written-other-run         0 - ""
 case_ written-other-judged      2 create-api   "a write to pool pulls"
@@ -2474,6 +2475,29 @@ case_ harness-fdvar-numeric       0 - ""
 # A {name}> allocation does not make the name a descriptor once the call gives it a path.
 case_ harness-fdvar-allocated     2 harness-write "a redirection to \$f"
 case_ harness-fdvar-allocated-only 0 - ""
+
+echo "--- a trusted skill checkout's pin is its origin's, and no command plants one"
+# While this section runs, ~/.agents/skills/opensuse-packaging links to the skill
+# checkout S: a trusted location reached through a link counts by its target too.
+mkdir -p "$HOME/.agents/skills" && ln -s "$S" "$HOME/.agents/skills/opensuse-packaging"
+for name in pin-update-ref pin-update-ref-short pin-update-ref-stdin pin-update-ref-git-dir \
+    pin-update-ref-linked pin-fetch-other pin-fetch-origin-refspec pin-remote-set-url \
+    pin-remote-rename pin-config-url pin-config-insteadof-global pin-c-url-fetch \
+    pin-write-packed-refs pin-cp-ref pin-sed-config pin-tee-ref; do
+  case_ "$name" 2 skill-pin "the skill checkout's pin is set by its real origin; ask the user"
+done
+# A fetch or pull from origin by its own refspecs is how the pin moves.
+for name in pin-fetch-plain pin-fetch-origin pin-pull-ff pin-config-get pin-update-ref-other-repo; do
+  case_ "$name" 0 - ""
+done
+for name in root-ln root-cp root-rsync root-mkdir-parent root-rm-parent root-mv-away \
+    root-rm-linked root-mv-bare root-clone root-clone-nodir root-init root-scripts-redirect \
+    root-scripts-linked-cp root-scripts-sed root-scripts-write-tool; do
+  case_ "$name" 2 skill-pin "the skill checkout's pin is set by its real origin; ask the user"
+done
+case_ root-cp-home         0 - ""
+case_ root-mkdir-elsewhere 0 - ""
+rm "$HOME/.agents/skills/opensuse-packaging" && rmdir "$HOME/.agents/skills" "$HOME/.agents"
 
 echo "--- a change review is recorded by the changes-review agent that ran it"
 ask_ review-main-session        review-self "gate.sh --review from the main session"

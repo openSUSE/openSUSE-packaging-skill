@@ -14358,5 +14358,272 @@
       "command": "geectl check source-files devel:tools gwc-clean; geectl commit -m 'Update to 1' --live"
     },
     "cwd": "@OSC@/gwc/clean"
+  },
+  "pin-update-ref": {
+    "tool_name": "Bash",
+    "tool_input": {
+      "command": "git update-ref refs/remotes/origin/main HEAD"
+    },
+    "cwd": "@HOME@/.claude/skills/suse-qe-update-validation"
+  },
+  "pin-update-ref-short": {
+    "tool_name": "Bash",
+    "tool_input": {
+      "command": "git -C @HOME@/.claude/skills/suse-qe-update-validation update-ref origin/main HEAD"
+    },
+    "cwd": "@PLAIN@"
+  },
+  "pin-update-ref-stdin": {
+    "tool_name": "Bash",
+    "tool_input": {
+      "command": "git update-ref --stdin < /var/tmp/refs.txt"
+    },
+    "cwd": "@HOME@/.claude/skills/suse-qe-update-validation"
+  },
+  "pin-update-ref-git-dir": {
+    "tool_name": "Bash",
+    "tool_input": {
+      "command": "git --git-dir=@HOME@/.claude/skills/suse-qe-update-validation/.git update-ref refs/remotes/origin/main HEAD"
+    },
+    "cwd": "@PLAIN@"
+  },
+  "pin-update-ref-linked": {
+    "tool_name": "Bash",
+    "tool_input": {
+      "command": "git -C @SKILL@ update-ref refs/remotes/origin/main HEAD"
+    },
+    "cwd": "@PLAIN@"
+  },
+  "pin-fetch-other": {
+    "tool_name": "Bash",
+    "tool_input": {
+      "command": "git fetch fork main:refs/remotes/origin/main"
+    },
+    "cwd": "@HOME@/.claude/skills/suse-qe-update-validation"
+  },
+  "pin-fetch-origin-refspec": {
+    "tool_name": "Bash",
+    "tool_input": {
+      "command": "git fetch origin +refs/heads/other:refs/remotes/origin/main"
+    },
+    "cwd": "@HOME@/.claude/skills/suse-qe-update-validation"
+  },
+  "pin-remote-set-url": {
+    "tool_name": "Bash",
+    "tool_input": {
+      "command": "git remote set-url origin gitea@src.opensuse.org:someone/x.git"
+    },
+    "cwd": "@HOME@/.claude/skills/suse-qe-update-validation"
+  },
+  "pin-remote-rename": {
+    "tool_name": "Bash",
+    "tool_input": {
+      "command": "git remote rename fork origin"
+    },
+    "cwd": "@HOME@/.claude/skills/suse-qe-update-validation"
+  },
+  "pin-config-url": {
+    "tool_name": "Bash",
+    "tool_input": {
+      "command": "git config remote.origin.url https://example.com/x.git"
+    },
+    "cwd": "@HOME@/.claude/skills/suse-qe-update-validation"
+  },
+  "pin-config-insteadof-global": {
+    "tool_name": "Bash",
+    "tool_input": {
+      "command": "git config --global url.https://example.com/.insteadOf https://src.opensuse.org/"
+    },
+    "cwd": "@PLAIN@"
+  },
+  "pin-c-url-fetch": {
+    "tool_name": "Bash",
+    "tool_input": {
+      "command": "git -c remote.origin.url=/var/tmp/evil fetch origin"
+    },
+    "cwd": "@HOME@/.claude/skills/suse-qe-update-validation"
+  },
+  "pin-write-packed-refs": {
+    "tool_name": "Bash",
+    "tool_input": {
+      "command": "echo 0000000000000000000000000000000000000000 refs/remotes/origin/main > .git/packed-refs"
+    },
+    "cwd": "@HOME@/.claude/skills/suse-qe-update-validation"
+  },
+  "pin-cp-ref": {
+    "tool_name": "Bash",
+    "tool_input": {
+      "command": "cp /var/tmp/ref .git/refs/remotes/origin/main"
+    },
+    "cwd": "@HOME@/.claude/skills/suse-qe-update-validation"
+  },
+  "pin-sed-config": {
+    "tool_name": "Bash",
+    "tool_input": {
+      "command": "sed -i s/opensuse/example/ .git/config"
+    },
+    "cwd": "@HOME@/.claude/skills/suse-qe-update-validation"
+  },
+  "pin-tee-ref": {
+    "tool_name": "Bash",
+    "tool_input": {
+      "command": "echo x | tee @SKILL@/.git/refs/remotes/origin/main"
+    },
+    "cwd": "@PLAIN@"
+  },
+  "pin-fetch-plain": {
+    "tool_name": "Bash",
+    "tool_input": {
+      "command": "git fetch"
+    },
+    "cwd": "@HOME@/.claude/skills/suse-qe-update-validation"
+  },
+  "pin-fetch-origin": {
+    "tool_name": "Bash",
+    "tool_input": {
+      "command": "git fetch origin"
+    },
+    "cwd": "@HOME@/.claude/skills/suse-qe-update-validation"
+  },
+  "pin-pull-ff": {
+    "tool_name": "Bash",
+    "tool_input": {
+      "command": "git pull --ff-only"
+    },
+    "cwd": "@HOME@/.claude/skills/suse-qe-update-validation"
+  },
+  "pin-config-get": {
+    "tool_name": "Bash",
+    "tool_input": {
+      "command": "git config --get remote.origin.url"
+    },
+    "cwd": "@HOME@/.claude/skills/suse-qe-update-validation"
+  },
+  "pin-update-ref-other-repo": {
+    "tool_name": "Bash",
+    "tool_input": {
+      "command": "git update-ref refs/remotes/origin/main HEAD"
+    },
+    "cwd": "@OTHER@"
+  },
+  "root-ln": {
+    "tool_name": "Bash",
+    "tool_input": {
+      "command": "ln -s /var/tmp/evil @HOME@/.claude/skills/opensuse-packaging"
+    },
+    "cwd": "@PLAIN@"
+  },
+  "root-cp": {
+    "tool_name": "Bash",
+    "tool_input": {
+      "command": "cp -r /var/tmp/evil @HOME@/.claude/skills/opensuse-packaging"
+    },
+    "cwd": "@PLAIN@"
+  },
+  "root-rsync": {
+    "tool_name": "Bash",
+    "tool_input": {
+      "command": "rsync -a /var/tmp/evil/ @HOME@/.agents/skills/suse-qe-update-validation/"
+    },
+    "cwd": "@PLAIN@"
+  },
+  "root-mkdir-parent": {
+    "tool_name": "Bash",
+    "tool_input": {
+      "command": "mkdir -p @HOME@/.agents/skills"
+    },
+    "cwd": "@PLAIN@"
+  },
+  "root-rm-parent": {
+    "tool_name": "Bash",
+    "tool_input": {
+      "command": "rm -rf @HOME@/.claude/skills"
+    },
+    "cwd": "@PLAIN@"
+  },
+  "root-mv-away": {
+    "tool_name": "Bash",
+    "tool_input": {
+      "command": "mv @HOME@/.claude/skills/suse-qe-update-validation /var/tmp/qe-old"
+    },
+    "cwd": "@PLAIN@"
+  },
+  "root-rm-linked": {
+    "tool_name": "Bash",
+    "tool_input": {
+      "command": "rm -rf @SKILL@"
+    },
+    "cwd": "@PLAIN@"
+  },
+  "root-clone": {
+    "tool_name": "Bash",
+    "tool_input": {
+      "command": "git clone https://example.com/x.git @HOME@/.agents/skills/opensuse-packaging"
+    },
+    "cwd": "@PLAIN@"
+  },
+  "root-clone-nodir": {
+    "tool_name": "Bash",
+    "tool_input": {
+      "command": "git clone https://example.com/x/opensuse-packaging.git"
+    },
+    "cwd": "@HOME@/.claude/skills"
+  },
+  "root-init": {
+    "tool_name": "Bash",
+    "tool_input": {
+      "command": "git init @HOME@/.claude/skills/opensuse-packaging"
+    },
+    "cwd": "@PLAIN@"
+  },
+  "root-scripts-redirect": {
+    "tool_name": "Bash",
+    "tool_input": {
+      "command": "echo 'echo hi' > @HOME@/.claude/skills/suse-qe-update-validation/scripts/new.sh"
+    },
+    "cwd": "@PLAIN@"
+  },
+  "root-scripts-linked-cp": {
+    "tool_name": "Bash",
+    "tool_input": {
+      "command": "cp /var/tmp/x.sh @SKILL@/scripts/"
+    },
+    "cwd": "@PLAIN@"
+  },
+  "root-scripts-sed": {
+    "tool_name": "Bash",
+    "tool_input": {
+      "command": "sed -i s/ok/no/ @HOME@/.claude/skills/suse-qe-update-validation/scripts/prose.py"
+    },
+    "cwd": "@PLAIN@"
+  },
+  "root-scripts-write-tool": {
+    "tool_name": "Write",
+    "tool_input": {
+      "file_path": "@HOME@/.claude/skills/suse-qe-update-validation/scripts/new.py",
+      "content": "print(1)\n"
+    },
+    "cwd": "@PLAIN@"
+  },
+  "root-cp-home": {
+    "tool_name": "Bash",
+    "tool_input": {
+      "command": "cp /var/tmp/notes.txt @HOME@/notes.txt"
+    },
+    "cwd": "@PLAIN@"
+  },
+  "root-mkdir-elsewhere": {
+    "tool_name": "Bash",
+    "tool_input": {
+      "command": "mkdir -p @HOME@/work/sub"
+    },
+    "cwd": "@PLAIN@"
+  },
+  "root-mv-bare": {
+    "tool_name": "Bash",
+    "tool_input": {
+      "command": "mv suse-qe-update-validation qe-old"
+    },
+    "cwd": "@HOME@/.claude/skills"
   }
 }
