@@ -2929,6 +2929,29 @@ case_ msg-file-written           2 retired-osc "an osc command"
 case_ msg-stdin-unknown          2 retired-osc "an osc command"
 case_ msg-subst-unknown          2 retired-osc "an osc command"
 
+echo "--- geectl's leaves parse as geectl reads them"
+# check is a group whose leaves only read: no writer beside a stamped commit.
+case_ geectl-check-then-commit    0 - ""
+# A short option that takes a value consumes it: the word after it is no operand.
+got="$(python3 - "${GUARD%/*}/_pr_guard.py" <<'PY'
+import sys
+mod = {"__name__": "_pr_guard", "__file__": sys.argv[1]}
+exec(compile(open(sys.argv[1]).read(), sys.argv[1], "exec"), mod)
+for argv in (
+    ["geectl", "local-build", "build", "-k", "/var/tmp/rpms", "-p", "pkga", "DIR"],
+    ["geectl", "changelog", "generate", "-m", "Update to 2", "DIR"],
+    ["geectl", "check", "source-files", "devel:tools", "x"],
+):
+    leaf, args = mod["geectl_sub"](argv)
+    print(f"{leaf}: {' '.join(mod['geectl_args'](leaf, args)[1])}")
+PY
+)"
+want="local-build build: DIR
+changelog generate: DIR
+check source-files: devel:tools x"
+[ "$got" = "$want" ] && pass "geectl short options take their value, check is a group" \
+  || { fail "geectl leaves parse otherwise:"; printf '%s\n' "$got" | sed 's/^/    /'; }
+
 echo "--- a help invocation of a guarded tool does nothing"
 case_ help-tea-create           0 - ""
 case_ help-tea-merge-h          0 - ""
