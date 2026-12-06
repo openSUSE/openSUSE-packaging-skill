@@ -965,9 +965,6 @@ create must be refused too, the `AI/zzz` create must run, and so must
 - In program text, a repository built by concatenation or held in a variable
   (`"--repo", owner + "/" + pkg`, `"--repo", repo`) is not judged as a repository: the
   line counts as naming none, and the clone's remotes decide.
-- geectl 0.3.2 reads a project's `_meta` through the public route (geectl#875), so the
-  guard's project-meta lookups and `target-gate.sh`'s read of the gate project's meta
-  see what that route answers, not the authenticated view.
 - A trusted skill checkout's pin still moves through a push whose target is a `file://`
   URL or `..`, or `git send-pack`, naming the checkout, and through a direct write to
   `~/.gitconfig` or `~/.config/git/config` (an `insteadOf` there redirects the plain
