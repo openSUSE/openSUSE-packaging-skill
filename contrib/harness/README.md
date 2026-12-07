@@ -536,11 +536,12 @@ session. It asks before:
   `/comments/request/N`). On a contributor's request whose every target package you
   maintain (a person entry, not a group), only `geectl request add-comment --comment TEXT N`
   whose one text has the sha256 its incoming review's stamp recorded runs: a `$(cat FILE)`
-  substitution is read now. `geectl pull-request comment gitea:OWNER/REPO#N` runs on a PR
-  you opened, and on a contributor's PR in a repository `<owner>/_ObsPrj`'s
-  `_maintainership.json` lists you for when its one text has the sha256 that PR's stamp
-  recorded, the geectl command alone in the call; someone else's on `pool/<pkg>` always
-  asks. Anything else there asks. A FILE the same call writes, or one
+  substitution is read now. `geectl pull-request comment obs:N` runs the same, and
+  `geectl pull-request comment gitea:OWNER/REPO#N` runs on a PR you opened, and on a
+  contributor's PR in a repository `<owner>/_ObsPrj`'s `_maintainership.json` lists you for
+  when its one text has the sha256 that PR's stamp recorded; someone else's on
+  `pool/<pkg>` always asks. Each runs only on one request or PR, with no `--instance`, the
+  geectl command alone in the call. Anything else there asks. A FILE the same call writes, or one
   whose path or a link on the way passes through `/proc` or `/dev` (`/proc/self/cwd` is the
   guard's own directory, not the shell's), cannot be read now and is refused; a relative
   FILE is joined to the event's directory as the kernel resolves it, so a `..` after a link
@@ -1090,7 +1091,19 @@ These bypasses stay open on purpose, each an agent's deliberate act:
   turned on by `shopt -o allexport` sets a variable named at run time;
 - the incoming-review agent may write files through a redirect, a shell startup file
   among them (`~/.bash_profile`, `$ZDOTDIR/.zshenv`), which a later `bash -l` or `zsh`
-  runs unread.
+  runs unread;
+- a command word only the shell knows is taken for tea by its name or by tea's PR,
+  issue, login, comment and api-write verbs: its short aliases (`c`, `open`) and other
+  groups (`labels`, `releases`, …) are refused only when the name says tea;
+- an api write is known by `-X`/`--method`, `-f`/`-F`/`-d` and `--field`/`--data`: a
+  glued form (`-Fbody=x`, `-fbody=x`), `-H X-HTTP-Method-Override`, `--input` or
+  `-X $M` passes for a command word only the shell knows;
+- program text joins tea to its subcommand on one line only: `T="tea"` on one line and
+  the call on the next passes;
+- tea and osc are matched in lower case: an uppercase spelling a case-insensitive
+  filesystem would run is not seen;
+- a recorded comment's FILE swapped between the hook's check and geectl's read posts the
+  new text.
 
 ## The bugzilla hand-back guard
 
