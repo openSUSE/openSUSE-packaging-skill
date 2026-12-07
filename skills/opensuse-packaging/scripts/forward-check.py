@@ -544,8 +544,15 @@ def mine_since(user, since):
 
 
 def one(prj, pkg, user):
-    """(your latest request to prj/pkg not accepted after it was filed, or
-    None; the ids of yours to it that were accepted)."""
+    """(your latest blocking own request to prj/pkg, or None; the ids of yours to it
+    that were accepted). New and review are truly open and block whatever
+    their age: an open request filed before the latest accept still blocks
+    the forward. A declined request is terminal: one declined before the
+    latest accept is superseded by it and no longer blocks: a stale
+    pre-accept decline would otherwise block the forward forever, after the
+    forward already landed through a later accept. The gate compares the
+    decline time, never the filing time: a request filed before the accept
+    but declined after it is the newest word from the devel."""
     reqs = search(
         creator=user,
         target_project=prj,
@@ -556,7 +563,8 @@ def one(prj, pkg, user):
     pending = [
         r
         for r in reqs
-        if r["state"] in ("new", "review", "declined") and r["created"] > landed
+        if r["state"] in ("new", "review")
+        or (r["state"] == "declined" and r["when"] > landed)
     ]
     accepted = {r["id"] for r in reqs if r["state"] == "accepted"}
     return (max(pending, key=lambda r: r["id"]) if pending else None), accepted
