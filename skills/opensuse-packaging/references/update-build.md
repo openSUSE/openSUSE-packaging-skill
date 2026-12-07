@@ -151,7 +151,7 @@ something the others structurally cannot:
 3. **`geectl changelog validate --entries <n-new>`** — because `source_validator` does
    **not** validate `.changes` *format* (a missing blank line before a separator, a malformed
    date), and both are things a human reviewer declines for. With a target it also checks the
-   patch mentions (V4, factory-auto's patch-mention rule): every patch added or removed
+   patch mentions (PatchesMentionedInChangelog, factory-auto's patch-mention rule): every patch added or removed
    **vs the SR target** must be named by literal filename on one line of the `.changes` diff.
    A glob, a `%{version}` form, a rename given by only one of its two names, or a filename split by
    the 67-column wrap all fail it, and the *local* `source_validator` does not run this cross-check —

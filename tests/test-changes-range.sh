@@ -2,7 +2,7 @@
 # test-changes-range.sh — changes-range.py reports the versions the new
 # .changes entries describe that the target's .changes already documents
 # (REPEATED), and a checkout older than its target (OLDER). The upstream
-# releases a bump crosses are `geectl changelog validate` (V13), not this
+# releases a bump crosses are `geectl changelog validate` (UpstreamReleases), not this
 # script: it fetches nothing. One re-review BLOCKed on the first (zpaqfranz
 # 65.13-65.15, bullets for 65.14 and 65.13 the target already documented).
 # Exit 0 = all assertions hold.

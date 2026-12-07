@@ -11,7 +11,7 @@
               upstream tracking branch)
 
 The old version is the target's spec Version, the new one the checkout's. The
-upstream releases the bump crosses are `geectl changelog validate` (V13),
+upstream releases the bump crosses are `geectl changelog validate` (UpstreamReleases),
 not this script: this one checks only the headings the new entries carry
 against the target's .changes.
 
