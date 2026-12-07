@@ -85,7 +85,7 @@ case "$sub" in
     # V-finding (the malformed-header fixture below); the gate's wiring is
     # what this suite proves — the rules themselves are geectl's tests.
     [ "$1" = validate ] || { echo "fake geectl: unexpected changelog $*" >&2; exit 99; }
-    [ -z "${VALIDATE_FAIL:-}" ] || { echo "foo.changes:2: V11: header date does not parse" >&2; exit 24; }
+    [ -z "${VALIDATE_FAIL:-}" ] || { echo "foo.changes:2: ChangesFileFormat: header date does not parse" >&2; exit 24; }
     exit 0 ;;
   remote)
     leaf=$1; shift

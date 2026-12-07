@@ -20,20 +20,20 @@ devel "$work/old-hdr" 1
 oh=$(grep -n '^-\{3,\}$' "$work/old-hdr/foo.changes" | sed -n 4p | cut -d: -f1); oh=$((oh + 1))
 sed -i "${oh}s/.*/Mon Jan 5 2026 - Jane Packager <jane@example.com>/" "$work/old-hdr/foo.changes"
 
-# In an older entry only a finding about its own header or order (V5) is not
+# In an older entry only a finding about its own header or order (EntrySequence) is not
 # judged: one comparing it with the target, or about the file's end, is.
 lastl=$(wc -l < "$work/old-hdr/foo.changes")
-for v in "foo.changes:$((oh - 1)): V11: an older entry differs from the target beyond the whole-file normalization \`generate --write\` applies" \
-         "foo.changes:$lastl: V11: trailing blank line(s) at end of file"; do
+for v in "foo.changes:$((oh - 1)): ChangesFileFormat: an older entry differs from the target beyond the whole-file normalization \`generate --write\` applies" \
+         "foo.changes:$lastl: ChangesFileFormat: trailing blank line(s) at end of file"; do
   out="$(VALIDATE_ERR="$(verr "$v")" FACTORY="$work/factory" PATH="$work/bin:$PATH" bash "$GATE" "$work/old-hdr" 2>&1)"
   grep -qF "## changelog-validate: rc=24" <<<"$out" \
-    && pass "an older entry's V11 (${v#*V11: }): judged, changelog-validate red" \
-    || { fail "old-entry V11 judged: $v"; printf '%s\n' "$out" | sed 's/^/    /'; }
+    && pass "an older entry's ChangesFileFormat (${v#*ChangesFileFormat: }): judged, changelog-validate red" \
+    || { fail "old-entry ChangesFileFormat judged: $v"; printf '%s\n' "$out" | sed 's/^/    /'; }
 done
 # The end of the .changes: not judged when the target's copy gives the same
 # finding (at its own line) and ends in no fewer blank lines; judged without
 # a target base, or when the change adds blank lines.
-TB="V11: trailing blank line(s) at end of file"
+TB="ChangesFileFormat: trailing blank line(s) at end of file"
 tb() { out="$(VALIDATE_ERR="$(verr "foo.changes:$(wc -l < "$1/foo.changes"): $TB")" FACTORY="$work/factory" PATH="$work/bin:$PATH" "${@:2}" bash "$GATE" "$1" --target openSUSE:Factory/foo 2>&1)"; }
 tb "$work/old-hdr" env TARGET_SPEC=1 VALIDATE_BASE_ERR="$(verr "foo.changes:6: $TB")"
 grep -qF "## changelog-validate: rc=0" <<<"$out" && grep -qF "pre-existing, not judged (also on the base): foo.changes:$lastl: $TB" <<<"$out" \
@@ -68,7 +68,7 @@ grep -qF "## changes-guard: rc=0" <<<"$out" && grep -qF "$TRIMMED" <<<"$out" \
   && grep -qF "## changelog-validate: rc=0" <<<"$out" \
   && pass "end-of-file blank lines trimmed under a new entry: the changes gates are green, the trim named" \
   || { fail "end-of-file blank lines trimmed, the committed copy"; printf '%s\n' "$out" | sed 's/^/    /'; }
-OLDER="V11: an older entry differs from the target beyond the whole-file normalization \`generate --write\` applies"
+OLDER="ChangesFileFormat: an older entry differs from the target beyond the whole-file normalization \`generate --write\` applies"
 # tt <dir> [env...]: validate reporting the last entry as differing from the untrimmed target
 tt() { local d=$1 l; l=$(grep -n '^-\{3,\}$' "$d/foo.changes" | tail -n 1 | cut -d: -f1); shift
   out="$(VALIDATE_ERR="$(verr "foo.changes:$l: $OLDER")" VALIDATE_BASE_ERR="$(verr "foo.changes:$(wc -l < "$work/tb-factory/foo.changes"): $TB")" FACTORY="$work/tb-factory" \
@@ -106,7 +106,7 @@ devel "$work/hr" 1; sed -i 's/^Mon Jan  5 10:00:00 UTC 2026/Mon Jan  5 10:00:00 
 mkdir -p "$work/hr-factory" && cp "$work/hr/.osc/sources/foo.changes" "$work/hr-factory/foo.changes"
 # hr <dir> [env...]: validate as the real one answers a repaired tree and the target's malformed header
 hr() { local d=$1 l; l=$(grep -n '^-\{3,\}$' "$d/foo.changes" | tail -n 1 | cut -d: -f1); shift
-  out="$(VALIDATE_ERR="$(verr "foo.changes:$l: $OLDER")" VALIDATE_BASE_ERR="$(verr "foo.changes:8: V5: header does not parse")" FACTORY="$work/hr-factory" \
+  out="$(VALIDATE_ERR="$(verr "foo.changes:$l: $OLDER")" VALIDATE_BASE_ERR="$(verr "foo.changes:8: EntrySequence: header does not parse")" FACTORY="$work/hr-factory" \
     PATH="$work/bin:$PATH" "$@" bash "$GATE" "$d" --target openSUSE:Factory/foo 2>&1)"; }
 hr "$work/hr" env TARGET_SPEC=1
 grep -qF "## changelog-validate: rc=0" <<<"$out" && grep -qF "pre-existing, not judged (malformed header repaired): foo.changes:" <<<"$out" \
@@ -133,16 +133,32 @@ hr "$work/hr-trim" env TARGET_SPEC=1
 grep -qF "## changelog-validate: rc=0" <<<"$out" && grep -qF "## changes-guard: rc=0" <<<"$out" && grep -qF "$HREP" <<<"$out" && grep -qF "$TRIMMED" <<<"$out" \
   && pass "an old header repaired and the end-of-file blank lines trimmed: the changes gates are green" \
   || { fail "old header repaired plus the end-of-file trim"; printf '%s\n' "$out" | sed 's/^/    /'; }
-V11OLD="foo.changes:$oh: V11: a blank line must separate the header from the bullets"
-out="$(VALIDATE_ERR="$(verr "$V11OLD" "foo.changes:3: V11: a blank line must separate the header from the bullets")" FACTORY="$work/factory" PATH="$work/bin:$PATH" bash "$GATE" "$work/old-hdr" 2>&1)"
+# Several old CET headers repaired at once, with the findings verbatim as
+# geectl 0.3.3 prints them (rule names, the full messages): one older-entry
+# finding on the tree, a header finding per CET line on the target's copy.
+OLDER33="ChangesFileFormat: an older entry differs from the target beyond the whole-file normalization \`generate --write\` applies — never alter a previous entry (sanctioned exceptions only: a typo fix, an added bug reference, or a header the source validator itself rejects)"
+devel "$work/hr2" 1; sed -i 's/^\(Wed Sep 16\|Tue Sep 15\) 10:00:00 UTC 2026/\1 10:00:00 CET 2026/' "$work/hr2/.osc/sources/foo.changes"
+mkdir -p "$work/hr2-factory" && cp "$work/hr2/.osc/sources/foo.changes" "$work/hr2-factory/foo.changes"
+hdr33=(); while IFS=: read -r n h; do
+  hdr33+=("foo.changes:$n: EntrySequence: header does not parse as 'Day Mon DD HH:MM:SS UTC YYYY - Name <email>': $h — the source validator rejects an unparsable header anywhere in the file, so repair this header instead of deleting the entry")
+done < <(grep -n ' CET 2026 - ' "$work/hr2/.osc/sources/foo.changes")
+l=$(grep -n '^-\{3,\}$' "$work/hr2/foo.changes" | sed -n 2p | cut -d: -f1)
+out="$(VALIDATE_ERR="$(verr "foo.changes:$l: $OLDER33")" VALIDATE_BASE_ERR="$(verr "${hdr33[@]}")" FACTORY="$work/hr2-factory" \
+  PATH="$work/bin:$PATH" TARGET_SPEC=1 bash "$GATE" "$work/hr2" --target openSUSE:Factory/foo 2>&1)"
+[ ${#hdr33[@]} -eq 2 ] && grep -qF "## changelog-validate: rc=0" <<<"$out" && grep -qF "## changes-guard: rc=0" <<<"$out" \
+  && grep -qF "pre-existing, not judged (malformed header repaired): foo.changes:$l: $OLDER33" <<<"$out" \
+  && pass "two old CET headers repaired, geectl 0.3.3's findings: the older-entry finding is not judged, the changes gates are green" \
+  || { fail "two old CET headers repaired, geectl 0.3.3 output"; printf '%s\n' "$out" | sed 's/^/    /'; }
+V11OLD="foo.changes:$oh: ChangesFileFormat: a blank line must separate the header from the bullets"
+out="$(VALIDATE_ERR="$(verr "$V11OLD" "foo.changes:3: ChangesFileFormat: a blank line must separate the header from the bullets")" FACTORY="$work/factory" PATH="$work/bin:$PATH" bash "$GATE" "$work/old-hdr" 2>&1)"
 grep -qF "## changelog-validate: rc=24" <<<"$out" \
-  && pass "a V11 finding in an old entry and one in the new entry: changelog-validate red" \
-  || { fail "old-entry V11 plus a new-entry V11"; printf '%s\n' "$out" | sed 's/^/    /'; }
-# A finding with no entry line (V7 on a file of the package) is judged unless
+  && pass "a ChangesFileFormat finding in an old entry and one in the new entry: changelog-validate red" \
+  || { fail "old-entry ChangesFileFormat plus a new-entry ChangesFileFormat"; printf '%s\n' "$out" | sed 's/^/    /'; }
+# A finding with no entry line (FilesReferencedInSpec on a file of the package) is judged unless
 # a run over the target's files (read from OBS) has it too. TARGET_SPEC makes
 # the fake geectl serve the target's spec, TARGET_EXTRA list one more file there,
 # TARGET_ABSENT answer the listing with 404 (a new package).
-V7="foo.obscpio:0: V7: file is in the package directory but referenced by no Source: or Patch: in the spec"
+V7="foo.obscpio:0: FilesReferencedInSpec: file is in the package directory but referenced by no Source: or Patch: in the spec"
 devel "$work/v7-osc" 1; : > "$work/v7-osc/foo.obscpio"
 out="$(VALIDATE_ERR="$(verr "$V7")" VALIDATE_BASE_V7=1 TARGET_SPEC=1 TARGET_EXTRA=foo.obscpio FACTORY="$work/factory" PATH="$work/bin:$PATH" bash "$GATE" "$work/v7-osc" --target openSUSE:Factory/foo 2>&1)"
 grep -qF "## changelog-validate: rc=0" <<<"$out" && grep -qF "pre-existing, not judged (also on the base): $V7" <<<"$out" \
@@ -152,29 +168,40 @@ out="$(VALIDATE_ERR="$(verr "$V7")" VALIDATE_BASE_V7=1 TARGET_SPEC=1 FACTORY="$w
 grep -qF "## changelog-validate: rc=24" <<<"$out" \
   && pass "a file-level finding the target lacks: changelog-validate red" \
   || { fail "file-level finding introduced vs the target"; printf '%s\n' "$out" | sed 's/^/    /'; }
-# An obs_scm version bump renames the archive: a V7 the target has for the
+# An obs_scm version bump renames the archive: a FilesReferencedInSpec the target has for the
 # previous version's file name is pre-existing (diff-pdf); not so when the name
 # differs otherwise, the target lacks it, or the version did not move.
-V7NEW="foo-1.3.obscpio:0: V7: file is in the package directory but referenced by no Source: or Patch: in the spec"
+V7NEW="foo-1.3.obscpio:0: FilesReferencedInSpec: file is in the package directory but referenced by no Source: or Patch: in the spec"
 devel "$work/v7-bump" 1; : > "$work/v7-bump/foo-1.3.obscpio"
 v7bump() { out="$(VALIDATE_ERR="$(verr "$V7NEW")" VALIDATE_BASE_V7=1 TARGET_SPEC=$1 TARGET_EXTRA=$2 FACTORY="$work/factory" PATH="$work/bin:$PATH" bash "$GATE" "$work/v7-bump" --target openSUSE:Factory/foo 2>&1)"; }
 v7bump v1.2 foo-1.2.obscpio
 grep -qF "## changelog-validate: rc=0" <<<"$out" && grep -qF "pre-existing, not judged (also on the base, as foo-1.2.obscpio): $V7NEW" <<<"$out" \
-  && pass "obs_scm bump: the renamed archive's V7 the target has for the old name is pre-existing" \
+  && pass "obs_scm bump: the renamed archive's FilesReferencedInSpec the target has for the old name is pre-existing" \
   || { fail "obs_scm bump renamed archive"; printf '%s\n' "$out" | sed 's/^/    /'; }
 v7bump v1.2 bar-1.2.obscpio
-grep -qF "## changelog-validate: rc=24" <<<"$out" && pass "obs_scm bump: the target's V7 on another archive name excuses nothing" \
+grep -qF "## changelog-validate: rc=24" <<<"$out" && pass "obs_scm bump: the target's FilesReferencedInSpec on another archive name excuses nothing" \
   || { fail "obs_scm bump other name"; printf '%s\n' "$out" | sed 's/^/    /'; }
 v7bump v1.2 ""
-grep -qF "## changelog-validate: rc=24" <<<"$out" && pass "obs_scm bump: the target has no V7 for the old name: judged" \
+grep -qF "## changelog-validate: rc=24" <<<"$out" && pass "obs_scm bump: the target has no FilesReferencedInSpec for the old name: judged" \
   || { fail "obs_scm bump no base finding"; printf '%s\n' "$out" | sed 's/^/    /'; }
 v7bump v1.3 foo-1.2.obscpio
-grep -qF "## changelog-validate: rc=24" <<<"$out" && pass "no version bump: a V7 on a new archive name is judged" \
+grep -qF "## changelog-validate: rc=24" <<<"$out" && pass "no version bump: a FilesReferencedInSpec on a new archive name is judged" \
   || { fail "no bump"; printf '%s\n' "$out" | sed 's/^/    /'; }
+# An obs_scm mode="manual" bump as geectl 0.3.3 reports it (mbedtls): the
+# renamed archive and the unrenamed .obsinfo, both on the base under their names there.
+R33="FilesReferencedInSpec: file is in the package directory but referenced by no Source: or Patch: in the spec"
+cp -a "$work/v7-bump" "$work/v7-manual" && : > "$work/v7-manual/foo.obsinfo"
+out="$(VALIDATE_ERR="$(verr "foo-1.3.obscpio:0: $R33" "foo.obsinfo:0: $R33")" VALIDATE_BASE_ERR="$(verr "foo-1.2.obscpio:0: $R33" "foo.obsinfo:0: $R33")" \
+  TARGET_SPEC=v1.2 FACTORY="$work/factory" PATH="$work/bin:$PATH" bash "$GATE" "$work/v7-manual" --target openSUSE:Factory/foo 2>&1)"
+grep -qF "## changelog-validate: rc=0" <<<"$out" \
+  && grep -qF "pre-existing, not judged (also on the base, as foo-1.2.obscpio): foo-1.3.obscpio:0: $R33" <<<"$out" \
+  && grep -qF "pre-existing, not judged (also on the base): foo.obsinfo:0: $R33" <<<"$out" \
+  && pass "obs_scm manual bump, geectl 0.3.3's findings: the renamed archive and the .obsinfo are pre-existing" \
+  || { fail "obs_scm manual bump, geectl 0.3.3 output"; printf '%s\n' "$out" | sed 's/^/    /'; }
 # Each target file read for the base must match the md5 OBS lists for it: an
 # empty, cut or error-page read that exits 0 builds no base (the change drops
 # %changelog; a broken base spec would report that too).
-V3="foo.spec:0: V3: no %changelog line in this spec"
+V3="foo.spec:0: SpecHasChangelog: no %changelog line in this spec"
 for m in empty trunc html; do
   out="$(VALIDATE_ERR="$(verr "$V3")" VALIDATE_BASE_ERR="$(verr "$V3")" TARGET_SPEC=$m FACTORY="$work/factory" PATH="$work/bin:$PATH" bash "$GATE" "$work/v7-osc" --target openSUSE:Factory/foo 2>&1)"
   grep -qF "## changelog-validate: rc=24" <<<"$out" \
@@ -206,12 +233,12 @@ out="$(VALIDATE_ERR="$(verr "$V7")" VALIDATE_BASE_ERR="$(verr "$V7")" TARGET_ABS
 grep -qF "## changelog-validate: rc=24" <<<"$out" \
   && pass "a package the target lacks: a file-level finding is judged" \
   || { fail "package absent in the target"; printf '%s\n' "$out" | sed 's/^/    /'; }
-# V2 (no .changes differs from the target) is the change's own even when the base has it.
-V2="foo.changes:0: V2: no .changes file differs from the target — every submit request carries an entry"
+# SubmissionCarriesEntry (no .changes differs from the target) is the change's own even when the base has it.
+V2="foo.changes:0: SubmissionCarriesEntry: no .changes file differs from the target — every submit request carries an entry"
 out="$(VALIDATE_ERR="$(verr "$V2")" VALIDATE_BASE_ERR="$(verr "$V2")" TARGET_SPEC=1 FACTORY="$work/factory" PATH="$work/bin:$PATH" bash "$GATE" "$work/old-hdr" --target openSUSE:Factory/foo 2>&1)"
 grep -qF "## changelog-validate: rc=24" <<<"$out" \
-  && pass "V2 on the change and the base: judged" \
-  || { fail "V2 on the base"; printf '%s\n' "$out" | sed 's/^/    /'; }
+  && pass "SubmissionCarriesEntry on the change and the base: judged" \
+  || { fail "SubmissionCarriesEntry on the base"; printf '%s\n' "$out" | sed 's/^/    /'; }
 # git: no ref of the clone is the base, as one may hold the change already.
 v7seed() { mkdir -p "$1" && printf 'Name: foo\n' > "$1/foo.spec" && cp "$work/factory/foo.changes" "$1/" \
   && g -C "$1" init -q -b main && g -C "$1" add . && g -C "$1" commit -qm base; }

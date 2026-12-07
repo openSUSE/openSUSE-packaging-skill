@@ -22,10 +22,10 @@
 #   DIR          package checkout (default .)
 #   --entries N  entries the submission adds vs the target (`geectl changelog
 #                validate`, default 1); a header or order
-#                finding (V5) validate makes in an older entry, or a file-level or
+#                finding (EntrySequence) validate makes in an older entry, or a file-level or
 #                end-of-file one a run over the target's files (read from OBS)
 #                has too, is printed as pre-existing, not judged; so is an
-#                .obscpio/.obsinfo V7 that run has for the previous Version's
+#                .obscpio/.obsinfo FilesReferencedInSpec that run has for the previous Version's
 #                file name (an obs_scm bump renames the archive)
 #                (so is an older entry that differs from the target's
 #                only by blank lines trimmed at the end of the file and
@@ -2144,7 +2144,7 @@ def hasfile(path, name):
     return 0 if name in files else 1
 
 
-FINDING = re.compile(r"^(\S+):(\d+): (V\d+): (.*)$")
+FINDING = re.compile(r"^(\S+):(\d+): ([A-Z][A-Za-z]+): (.*)$")
 
 
 def findings(out):
@@ -2172,18 +2172,18 @@ def findings(out):
 
 def oldentries(out, entries, baseout="", basedir="", guard=""):
     # 0 when no finding `geectl changelog validate` wrote to OUT is the
-    # change's own: a V5 one about an older entry's own header or order, in
+    # change's own: an EntrySequence one about an older entry's own header or order, in
     # an entry older than the newest ENTRIES of its .changes, is not judged
     # (old entries are never rewritten), but one there that compares with
     # the target is. One about the end of a .changes is not judged when the
     # base tree's run (BASEOUT, its files in BASEDIR) reports it too, at any
-    # line, and that copy ends in no fewer blank lines. A V11 that an older
+    # line, and that copy ends in no fewer blank lines. A ChangesFileFormat that an older
     # entry differs from the target is not judged when the base tree's copy
     # differs from this one, below the new entries, only by malformed headers
     # repaired there (and blank lines removed at its very end), as
     # changes-guard.sh (GUARD) proves it. One with no entry line
     # (line 0, or a file other than a .changes) is not judged when the base
-    # tree's run reports it too, but V2 (no entry differs from the target)
+    # tree's run reports it too, but SubmissionCarriesEntry (no entry differs from the target)
     # always is. Prints those. 1 otherwise, or when the findings cannot all
     # be read.
     found = findings(out)
@@ -2220,11 +2220,11 @@ def oldentries(out, entries, baseout="", basedir="", guard=""):
         return None
 
     def renamed(f):
-        # An obs_scm bump renames its archive: the base's same V7 for the file
+        # An obs_scm bump renames its archive: the base's same FilesReferencedInSpec for the file
         # under the previous version's name. That name, else None.
         name, line, rule, msg = f
         new, was = version("."), basedir and version(basedir)
-        if rule != "V7" or not name.endswith((".obscpio", ".obsinfo")) or not new or not was or new == was \
+        if rule != "FilesReferencedInSpec" or not name.endswith((".obscpio", ".obsinfo")) or not new or not was or new == was \
                 or new not in name:
             return None
         oldname = name.replace(new, was)
@@ -2244,18 +2244,18 @@ def oldentries(out, entries, baseout="", basedir="", guard=""):
                 bounds[name] = seps[int(entries)] if len(seps) > int(entries) else None
             bound = bounds[name]
             prev = re.search(r"the one at line (\d+)", msg)
-            own = rule == "V5" and "target" not in msg
+            own = rule == "EntrySequence" and "target" not in msg
             if own and bound is not None and line >= bound and not (prev and int(prev.group(1)) < bound):
                 old.append(("in an older entry", f))
             elif (name, rule, msg) in baseends and basedir and None not in (blanks(name), blanks(os.path.join(basedir, name))) \
                     and blanks(name) <= blanks(os.path.join(basedir, name)):
                 old.append(("also on the base", f))
-            elif rule == "V11" and msg.startswith("an older entry differs from the target") and basedir \
+            elif rule == "ChangesFileFormat" and msg.startswith("an older entry differs from the target") and basedir \
                     and repaired(name, os.path.join(basedir, name)):
                 old.append(("malformed header repaired", f))
             else:
                 judged.append(f)
-        elif f in base and rule != "V2":
+        elif f in base and rule != "SubmissionCarriesEntry":
             old.append(("also on the base", f))
         elif renamed(f):
             old.append(("also on the base, as %s" % renamed(f), f))
@@ -2772,11 +2772,11 @@ fi
 changes=( *.changes )
 if [ -e "${changes[0]}" ]; then
   # The format check is geectl's: `changelog validate` owns the newest-N
-  # entries' separators, headers, bullets and author form (V11), the
-  # request/staging/status mentions and the CVE rules (V12); the gate adds no
+  # entries' separators, headers, bullets and author form (ChangesFileFormat), the
+  # request/staging/status mentions and the CVE rules (BugReferences); the gate adds no
   # author check of its own — generate writes the author, validate checks the
   # form. With a target it also checks the older entries against the target's
-  # copy, the .changes count (one entry per SR) and the patch mentions (V4);
+  # copy, the .changes count (one entry per SR) and the patch mentions (PatchesMentionedInChangelog);
   # without one it checks the newest entries only.
   # The target validate compares against: --git-base names it explicitly; else
   # the OBS target for a branch (a branched .osc checkout's link origin, or a

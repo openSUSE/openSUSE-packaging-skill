@@ -203,27 +203,27 @@ out="$(VALIDATE_FAIL=1 FACTORY="$work/factory" PATH="$work/bin:$PATH" bash "$GAT
 grep -qF "## changelog-validate: rc=24" <<<"$out" \
   && pass "validate fails: changelog-validate red, gate red" \
   || { fail "validate fails: changelog-validate red"; printf '%s\n' "$out" | sed 's/^/    /'; }
-# validate reads every header, but old entries are never rewritten: a V5
+# validate reads every header, but old entries are never rewritten: a EntrySequence
 # finding in an entry older than the new one is not judged; one in the new
 # entry, or any other rule, still is. geectl's error is JSON on stderr.
 devel "$work/old-hdr" 1
 oh=$(grep -n '^-\{3,\}$' "$work/old-hdr/foo.changes" | sed -n 4p | cut -d: -f1); oh=$((oh + 1))
 sed -i "${oh}s/.*/Mon Jan 5 2026 - Jane Packager <jane@example.com>/" "$work/old-hdr/foo.changes"
-V5OLD="foo.changes:$oh: V5: header does not parse as 'Day Mon DD HH:MM:SS UTC YYYY - Name <email>': Mon Jan 5 2026 - Jane Packager <jane@example.com>"
+V5OLD="foo.changes:$oh: EntrySequence: header does not parse as 'Day Mon DD HH:MM:SS UTC YYYY - Name <email>': Mon Jan 5 2026 - Jane Packager <jane@example.com>"
 out="$(VALIDATE_ERR="$(verr "$V5OLD")" FACTORY="$work/factory" PATH="$work/bin:$PATH" bash "$GATE" "$work/old-hdr" 2>&1)"
-grep -qF "## changelog-validate: rc=0" <<<"$out" && grep -qF "pre-existing, not judged (in an older entry): foo.changes:$oh: V5" <<<"$out" \
+grep -qF "## changelog-validate: rc=0" <<<"$out" && grep -qF "pre-existing, not judged (in an older entry): foo.changes:$oh: EntrySequence" <<<"$out" \
   && pass "an old time-less header, a correct new entry: changelog-validate green, the old finding named" \
   || { fail "old time-less header"; printf '%s\n' "$out" | sed 's/^/    /'; }
-out="$(VALIDATE_ERR="$(verr "$V5OLD" "foo.changes:2: V11: author must be 'Name <email>'")" FACTORY="$work/factory" PATH="$work/bin:$PATH" bash "$GATE" "$work/old-hdr" 2>&1)"
+out="$(VALIDATE_ERR="$(verr "$V5OLD" "foo.changes:2: ChangesFileFormat: author must be 'Name <email>'")" FACTORY="$work/factory" PATH="$work/bin:$PATH" bash "$GATE" "$work/old-hdr" 2>&1)"
 grep -qF "## changelog-validate: rc=24" <<<"$out" \
   && pass "an old time-less header and a bad new entry: changelog-validate red" \
   || { fail "old header plus a bad new entry"; printf '%s\n' "$out" | sed 's/^/    /'; }
-out="$(VALIDATE_ERR="$(verr "foo.changes:2: V5: header does not parse as 'Day Mon DD HH:MM:SS UTC YYYY - Name <email>': x")" FACTORY="$work/factory" PATH="$work/bin:$PATH" bash "$GATE" "$work/old-hdr" 2>&1)"
+out="$(VALIDATE_ERR="$(verr "foo.changes:2: EntrySequence: header does not parse as 'Day Mon DD HH:MM:SS UTC YYYY - Name <email>': x")" FACTORY="$work/factory" PATH="$work/bin:$PATH" bash "$GATE" "$work/old-hdr" 2>&1)"
 grep -qF "## changelog-validate: rc=24" <<<"$out" \
   && pass "a bad header in the new entry: changelog-validate red" \
   || { fail "bad new header"; printf '%s\n' "$out" | sed 's/^/    /'; }
 oe=$(grep -n '^-\{3,\}$' "$work/old-hdr/foo.changes" | sed -n 2p | cut -d: -f1); oe=$((oe + 1))
-out="$(VALIDATE_ERR="$(verr "foo.changes:$oe: V5: entry headers are not strictly descending (this entry is not older than the one at line 2)")" FACTORY="$work/factory" PATH="$work/bin:$PATH" bash "$GATE" "$work/old-hdr" 2>&1)"
+out="$(VALIDATE_ERR="$(verr "foo.changes:$oe: EntrySequence: entry headers are not strictly descending (this entry is not older than the one at line 2)")" FACTORY="$work/factory" PATH="$work/bin:$PATH" bash "$GATE" "$work/old-hdr" 2>&1)"
 grep -qF "## changelog-validate: rc=24" <<<"$out" \
   && pass "a new entry dated before the one under it: changelog-validate red" \
   || { fail "new entry out of order"; printf '%s\n' "$out" | sed 's/^/    /'; }

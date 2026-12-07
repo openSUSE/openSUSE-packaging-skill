@@ -75,16 +75,16 @@ case "$1 $2" in
       case $TARGET_SPEC in empty) ;; trunc) printf 'Name:' ;; html) echo '<html><body>502 Bad Gateway</body></html>' ;; *) tspec ;; esac; exit 0; }
     [ "$3 $4" = "openSUSE:Factory foo" ] && [ -f "$FACTORY/$5" ] && { cat "$FACTORY/$5"; exit 0; } ;;
   # The run over the unchanged tree gate.sh rebuilds (any DIR but .) answers
-  # VALIDATE_BASE_ERR, or with VALIDATE_BASE_V7 a V7 for each file there but the
+  # VALIDATE_BASE_ERR, or with VALIDATE_BASE_V7 a FilesReferencedInSpec for each file there but the
   # specs, .changes and _ files.
   "changelog validate") [ "$3" != . ] && { [ -n "${VALIDATE_BASE_ERR:-}" ] && { printf '%s\n' "$VALIDATE_BASE_ERR" >&2; exit 24; }
       [ -n "${VALIDATE_BASE_V7:-}" ] && python3 -I -c 'import json, os, sys
-f = ["%s:0: V7: file is in the package directory but referenced by no Source: or Patch: in the spec" % n
+f = ["%s:0: FilesReferencedInSpec: file is in the package directory but referenced by no Source: or Patch: in the spec" % n
      for n in sorted(os.listdir(sys.argv[1])) if not n.endswith((".spec", ".changes")) and not n.startswith(("_", "."))]
 f and print(json.dumps({"error": {"code": "validation_failed", "context": "%d finding(s):\n" % len(f) + "\n".join(f)}}), file=sys.stderr)
 sys.exit(0 if f else 1)' "$3" && exit 24
       exit 0; }
-    [ -n "${VALIDATE_FAIL:-}" ] && { echo "foo.changes:2: V11: author must be 'Name <email>'" >&2; exit 24; }
+    [ -n "${VALIDATE_FAIL:-}" ] && { echo "foo.changes:2: ChangesFileFormat: author must be 'Name <email>'" >&2; exit 24; }
     [ -n "${VALIDATE_ERR:-}" ] && { printf '%s\n' "$VALIDATE_ERR" >&2; exit 24; }
     # The entries count vs the target validate was given: --target-git-ref
     # reads the target's .changes from git, --target-dir from the directory,
@@ -115,7 +115,7 @@ sys.exit(0 if f else 1)' "$3" && exit 24
       [ -n "$tn" ] || continue
       nn=$(grep -c '^---' "$tchg" || true); newn=$((nn - tn))
       if [ "$newn" -gt "$maxe" ]; then
-        ftext="${ftext}${ftext:+\n}$tchg:0: V11: $newn new entries vs the target, expected at most $maxe — fold a fix-up into the top entry (one entry per SR); pass --entries $newn for deliberate per-version entries"
+        ftext="${ftext}${ftext:+\n}$tchg:0: ChangesFileFormat: $newn new entries vs the target, expected at most $maxe — fold a fix-up into the top entry (one entry per SR); pass --entries $newn for deliberate per-version entries"
         found=$((found + 1))
       fi
       # Against Factory's copy, as factory-auto: a patch Factory lacks that no
@@ -200,7 +200,7 @@ case "$1" in
   changelog)
     case "$2" in
       validate)
-        [ -n "${VALIDATE_FAIL:-}" ] && { echo "foo.changes:2: V11: author must be 'Name <email>'" >&2; exit 24; }
+        [ -n "${VALIDATE_FAIL:-}" ] && { echo "foo.changes:2: ChangesFileFormat: author must be 'Name <email>'" >&2; exit 24; }
         exit 0 ;;
       identity)
         [ -n "${IDENTITY_FAIL:-}" ] && { echo "geectl changelog identity: no identity resolves" >&2; exit 1; }
