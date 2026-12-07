@@ -82,6 +82,32 @@ grep -qF "## changelog-validate: rc=24" <<<"$out" && grep -qF "3 new entries vs 
   && pass "branched checkout: counted against the link origin, not the committed copy" \
   || { fail "branched checkout: not counted against the link origin"; printf '%s\n' "$out" | sed 's/^/    /'; }
 
+# A direct commit counts its entries against the committed copy, but its
+# patches against Factory, where factory-auto checks them at the forward: a
+# patch devel committed earlier that Factory lacks and no new entry names is
+# red, in an .osc checkout and in a geectl working copy alike.
+devel "$work/devel-patch" 1
+printf 'x\n' | tee "$work/devel-patch/x.patch" > "$work/devel-patch/.osc/sources/x.patch"
+printf 'Patch0: x.patch\n' | tee -a "$work/devel-patch/foo.spec" >> "$work/devel-patch/.osc/sources/foo.spec"
+out="$(FACTORY="$work/factory" PATH="$work/bin:$PATH" bash "$GATE" "$work/devel-patch" 2>&1)"
+grep -qF "## changelog-validate: rc=1" <<<"$out" && grep -qF "PatchesMentionedInChangelog: x.patch" <<<"$out" \
+  && grep -qF "(vs openSUSE:Factory/foo)" <<<"$out" \
+  && pass "direct commit: a patch Factory lacks, unmentioned, is red though the committed copy has it" \
+  || { fail "direct commit: the patch mention not checked against Factory"; printf '%s\n' "$out" | sed 's/^/    /'; }
+sed -i '0,/Build with the system zlib/s//Build with the system zlib, add x.patch/' "$work/devel-patch/foo.changes"
+out="$(FACTORY="$work/factory" PATH="$work/bin:$PATH" bash "$GATE" "$work/devel-patch" 2>&1)"
+grep -qF "## changelog-validate: rc=0" <<<"$out" \
+  && pass "direct commit: the patch named in the new entry is green" \
+  || { fail "direct commit: a named patch not green"; printf '%s\n' "$out" | sed 's/^/    /'; }
+mkdir -p "$work/home" "$work/wc-patch" && cp "$work/devel-patch/.osc/sources/"* "$work/wc-patch/"
+( cd "$work/wc-patch" && g init -q -b main && git config geectl.project devel:example && git config geectl.package foo \
+  && g add . && g commit -qm checkout ) || fail "could not build the working-copy fixture"
+cp "$work/devel-one/foo.changes" "$work/wc-patch/foo.changes"
+out="$(FACTORY="$work/factory" HOME="$work/home" PATH="$work/bin:$PATH" bash "$GATE" "$work/wc-patch" 2>&1)"
+grep -qF "PatchesMentionedInChangelog: x.patch" <<<"$out" && grep -qF "(vs openSUSE:Factory/foo)" <<<"$out" \
+  && pass "direct commit from a geectl working copy: the patch mention is checked against Factory" \
+  || { fail "working copy: the patch mention not checked against Factory"; printf '%s\n' "$out" | sed 's/^/    /'; }
+
 # A git-backed working copy (geectl.backend "git") takes no geectl commit: a
 # change goes by git PR, so it compares against the upstream ref, not its
 # first commit — against the root, the package's whole history would count as
