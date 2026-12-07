@@ -316,7 +316,7 @@ RETIRED = Rx(
     rf"|\btea\b[\"']?[ \t]+[\"']?(?:-[-\w]|(?:{TEA_SUBS})(?![\w.-]))"
     rf"""|["'](?:[^"'\s]*/)?osc{NEXT_ARG}(?:-[-\w]|[A-Za-z])"""
     rf"""|["'](?:[^"'\s]*/)?tea{NEXT_ARG}(?:-[-\w]|(?:{TEA_SUBS})["'])"""
-    rf"""|["'](?:[^"'\s\n]*/)?tea["'][^\n]*?(?<![\w.-])(?:{TEA_MAIN})(?![\w.-])"""
+    rf"""|["'`](?:[^"'`\s]*/)?tea["'`][^\n]*?(?<![\w.-])(?:{TEA_MAIN})(?![\w.-])"""
 )
 # The arguments of a command whose name only the shell knows that run as tea's
 # would: past global options, a write or login verb of its PR, issue and login
@@ -4523,6 +4523,30 @@ def gitea_item(owner, repo, n, ctx, text=None):
     )
 
 
+def geectl_comment(leaf, opts, refs, text, ctx):
+    """Why a geectl request add-comment or pull-request comment needs the
+    user's go; empty when it names one request or PR, under the default
+    instance, the geectl command alone in the call, and maintained_requests()
+    or gitea_item() passes it with text, the one text it posts. refs: the
+    spellings of its operands."""
+    if len(refs) != 1:
+        return "it names no one request or PR"
+    if any(k == "--instance" for k, _ in opts):
+        return "it names an --instance, and the account checked is the default one"
+    if ctx.depth or not lone_command(ctx):
+        return "it is not one geectl command alone"
+    ref = refs[0] or ""
+    if leaf == "request add-comment":
+        return maintained_requests([ref], ctx, text)
+    m = re.fullmatch(r"obs:(\d+)", ref)
+    if m:
+        return maintained_requests([m.group(1)], ctx, text)
+    m = re.fullmatch(r"gitea:([^/]+)/([^#]+)#(\d+)", ref)
+    if m:
+        return gitea_item(*m.groups(), ctx, text)
+    return "cannot tell which request or PR it comments on"
+
+
 def lone_command(ctx):
     """Whether the call is one geectl command and nothing else: no other
     command, wrapper, pipe or redirection."""
@@ -4745,38 +4769,10 @@ def comment_rules(name, run, ctx, cwd, lit=None):
             reviewer_acts(ctx, f"geectl {leaf}")
             opts, pos = geectl_args(leaf, args)
             text = comment_text("geectl", run, lit, ctx, cwd)
-            if leaf == "request add-comment":
-                ids = [
-                    r for w in pos[:1] for r in spellings(w, ctx, cwd, False) or [""]
-                ]
-                why = maintained_requests(ids, ctx, text)
-                if why:
-                    ask(ctx, "comment", f"geectl request add-comment: {why}")
-                else:
-                    ask(ctx, "comment", "geectl request add-comment")
-            else:
-                refs = [
-                    r for w in pos[:1] for r in spellings(w, ctx, cwd, False) or [""]
-                ]
-                for ref in refs or [""]:
-                    m = re.fullmatch(r"obs:(\d+)", ref or "")
-                    if m:
-                        why = maintained_requests([m.group(1)], ctx, text)
-                        if why:
-                            ask(ctx, "comment", f"geectl pull-request comment: {why}")
-                            continue
-                    m = re.fullmatch(r"gitea:([^/]+)/([^#]+)#(\d+)", ref or "")
-                    if m:
-                        why = (
-                            gitea_item(*m.groups(), ctx, text)
-                            if ctx.depth == 0 and lone_command(ctx)
-                            else "it is not one geectl command alone"
-                        )
-                        if not why:
-                            continue
-                        ask(ctx, "comment", f"geectl pull-request comment: {why}")
-                        continue
-                    ask(ctx, "comment", "geectl pull-request comment")
+            refs = [r for w in pos for r in spellings(w, ctx, cwd, False) or [""]]
+            why = geectl_comment(leaf, opts, refs, text, ctx)
+            if why:
+                ask(ctx, "comment", f"geectl {leaf}: {why}")
         return
     if name != "git-obs":
         return

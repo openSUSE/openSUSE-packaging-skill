@@ -10405,5 +10405,117 @@
       "command": "geectl pull-request comment gitea:pool/dlib#9 --comment ok --live"
     },
     "cwd": "@PLAIN@"
+  },
+  "retired-join-node-backtick": {
+    "tool_name": "Bash",
+    "tool_input": {
+      "command": "node -e 'const t=`tea`; require(\"child_process\").execFileSync(t, [\"pulls\",\"merge\",\"5\"])'"
+    },
+    "cwd": "@PLAIN@"
+  },
+  "geectl-gitea-comment-instance": {
+    "tool_name": "Bash",
+    "tool_input": {
+      "command": "geectl --instance other pull-request comment gitea:incorg/incgit#5 --comment 'Thanks, applied.' --live"
+    },
+    "cwd": "@PLAIN@"
+  },
+  "geectl-gitea-comment-instance-eq": {
+    "tool_name": "Bash",
+    "tool_input": {
+      "command": "geectl pull-request comment gitea:incorg/incgit#5 --instance=other --comment 'Thanks, applied.' --live"
+    },
+    "cwd": "@PLAIN@"
+  },
+  "geectl-gitea-comment-two-refs": {
+    "tool_name": "Bash",
+    "tool_input": {
+      "command": "geectl pull-request comment gitea:incorg/incgit#5 gitea:pool/dlib#9 --comment 'Thanks, applied.' --live"
+    },
+    "cwd": "@PLAIN@"
+  },
+  "geectl-obs-comment-stamped": {
+    "tool_name": "Bash",
+    "tool_input": {
+      "command": "geectl pull-request comment obs:1391001 --comment 'Thanks, the update looks good.' --live"
+    },
+    "cwd": "@PLAIN@"
+  },
+  "geectl-obs-comment-unstamped": {
+    "tool_name": "Bash",
+    "tool_input": {
+      "command": "geectl pull-request comment obs:1391011 --comment 'Thanks.' --live"
+    },
+    "cwd": "@PLAIN@"
+  },
+  "geectl-obs-comment-instance": {
+    "tool_name": "Bash",
+    "tool_input": {
+      "command": "geectl pull-request comment obs:1391001 --instance other --comment 'Thanks, the update looks good.' --live"
+    },
+    "cwd": "@PLAIN@"
+  },
+  "geectl-obs-comment-not-alone": {
+    "tool_name": "Bash",
+    "tool_input": {
+      "command": "true && geectl pull-request comment obs:1391001 --comment 'Thanks, the update looks good.' --live"
+    },
+    "cwd": "@PLAIN@"
+  },
+  "geectl-obs-comment-two-refs": {
+    "tool_name": "Bash",
+    "tool_input": {
+      "command": "geectl pull-request comment obs:1391001 obs:1391011 --comment 'Thanks, the update looks good.' --live"
+    },
+    "cwd": "@PLAIN@"
+  },
+  "geectl-add-comment-stamped": {
+    "tool_name": "Bash",
+    "tool_input": {
+      "command": "geectl request add-comment 1391001 --comment 'Thanks, the update looks good.' --live"
+    },
+    "cwd": "@PLAIN@"
+  },
+  "geectl-add-comment-own-request": {
+    "tool_name": "Bash",
+    "tool_input": {
+      "command": "geectl request add-comment 1390001 --comment ok --live"
+    },
+    "cwd": "@PLAIN@"
+  },
+  "geectl-add-comment-unstamped": {
+    "tool_name": "Bash",
+    "tool_input": {
+      "command": "geectl request add-comment 1391011 --comment 'Thanks.' --live"
+    },
+    "cwd": "@PLAIN@"
+  },
+  "geectl-add-comment-other-text": {
+    "tool_name": "Bash",
+    "tool_input": {
+      "command": "geectl request add-comment 1391001 --comment 'Looks fine.' --live"
+    },
+    "cwd": "@PLAIN@"
+  },
+  "geectl-add-comment-instance-eq": {
+    "tool_name": "Bash",
+    "tool_input": {
+      "command": "geectl request add-comment 1391001 --instance=other --comment 'Thanks, the update looks good.' --live"
+    },
+    "cwd": "@PLAIN@"
+  },
+  "geectl-add-comment-not-alone": {
+    "tool_name": "Bash",
+    "tool_input": {
+      "command": "geectl request add-comment 1391001 --comment 'Thanks, the update looks good.' --live | cat"
+    },
+    "cwd": "@PLAIN@"
+  },
+  "geectl-add-comment-two-refs": {
+    "tool_name": "Bash",
+    "tool_input": {
+      "command": "geectl request add-comment 1391001 1391011 --comment 'Thanks, the update looks good.' --live"
+    },
+    "cwd": "@PLAIN@"
   }
 }

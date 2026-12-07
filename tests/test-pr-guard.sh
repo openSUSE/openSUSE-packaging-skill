@@ -1397,7 +1397,7 @@ case_ retired-guess-api-read      0 - ""
 # Program text that joins tea to its subcommand on one line, however it does so.
 for name in retired-join-concat retired-join-adjacent retired-join-single-quotes \
     retired-join-variable retired-join-repeat retired-join-execvp retired-join-node \
-    retired-join-py-file retired-join-js-file; do
+    retired-join-py-file retired-join-js-file retired-join-node-backtick; do
   case_ "$name" 2 retired-tool "a tea command in program text"
 done
 case_ retired-osc-plain          2 retired-tool "an osc command"
@@ -1787,8 +1787,9 @@ ask_ approve-underscore-name    incoming-approve "approving incorg/inc_under#11 
 ask_ approve-git-obs-sha256     incoming-approve "approving incorg/incgit#14 by contrib at 141414141414: review PASS"
 case_ approve-from-reviewer-agent 2 incoming-self "git-obs pr review approve from agent incoming-review"
 # A geectl comment on a contributor's PR in a repository the user maintains runs when its
-# one text is the one the review recorded (its sha256), inline or "$(cat FILE)", the
-# geectl command alone in the call; and on a PR the user opened. Anything else asks.
+# one text is the one the review recorded (its sha256), inline or "$(cat FILE)", on one
+# PR, under the default instance, the geectl command alone in the call; and on a PR the
+# user opened. Anything else asks.
 case_ geectl-gitea-comment-stamped       0 - ""
 case_ geectl-gitea-comment-file-stamped  0 - ""
 case_ geectl-gitea-comment-own-item      0 - ""
@@ -1798,6 +1799,22 @@ ask_ geectl-gitea-comment-unrecorded     comment "geectl pull-request comment: p
 ask_ geectl-gitea-comment-other-pr       comment "geectl pull-request comment: incorg/incgit#12 by contrib: not the comment its review recorded"
 ask_ geectl-gitea-comment-extra-command  comment "geectl pull-request comment: it is not one geectl command alone"
 ask_ geectl-gitea-comment-pool-other     comment "geectl pull-request comment: pool/dlib"
+ask_ geectl-gitea-comment-instance       comment "geectl pull-request comment: it names an --instance"
+ask_ geectl-gitea-comment-instance-eq    comment "geectl pull-request comment: it names an --instance"
+ask_ geectl-gitea-comment-two-refs       comment "geectl pull-request comment: it names no one request or PR"
+# The same holds for an OBS request: obs: of the PR leaf, or the request leaf's ID.
+case_ geectl-obs-comment-stamped         0 - ""
+case_ geectl-add-comment-stamped         0 - ""
+case_ geectl-add-comment-own-request     0 - ""
+ask_ geectl-obs-comment-unstamped        comment "geectl pull-request comment: request 1391011 by contrib: no incoming review is recorded"
+ask_ geectl-add-comment-unstamped        comment "geectl request add-comment: request 1391011 by contrib: no incoming review is recorded"
+ask_ geectl-add-comment-other-text       comment "geectl request add-comment: request 1391001 by contrib: not the comment its review recorded"
+ask_ geectl-obs-comment-instance         comment "geectl pull-request comment: it names an --instance"
+ask_ geectl-add-comment-instance-eq      comment "geectl request add-comment: it names an --instance"
+ask_ geectl-obs-comment-not-alone        comment "geectl pull-request comment: it is not one geectl command alone"
+ask_ geectl-add-comment-not-alone        comment "geectl request add-comment: it is not one geectl command alone"
+ask_ geectl-obs-comment-two-refs         comment "geectl pull-request comment: it names no one request or PR"
+ask_ geectl-add-comment-two-refs         comment "geectl request add-comment: it names no one request or PR"
 # Only the incoming-review agent records a review; a suite hands the recorder its option
 # from a fixture file, which only the agent's own command line may not do.
 case_ incoming-record-main      2 incoming-self "incoming-review.sh --record from the main session"
