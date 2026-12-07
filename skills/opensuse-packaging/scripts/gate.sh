@@ -2789,7 +2789,7 @@ if [ -e "${changes[0]}" ]; then
   # its upstream, like any git checkout; with no commit yet the OBS target
   # stands in (a package it does not have is a new package, and validate
   # skips it).
-  vargs=(--entries "$entries" --format json)
+  vargs=(--entries "$entries" --format json); ptarget=""
   if [ -n "$gitbase" ]; then
     vargs+=(--target-git-ref "$gitbase")
   elif [ -n "$tprj" ] && [ "$tprj" != "$own" ]; then
@@ -2811,7 +2811,7 @@ if [ -e "${changes[0]}" ]; then
       elif [ -n "$olink" ]; then
         vargs+=(--target-project "${olink%%/*}" --target-package "${olink#*/}")
       else
-        vargs+=(--target-dir .osc/sources)
+        vargs+=(--target-dir .osc/sources); ptarget="openSUSE:Factory/$opkg"
       fi
     else
       notarget=1; notarget_msg="cannot read the checkout's project or package from .osc/_project and .osc/_package"
@@ -2828,6 +2828,11 @@ if [ -e "${changes[0]}" ]; then
       fi
     elif root=$(git rev-list --max-parents=0 HEAD 2>/dev/null | head -n 1) && [ -n "$root" ]; then
       vargs+=(--target-git-ref "$root")
+      if wlink=$(py link . "$own" "$pkg" 2> "$log/link.err"); then
+        ptarget=${wlink:-openSUSE:Factory/$pkg}
+      else
+        notarget=1; notarget_msg="cannot read the working copy's link: geectl remote link-target $own $pkg failed"
+      fi
     elif [ -n "$tprj" ]; then
       # No commit yet: no committed copy, so the OBS target the checkout
       # commits to (its own project) is the baseline; a package the target
@@ -2872,6 +2877,28 @@ if [ -e "${changes[0]}" ]; then
     fi
     ! py oldentries "$log/changelog-validate.txt" "$entries" "$log/changelog-validate-base.txt" "$log/validate-base/$(basename "$PWD")" "$HERE/changes-guard.sh" \
       >> "$log/changelog-validate.txt" || rc=0
+  fi
+  # A direct commit counts its entries against the committed copy, but its
+  # patches go on to the link origin, else Factory, as factory-auto checks
+  # them at the forward: only that run's patch-mention findings are judged.
+  if [ -n "$ptarget" ]; then
+    geectl changelog validate . --entries "$entries" --format json --target-project "${ptarget%%/*}" --target-package "${ptarget#*/}" \
+      > "$log/changelog-validate-patches.txt" 2>&1; prc=$?
+    if [ $prc -ne 0 ]; then
+      python3 -I -c 'import json, sys
+for line in open(sys.argv[1], encoding="utf-8", errors="replace"):
+    try:
+        err = json.loads(line).get("error") or {}
+    except (ValueError, AttributeError):
+        continue
+    if err.get("code") == "validation_failed":
+        found = [f for f in str(err.get("context", "")).splitlines()[1:] if f.split(": ")[1:2] == ["PatchesMentionedInChangelog"]]
+        print("\n".join("%s (vs %s)" % (f, sys.argv[2]) for f in found))
+        sys.exit(1 if found else 0)
+print("UNKNOWN: cannot check the patch mentions against %s: geectl changelog validate failed" % sys.argv[2])
+sys.exit(2)' "$log/changelog-validate-patches.txt" "$ptarget" >> "$log/changelog-validate.txt"; prc=$?
+      [ $prc -eq 0 ] || [ $rc -ne 0 ] || rc=$prc
+    fi
   fi
   if [ -n "${notarget:-}" ]; then
     echo "UNKNOWN: ${notarget_msg:-no target to compare the .changes against - pass --git-base <target-remote>/<branch> for a git checkout with no upstream}" >> "$log/changelog-validate.txt"

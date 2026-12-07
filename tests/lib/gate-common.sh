@@ -118,6 +118,16 @@ sys.exit(0 if f else 1)' "$3" && exit 24
         ftext="${ftext}${ftext:+\n}$tchg:0: V11: $newn new entries vs the target, expected at most $maxe — fold a fix-up into the top entry (one entry per SR); pass --entries $newn for deliberate per-version entries"
         found=$((found + 1))
       fi
+      # Against Factory's copy, as factory-auto: a patch Factory lacks that no
+      # line the .changes adds names.
+      if [ -n "$tprj" ]; then
+        for tp in *.patch; do
+          [ -e "$tp" ] && [ ! -e "$FACTORY/$tp" ] || continue
+          grep -vxFf "$FACTORY/$tchg" "$tchg" | grep -qF "$tp" && continue
+          ftext="${ftext}${ftext:+\n}$tchg:0: PatchesMentionedInChangelog: $tp was added but is not mentioned in the new entries"
+          found=$((found + 1))
+        done
+      fi
     done
     if [ "$found" -gt 0 ]; then
       printf '%s\n' '{"error":{"code":"validation_failed","context":"'"$found"' finding(s):\n'"$ftext"'"}}' >&2
