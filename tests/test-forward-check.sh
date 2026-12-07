@@ -126,13 +126,22 @@ listing() { # <prj> <pkg> <filemd5>
 log1() { # <prj> <pkg> <srcmd5>
   putf "log/$1_$2_limit1" "{\"project\": \"$1\", \"package\": \"$2\", \"entries\": [{\"rev\": 9, \"srcmd5\": \"$3\", \"time\": 1791806400}]}"
 }
-# req <id> <creator> <state> <created> [<src> [<rev> [<comment> [<who> [<tgt> [<pkg>]]]]]]
+# req <id> <creator> <state> <created> [<src> [<rev> [<comment> [<who> [<tgt> [<pkg> [<when>]]]]]]]]
 # A request to openSUSE:Factory for PKG from devel:a carrying bbb by default.
+# An 11th argument sets `when` (the decline time) apart from `created` (the
+# filing time); without it the two are the same instant.
 req() {
   printf '{"id": %s, "creator": "%s", "state": {"name": "%s", "who": "%s", "when": "%s", "created": "%s", "comment": "%s"}, "actions": [{"type": "submit", "source_project": "%s", "source_package": "%s", "source_rev": "%s", "target_project": "%s", "target_package": "%s"}]}' \
-    "$1" "$2" "$3" "${8:-$2}" "$4" "$4" "${7:-}" "${5:-devel:a}" "${10:-PKG}" "${6-bbb}" "${9:-openSUSE:Factory}" "${10:-PKG}"
+    "$1" "$2" "$3" "${8:-$2}" "${11:-$4}" "$4" "${7:-}" "${5:-devel:a}" "${10:-PKG}" "${6-bbb}" "${9:-openSUSE:Factory}" "${10:-PKG}"
 }
 coll() { local IFS=,; printf '{"requests": [%s]}\n' "$*"; }
+# reqnc <id> <creator> <state> <when> [<src> [<rev> [<comment> [<who> [<tgt> [<pkg>]]]]]]
+# Like req but with no "created" attribute at all: the decline still counts,
+# since the gate compares the decline time, never the filing time.
+reqnc() {
+  printf '{"id": %s, "creator": "%s", "state": {"name": "%s", "who": "%s", "when": "%s", "comment": "%s"}, "actions": [{"type": "submit", "source_project": "%s", "source_package": "%s", "source_rev": "%s", "target_project": "%s", "target_package": "%s"}]}' \
+    "$1" "$2" "$3" "${8:-$2}" "$4" "${7:-}" "${5:-devel:a}" "${10:-PKG}" "${6-bbb}" "${9:-openSUSE:Factory}" "${10:-PKG}"
+}
 # put <pkg> <maintainer> [<factory-srcmd5>|-]: the package is in devel:a at bbb
 # (last changed 2026-10-12), maintained by <maintainer>, and in
 # openSUSE:Factory at aaa (- = not there); tester's request into it was accepted.
@@ -320,8 +329,14 @@ case_ gate-fails     3 "devel:a/due  UNKNOWN autoforward-gate.sh: UNREADABLE" \
 
 echo "--- your own devel request"
 case_ not-landed     0 "NOT-LANDED 2001 review" : devel:a pend
-case_ older-pending  0 "devel:a/fwd  FORWARDED" \
+case_ older-pending  0 "NOT-LANDED 1999 review" \
   'coll "$(req 1999 tester review 2026-10-01T08:00:00 $h:tester:spark x "" tester devel:a fwd)" "$(req 2000 tester accepted 2026-10-15T09:00:00 $h:tester:spark x "" maint devel:a fwd)" > search/own-devel:a-fwd' devel:a fwd
+case_ older-declined  4 "devel:a/due  DUE" \
+  'coll "$(req 1999 tester declined 2026-10-01T08:00:00 $h:tester:spark x no maint devel:a due)" "$(req 2000 tester accepted 2026-10-15T09:00:00 $h:tester:spark x "" maint devel:a due)" > search/own-devel:a-due' devel:a due
+case_ declined-after-accept 4 "DEVEL-DECLINED 1999 by maint: no" \
+  'coll "$(req 1999 tester declined 2026-10-01T08:00:00 $h:tester:spark x no maint devel:a due 2026-10-17T08:00:00)" "$(req 2000 tester accepted 2026-10-15T09:00:00 $h:tester:spark x "" maint devel:a due)" > search/own-devel:a-due' devel:a due
+case_ declined-no-created 4 "DEVEL-DECLINED 1999 by maint: no" \
+  'coll "$(reqnc 1999 tester declined 2026-10-17T08:00:00 $h:tester:spark x no maint devel:a due)" "$(req 2000 tester accepted 2026-10-15T09:00:00 $h:tester:spark x "" maint devel:a due)" > search/own-devel:a-due' devel:a due
 case_ devel-declined 4 "DEVEL-DECLINED 2001 by maint: no" \
   'coll "$(req 2001 tester declined 2026-10-17T08:00:00 $h:tester:spark x no maint devel:a pend)" > search/own-devel:a-pend' devel:a pend
 
