@@ -92,6 +92,7 @@ Call these instead of hand-writing OBS-API / Repology / Gitea queries. **geectl 
 - `scm-snapshot.sh` — scaffold + verify a pinned-commit `obs_scm` `_service`. **`--update` edits ONLY the obs_scm `revision` param, in place.**
 - `changes-prepend.sh` — verified `.changes` prepend (separator-count + insertion-only checks), preferred over hand-editing.
 - `quilt-test-series.sh` / `quilt-prep.sh` — CVE-backport test loop: push patches one by one, refresh offset-only applies, comment out rejects; `references/quilt-patches.md` "CVE patch backporting (quilt + spec)".
+- `batch-status.py` — an unattended batch only: its status file, item phases and progress lines; lanes and the state machine in `references/batch-orchestration.md` "Lanes".
 - `refsection.py` — print ONE section of a reference (by heading or bold lead-in) instead of Reading the file; `--list` for the outline; every pointer here is its argument.
 - `gate.sh` — the Block-2 gate above in one call, one VERDICT line.
 - `vendor-strip.py` — strip a cargo vendor tarball; no spec names it.

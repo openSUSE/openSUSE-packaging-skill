@@ -60,3 +60,7 @@ A `--user U` defaults to `$GEECTL_OBS_USERNAME`; `sr-status.py`, `incoming-reque
 - `wiki-drift.sh [--diff] [--page TITLE]... [--update]` — exit 0 no drift · 1 drift · 2 error
 - `bug-guard.py < EVENT` — the harness hook on the bugzilla MCP server's tools, run by Claude Code or opencode, never by an agent; env `BUG_GUARD_OBS_USER` (default `$GEECTL_OBS_USERNAME`, else `geectl remote whois`; a token-only login needs the variable); prints `allow` for a proven security hand-back, `ask` for any other write, nothing for a read; exit 0 answered · 2 usage
 - `pr-guard.py < EVENT` — the harness hook, run by Claude Code or opencode on each tool call, never by an agent; env `PR_GUARD_SKILL_DIR`, `PR_GUARD_PIN_REF` (default `refs/remotes/origin/main`), `PR_GUARD_ARCH`, `PR_GUARD_PULLS_DIR`, `PR_GUARD_META_DIR`; exit 0 allowed · 2 refused
+
+## Batch runs
+
+- `batch-status.py event --workdir DIR --batch ID --item ITEM --phase PHASE --event TEXT [--package PKG] [--agent NAME | --no-agent] [--next TEXT] [--blocker TEXT | --no-blocker] [--ask TEXT | --resolve DECISION] | show --workdir DIR --batch ID [--json]` — the unattended batch's status under `DIR/status/` (`references/batch-orchestration.md` "Status as data"); `event` prints the progress line; exit 0 done · 1 no such item or decision, or one answered already · 2 usage or bad input, nothing written · 3 status file missing (show), corrupt or of another schema version
