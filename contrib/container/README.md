@@ -296,6 +296,99 @@ from the client; `"automations": false` under `experimental` switches them all o
 compaction, a long session is summarised in the background before its context fills;
 `"compaction": {"auto": false}` switches that off.
 
+## Control it through the server API
+
+The launcher's commands cover the usual cases. For a script or a dashboard of your own, the
+server's HTTP API does the same, with the server password: whoever holds it can switch off
+every deny, question and guard plugin of the server (see "Limits"). The routes below are
+those of opencode 2.3.2, the version in the image, checked against the server's own
+`/openapi.json`; after an image update, check them again there.
+
+| route | what it does |
+|---|---|
+| `GET /api/session` | the sessions, newest first, paged (`limit`, `cursor` from `.cursor.next`; also `search`, `parentID`, `directory`); a session is busy while its `time.busy` is past its `time.idle`, which is what `idle` reads |
+| `GET /api/session/active` | the sessions running a turn now; one not listed is idle |
+| `GET /api/session/{id}/message` | a session's messages, newest first (`limit`, `cursor`, `type`, e.g. `type=assistant`); an answer is `{"data": [...]}`, each message's `content[]` parts of type `text`, `tool`, `reasoning` |
+| `POST /api/session/{id}/prompt` | send a message, body `{"text": "..."}`; the agent starts on it unless the body says `"resume": false` |
+| `POST /api/session/{id}/interrupt` | abort the turn that runs; `?resume=true` goes on with queued steering input |
+| `GET /api/permission/request` | the questions waiting for an answer in one location: the server's directory, or `location[directory]=<dir>`; one listed holds its session |
+| `GET /api/fs/read/<path>` | a file, by a path relative to the server's directory (`location[directory]=<dir>` names another); it reads whatever the server's user can |
+| `GET /api/event` | server-sent events of the whole server (`types` filters them); nothing is replayed after a disconnect and a slow reader is dropped, so read the state again after a reconnect |
+
+There is no `POST /api/session/{id}/message` in 2.3.2: a message is sent through `prompt`.
+A prompt sent this way does not pass the launcher: unlike `run`, nothing removes the saved
+approvals and session rules first, and what it asks for is done with the container's
+logins, unattended, as an automation's prompt is.
+
+**On the host**, `opencode api` inside the server's container has the password already
+(instance `work`):
+
+```
+podman exec opensuse-packaging-work-agent opencode api GET /api/session/active --server http://127.0.0.1:4096
+podman exec opensuse-packaging-work-agent opencode api GET '/api/session?limit=20' --server http://127.0.0.1:4096
+podman exec opensuse-packaging-work-agent opencode api GET '/api/session/<id>/message?limit=5&type=assistant' --server http://127.0.0.1:4096
+podman exec opensuse-packaging-work-agent opencode api POST /api/session/<id>/prompt -d '{"text":"status"}' --server http://127.0.0.1:4096
+podman exec opensuse-packaging-work-agent opencode api POST /api/session/<id>/interrupt --server http://127.0.0.1:4096
+```
+
+Whether `opencode api` passes the event stream through as it arrives was not tried: verify,
+or read `/api/event` with curl through the relay socket below.
+
+**A batch's status** lies in the work directory, where the agent writes its reports:
+`reports/status/<batch-id>.json`, the same as a table in `<batch-id>.md`, and every event in
+`<batch-id>.events.jsonl` (the skill's `references/batch-orchestration.md` "Status as
+data"). Read them on the host with `jq` or a pager, or as a table with the skill's script
+in the container, by the path the work directory has there:
+
+```
+podman exec opensuse-packaging-work-agent /etc/opencode/skills/opensuse-packaging/scripts/batch-status.py show --workdir <workdir>/reports --batch <batch-id>
+```
+
+Over the API the same file is `GET /api/fs/read/reports/status/<batch-id>.json` with
+`location[directory]=<workdir>`; that query form was not tried: verify.
+
+**curl** reads the password from a file of yours, so it is in no command line, URL or
+environment. Make the file once, outside the work directory and outside
+`~/.config/skill-container/`, which the container mounts:
+
+```
+mkdir -p -m 700 ~/.config/opencode-client
+( umask 077; pw=$(skill-container password work) && printf 'machine %s login opencode password %s\n' 127.0.0.1 "$pw" localhost "$pw" > ~/.config/opencode-client/work.netrc )
+```
+
+The user name is `opencode`; the `localhost` line serves curl through the relay socket,
+the `127.0.0.1` one through the tunnel below. On the host, through the relay socket:
+
+```
+curl -sS --netrc-file ~/.config/opencode-client/work.netrc --unix-socket "$XDG_RUNTIME_DIR/opensuse-packaging-work.sock" http://localhost/api/session/active
+curl -sSN --netrc-file ~/.config/opencode-client/work.netrc --unix-socket "$XDG_RUNTIME_DIR/opensuse-packaging-work.sock" http://localhost/api/event
+```
+
+A netrc splits on whitespace, so a password with a space, a tab or a `#` breaks it. The one
+the launcher makes is base64, which has none; for another, use a `-K` config file instead,
+mode 0600, with a quoted `user = "opencode:<password>"` line.
+
+**From another machine, through an SSH tunnel** — the default, and the only route this
+directory sets up: forward a local port to the relay socket and keep it on loopback. The
+socket is `%t/opensuse-packaging-<instance>.sock` of `systemd/opensuse-packaging-relay@.service`:
+the host's `$XDG_RUNTIME_DIR`, `/run/user/<uid>` for a user unit.
+
+```
+ssh -N -L 127.0.0.1:4096:/run/user/<uid>/opensuse-packaging-work.sock <host>
+curl -sS --netrc-file ~/.config/opencode-client/work.netrc http://127.0.0.1:4096/api/session/active
+curl -sS --netrc-file ~/.config/opencode-client/work.netrc -H 'Content-Type: application/json' -d '{"text":"status"}' http://127.0.0.1:4096/api/session/<id>/prompt
+```
+
+`opencode --server http://127.0.0.1:4096` works over the same tunnel with
+`OPENCODE_PASSWORD` set, as the relay paragraph under "Run it" says.
+
+**A published port is opt-in, and yours to add:** nothing here opens one, and the server
+listens on the container's loopback only. A listener on the host that forwards to the relay
+socket (`socat TCP-LISTEN:<port>,bind=<address>,fork UNIX-CONNECT:$XDG_RUNTIME_DIR/opensuse-packaging-work.sock`)
+puts the server behind its password alone, and HTTP sends that password with every request,
+readable by anyone on the path. Bind it to an address only trusted hosts reach, put TLS in
+front of it, and stop it when you are done.
+
 ## Upgrading from the osc image
 
 The image no longer holds osc or git-obs, and geectl now has a src.opensuse.org login

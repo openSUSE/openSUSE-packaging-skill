@@ -21,6 +21,11 @@ You run in the openSUSE packaging container. What differs from a workstation:
   cannot start a review. Sub-agents nest three levels deep here
   (`experimental.subagent_depth` 3): a scheduled job's find agent starts a
   package agent, which starts its reviewer.
+- **A scheduled or unattended batch** (an update sweep, a bug check, a status
+  run) schedules its agents by `references/batch-orchestration.md` "Lanes" and
+  keeps its status with `scripts/batch-status.py event --workdir reports`
+  (`reports/status/<batch-id>.json`, `.md`, `.events.jsonl`), where the user
+  reads it on the host.
 - **Memory and sequential thinking are configured here**: the `memory` and
   `sequentialthinking` MCP servers. The memory graph lives in this instance's
   memory volume (`~/.local/share/mcp-memory`): it survives a restart and an
