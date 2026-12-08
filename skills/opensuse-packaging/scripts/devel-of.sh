@@ -5,18 +5,24 @@
 #
 # Distinguishes "package absent" from "package present but no devel project set"
 # (a missing package and a package with no devel project both read as no
-# devel project, so a package-meta probe decides which):
+# devel project, so a package-meta probe decides which). For openSUSE:Factory
+# a package whose meta names no devel project is looked up in Factory's git
+# index, pkgs/_meta/devel_packages in openSUSE/Factory on src.opensuse.org:
+# the meta's devel field is null when the devel package is git-backed, and
+# Factory takes no change_devel request for such a package.
 #   exit 0  present, prints "<devel-project>/<pkg>"
 #   exit 3  NOT in <target> (404 on the meta), under any spelling — new package
 #   exit 6  NOT in <target> by this name, but it has the package under another
 #           spelling (case, -/_/., a python3-/python3XX- flavour prefix as
 #           python3dist() names it: python-authlib vs python-Authlib) — STOP
-#   exit 4  IN <target> but no devel project set (with --find: and at least
-#           one DEVEL-CANDIDATE line follows)
+#   exit 4  IN <target> but no devel project set, in the meta nor (Factory)
+#           the git index (with --find: and at least one DEVEL-CANDIDATE line
+#           follows)
 #   exit 7  only with --find: no devel project set and no candidate found —
 #           report it, never invent a devel project
-#   exit 5  lookup failed (auth, network, or the package list for the
-#           spelling check) — never read as "new package"
+#   exit 5  lookup failed (auth, network, the package list for the spelling
+#           check, or Factory's git index) — never read as "new package" or
+#           "no devel project"
 #   exit 2  usage error
 #
 # --find, when no devel project is set, prints where the package is really
@@ -28,7 +34,7 @@
 #
 # Usage: devel-of.sh [--find] <package> [target-project]   (target default: openSUSE:Factory)
 # A batch caller sets DEVEL_OF_CACHE to a directory: the target's package list
-# is then read once per run.
+# and Factory's git index are then read once per run.
 set -uo pipefail
 case "${1:-}" in
   -h|--help) awk 'NR>1 { if (!/^#/) exit; print }' "$0"; exit 0;;
@@ -96,6 +102,32 @@ fi
 if [ -n "$devel" ]; then
   echo "$devel"
   exit 0
+fi
+# A git-backed devel package leaves the Factory meta's devel field null:
+# Factory names its devel project only in the git index.
+if [ "$target" = openSUSE:Factory ]; then
+  cached="${DEVEL_OF_CACHE:+$DEVEL_OF_CACHE/devel_packages}"
+  [ -z "$cached" ] || { exec 8> "$cached.lock" && flock 8; } || cached=""
+  if [ -n "$cached" ] && [ -f "$cached" ]; then
+    index="$(cat "$cached")"
+  elif ! index="$(geectl gitea raw-file openSUSE Factory pkgs/_meta/devel_packages --format text 2>"${TMPDIR:-/tmp}/devel-of.$$.err")"; then
+    echo "ERROR: cannot read openSUSE:Factory's devel_packages index: $(head -n 1 "${TMPDIR:-/tmp}/devel-of.$$.err")" >&2
+    rm -f "${TMPDIR:-/tmp}/devel-of.$$.err"
+    exit 5
+  elif ! awk 'NF == 2 { found = 1; exit } END { exit !found }' <<<"$index"; then
+    # an empty or garbled index would read every package as unlisted
+    echo "ERROR: openSUSE:Factory's devel_packages index lists no package" >&2
+    exit 5
+  elif [ -n "$cached" ]; then
+    # a writer killed mid-write must not leave a truncated index behind
+    printf '%s\n' "$index" > "$cached.$$" && mv -f "$cached.$$" "$cached"
+  fi
+  rm -f "${TMPDIR:-/tmp}/devel-of.$$.err"
+  indexed="$(awk -v p="$pkg" 'NF == 2 && $1 == p { print $2; exit }' <<<"$index")"
+  if [ -n "$indexed" ]; then
+    echo "$indexed/$pkg"
+    exit 0
+  fi
 fi
 echo "IN $target, no devel project set"
 [ "$find" = 1 ] || exit 4

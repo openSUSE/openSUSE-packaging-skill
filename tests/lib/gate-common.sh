@@ -252,6 +252,12 @@ PYEOF
       whois)
         echo '{"login": "jpackager", "email": "jane@example.com", "realname": "Jane Packager", "state": "confirmed"}'; exit 0 ;;
     esac ;;
+  gitea)
+    # Factory's git index of devel projects, $OBS/devel_packages.
+    if [ "$2 $3 $4 $5" = "raw-file openSUSE Factory pkgs/_meta/devel_packages" ] && [ -f "$OBS/devel_packages" ]; then
+      [ -e "$OBS/fail-devel-packages" ] && { echo "geectl: src.opensuse.org returned 500" >&2; exit 1; }
+      cat "$OBS/devel_packages"; exit 0
+    fi ;;
 esac
 # A 404 renders by --format: JSON by default, plain text with --format text.
 case "$*" in
@@ -268,6 +274,7 @@ printf 'Name: foo\nVersion: 0.9.5\n' | put hardware/foo foo.spec
 e "Mon Jan  5" "Update to 0.9.5" | put openSUSE:Factory/foo foo.changes
 printf 'Name: foo\nVersion: 0.9.5\n' | put openSUSE:Factory/foo foo.spec
 mkdir -p "$O/devel"; echo devel:example/foo > "$O/devel/foo"
+printf '000product\nbar devel:other\n' > "$O/devel_packages"
 }
 put() { mkdir -p "$O/$1" && cat > "$O/$1/$2"; }   # put <prj>/<pkg> <file> < content
 e() { entry "$1 10:00:00 UTC 2026" "$2"; }

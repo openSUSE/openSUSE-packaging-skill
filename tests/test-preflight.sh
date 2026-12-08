@@ -95,6 +95,10 @@ Mon Sep 14 10:00:00 UTC 2026 - Jane Packager <jane@example.com>
 - Update to 1.1'
 put "$B/cat-openSUSE:Factory_foo_foo.spec" 'Name: foo
 Version: 1.0'
+# Factory's git index of devel projects: foo is not in it, and a line with
+# one field (as 000product) names no devel project.
+put "$B/raw-openSUSE%Factory%pkgs%_meta%devel_packages" '000product
+bar devel:other'
 put "$B/ls-openSUSE:Factory" '{"project": "openSUSE:Factory", "packages": ["foo", "python-Authlib", "python-Authlib:test", "python-zope.interface", "python-pytest-lazy-fixtures"]}'
 srch "$Q_IN" '{"requests": []}'
 srch "$Q_OUT" '{"requests": []}'
@@ -496,8 +500,15 @@ case_ develproject-failed 2 "geectl remote devel-project failed, but openSUSE:Fa
 ! grep -q "^VERDICT: PROCEED" <<<"$LAST" && pass "develproject-failed: no PROCEED" || fail "develproject-failed: $LAST"
 case_ no-devel-set 0 "in openSUSE:Factory but no devel project set" \
   ": > \$B/no-develproject && put \$B/meta-openSUSE:Factory_foo '{\"name\": \"foo\", \"project\": \"openSUSE:Factory\", \"persons\": [], \"groups\": [], \"devel\": null}'" --from hardware
-grep -qF "devel-of.sh --find foo openSUSE:Factory" <<<"$LAST" && grep -qF "geectl request file-change-devel" <<<"$LAST" \
+grep -qF "devel-of.sh --find foo openSUSE:Factory" <<<"$LAST" && grep -qF "geectl request file-change-devel, unless the devel package is git-backed" <<<"$LAST" \
   && pass "no-devel-set: the route is printed" || fail "no-devel-set: no route: $LAST"
+# A package developed in an SCM-managed project has a null devel field in its
+# Factory meta: Factory's git index names the devel project.
+DP="\$B/raw-openSUSE%Factory%pkgs%_meta%devel_packages"
+case_ devel-in-index 4 "devel project:  devel:example" \
+  ": > \$B/no-develproject && printf 'foo devel:example\\n' >> $DP"
+case_ devel-index-unreadable 2 "CHECK FAILED" ": > \$B/no-develproject && rm $DP"
+! grep -q "^VERDICT: PROCEED" <<<"$LAST" && pass "devel-index-unreadable: no PROCEED" || fail "devel-index-unreadable: $LAST"
 
 # A name Factory lacks may be one it has under another spelling: case
 # (python-authlib was filed while Factory ships python-Authlib), -, _ and .,
@@ -552,6 +563,16 @@ devel_of_ find-none 7 "NO DEVEL-CANDIDATE" "--find foo" \
   "srch \"\$Q_ACC\" '{\"requests\": [$(acc_ 400 submit "$h:x")]}' && put \$B/pkgs-foo '{\"packages\": [{\"project\": \"openSUSE:Factory\", \"name\": \"foo\"}]}'"
 devel_of_ find-unreadable 5 "cannot search the projects holding foo" "--find foo" "srch \"\$Q_ACC\" '{\"requests\": []}'"
 devel_of_ find-history-unreadable 5 "cannot search the accepted requests" "--find foo" "put \$B/pkgs-foo '{\"packages\": []}'"
+# Factory's git index answers when the meta's devel field is null; an unread
+# index is a failed lookup, never "no devel project".
+devel_of_ index-listed 0 "devel:openSUSE:Factory/foo" foo "printf 'foo devel:openSUSE:Factory\\n' >> $DP"
+devel_of_ index-listed-find 0 "devel:openSUSE:Factory/foo" "--find foo" "printf 'foo devel:openSUSE:Factory\\n' >> $DP"
+devel_of_ index-unlisted 4 "IN openSUSE:Factory, no devel project set" foo
+devel_of_ index-unreadable 5 "devel_packages" foo "rm $DP"
+devel_of_ index-500 5 "devel_packages" foo "echo @500 > $DP"
+devel_of_ index-empty 5 "devel_packages" foo ": > $DP"
+devel_of_ index-other-target 4 "IN devel:example, no devel project set" "foo devel:example" \
+  "put \$B/meta-devel:example_foo '{\"name\": \"foo\", \"devel\": null}' && rm $DP"
 devel_of_ find-devel-set 0 "devel:example/foo" "--find foo" \
   "put \$B/meta-openSUSE:Factory_foo '{\"name\": \"foo\", \"devel\": {\"project\": \"devel:example\", \"package\": \"foo\"}}'"
 

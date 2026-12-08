@@ -9,9 +9,14 @@
 # (Application:Geo: 170 such names against 51 it develops), and an SR filed
 # to PRJ for one of those goes to the wrong project.
 #
+# The search misses a git-backed devel package (Factory's meta names no devel
+# project for it), so the names Factory's git index pkgs/_meta/devel_packages
+# gives PRJ are added.
+#
 #   exit 0  listed
 #   exit 3  Factory names no package with that devel project
-#   exit 5  the search failed or did not parse — never read as "none"
+#   exit 5  the search or the git index failed or did not parse — never read
+#           as "none"
 #   exit 2  usage error
 #
 # Usage: devel-packages.sh <devel-project> [<devel-project> ...]
@@ -22,6 +27,17 @@ case "${1:-}" in
   ''|-*) awk 'NR>1 { if (!/^#/) exit; print }' "$0"; exit 2;;
 esac
 found=0
+errf="$(mktemp)" || exit 5
+if ! index="$(geectl gitea raw-file openSUSE Factory pkgs/_meta/devel_packages --format text 2>"$errf")"; then
+  echo "ERROR: cannot read openSUSE:Factory's devel_packages index: $(head -n 1 "$errf")" >&2
+  rm -f "$errf"
+  exit 5
+fi
+rm -f "$errf"
+if ! awk 'NF == 2 { found = 1; exit } END { exit !found }' <<<"$index"; then
+  echo "ERROR: openSUSE:Factory's devel_packages index lists no package" >&2
+  exit 5
+fi
 for prj in "$@"; do
   case "$prj" in
     *"'"*|*" "*|'') echo "ERROR: not a project name: $prj" >&2; exit 2;;
@@ -49,7 +65,7 @@ for p in payload.get("packages", []):
     [ -n "$n" ] || continue
     printf '%s %s\n' "$n" "$prj"
     found=1
-  done < <(sort -u <<<"$names")
+  done < <({ printf '%s\n' "$names"; awk -v p="$prj" 'NF == 2 && $2 == p { print $1 }' <<<"$index"; } | sort -u)
 done
 [ "$found" = 1 ] || { echo "NONE: Factory names no package developed in $*" >&2; exit 3; }
 exit 0
