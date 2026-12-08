@@ -481,7 +481,10 @@ filing a request against the scmsync'd `openSUSE:Backports:SLE-16.x` projects, f
 live submit request from a `home:` project straight to `openSUSE:Factory` or a project below
 it (`[devel-first]`: geectl lets a new package, or one with no devel project, through; the refusal names
 `devel-of.sh --find` and `geectl request file-change-devel` for the latter, which pass; a
-dry run passes), a live submit (`request file`, `request refile`, an OBS `pull-request
+dry run passes), a live `geectl request file-change-devel` into `openSUSE:Factory` whose
+source package is git-backed (`[change-devel-git]`: Factory declines it, and names that devel
+project only in its `pkgs/_meta/devel_packages`; a source the guard cannot read is refused,
+`[change-devel-unknown]`), a live submit (`request file`, `request refile`, an OBS `pull-request
 submit`) from a source outside `home:` without `--without-cleanup` (`[cleanup-devel-source]`:
 geectl 0.3.0 files with cleanup by default, and OBS deletes the source package on accept;
 a source the guard cannot read from the command or the working copy asks; 0.3.1 and later

@@ -164,7 +164,19 @@ done
 og "$work/t-good"
 grep -qF "## target: rc=1" <<<"$out" && grep -qF "could not be read (devel-of.sh exit 5)" <<<"$out" \
   && pass "Factory's devel project unreadable: target red" || { fail "devel lookup failed"; printf '%s\n' "$out" | sed 's/^/    /'; }
-rm "$O/fail-meta"; echo devel:example/foo > "$O/devel/foo"
+rm "$O/fail-meta"
+# A git-backed devel package leaves Factory's meta without a devel project:
+# Factory's git index names it, and an unread index is no "none named".
+cp "$O/devel_packages" "$O/devel_packages.orig"; echo 'foo devel:example' >> "$O/devel_packages"
+og "$work/t-good"
+grep -qF "## target: rc=0" <<<"$out" && grep -qF "OK: the checkout is based on devel:example, the target is devel:example/foo" "$work/gate-foo/target.txt" \
+  && pass "devel project from Factory's git index: target green" || { fail "git index target"; sed 's/^/    /' "$work/gate-foo/target.txt"; }
+: > "$O/fail-devel-packages"
+og "$work/t-good"
+grep -qF "## target: rc=1" <<<"$out" && grep -qF "could not be read (devel-of.sh exit 5)" <<<"$out" \
+  && pass "Factory's git index unreadable: target red" || { fail "git index unreadable"; printf '%s\n' "$out" | sed 's/^/    /'; }
+rm "$O/fail-devel-packages"; mv "$O/devel_packages.orig" "$O/devel_packages"
+echo devel:example/foo > "$O/devel/foo"
 : > "$O/fail-cat"
 og "$work/t-good"
 grep -qF "## changes-guard: rc=1" <<<"$out" && grep -qF "UNKNOWN: geectl remote cat devel:example foo foo.changes failed" "$work/gate-foo/changes-guard.txt" \

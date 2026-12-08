@@ -1437,6 +1437,14 @@ case_ geectl-home-refile-nonfree  2 devel-first "geectl request refile from $h:t
 # for, and registering the devel project is not refused.
 case_ geectl-home-to-factory      2 devel-first "devel-of.sh --find PKG names where it is developed: submit there, then register it with geectl request file-change-devel"
 case_ geectl-change-devel-factory 0 - ""
+# Factory declines a change_devel for a git-backed devel package: its devel
+# project is named only in pkgs/_meta/devel_packages. A source the guard cannot
+# read is refused; another target, or a dry run, is not.
+case_ geectl-change-devel-factory-git    2 change-devel-git "geectl request file-change-devel from devel:openSUSE:Factory/hwgit"
+case_ geectl-change-devel-factory-unread 2 change-devel-unknown "devel:tools/obsunread"
+case_ geectl-change-devel-factory-absent 2 change-devel-unknown "devel:tools/obsabsent"
+case_ geectl-change-devel-other-target   0 - ""
+case_ geectl-change-devel-factory-dry    0 - ""
 used="$used geectl-home-to-factory-dry geectl-home-to-devel "
 out="$(ev geectl-home-to-factory-dry | python3 "$GUARD" 2>&1)"
 ! grep -qF 'devel-first' <<<"$out" && pass "a dry-run filing from home: to Factory is not refused as devel-first" \

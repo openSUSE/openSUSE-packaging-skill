@@ -8981,6 +8981,41 @@
     },
     "cwd": "@PLAIN@"
   },
+  "geectl-change-devel-factory-git": {
+    "tool_name": "Bash",
+    "tool_input": {
+      "command": "geectl request file-change-devel --source-project devel:openSUSE:Factory --source-package hwgit --target-project openSUSE:Factory --target-package hwgit --description 'Set the devel project of hwgit' --live"
+    },
+    "cwd": "@PLAIN@"
+  },
+  "geectl-change-devel-factory-unread": {
+    "tool_name": "Bash",
+    "tool_input": {
+      "command": "geectl request file-change-devel --source-project devel:tools --source-package obsunread --target-project openSUSE:Factory --target-package obsunread --description 'Set the devel project of obsunread' --live"
+    },
+    "cwd": "@PLAIN@"
+  },
+  "geectl-change-devel-factory-absent": {
+    "tool_name": "Bash",
+    "tool_input": {
+      "command": "geectl request file-change-devel --source-project devel:tools --source-package obsabsent --target-project openSUSE:Factory --target-package obsabsent --description 'Set the devel project of obsabsent' --live"
+    },
+    "cwd": "@PLAIN@"
+  },
+  "geectl-change-devel-other-target": {
+    "tool_name": "Bash",
+    "tool_input": {
+      "command": "geectl request file-change-devel --source-project devel:openSUSE:Factory --source-package hwgit --target-project openSUSE:Leap:16.0 --target-package hwgit --description 'Set the devel project of hwgit' --live"
+    },
+    "cwd": "@PLAIN@"
+  },
+  "geectl-change-devel-factory-dry": {
+    "tool_name": "Bash",
+    "tool_input": {
+      "command": "geectl request file-change-devel --source-project devel:openSUSE:Factory --source-package hwgit --target-project openSUSE:Factory --target-package hwgit --description 'Set the devel project of hwgit'"
+    },
+    "cwd": "@PLAIN@"
+  },
   "geectl-accept-cleanup-1": {
     "tool_name": "Bash",
     "tool_input": {

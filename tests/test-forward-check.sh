@@ -212,6 +212,9 @@ log1 devel:g hw bbb
 listing openSUSE:Factory hw aaa
 log1 openSUSE:Factory hw aaa
 printf '{"": ["boss"], "hw": ["tester"]}\n' > "$B/gitea/repos_gorg__ObsPrj_raw__maintainership.json"
+# Factory's git index of devel projects (pkgs/_meta/devel_packages): none of
+# these packages is in it.
+printf '000product\nbar devel:other\n' > "$B/gitea/repos_openSUSE_Factory_raw_pkgs__meta_devel_packages"
 put wrong tester
 putf "meta/openSUSE:Factory_wrong" '{"name": "wrong", "project": "openSUSE:Factory", "devel": {"project": "devel:b", "package": "wrong"}, "persons": [], "groups": []}'
 # Not in Factory by this name, but under another spelling (devel-of.sh exit 6).
@@ -315,6 +318,13 @@ case_ near-two       4 "devel:a/near2  WRONG-DEVEL" "printf '%s' '{\"project\": 
   || fail "near-two: Factory listed $(grep -c '^geectl remote list-packages openSUSE:Factory --format json$' "$LASTDIR/calls") times"
 grep -qF -- "--target-project openSUSE:Factory" "$LASTDIR/calls" && fail "wrong-devel searched Factory first" \
   || pass "wrong-devel is decided before any Factory search"
+# A git-backed devel package leaves Factory's meta without a devel project:
+# Factory's git index names it, and an unread index is UNKNOWN.
+NODEVEL_FWD="putf 'meta/openSUSE:Factory_fwd' '{\"name\": \"fwd\", \"project\": \"openSUSE:Factory\", \"devel\": null, \"persons\": [], \"groups\": []}'"
+DP=gitea/repos_openSUSE_Factory_raw_pkgs__meta_devel_packages
+case_ index-here      0 "devel:a/fwd  FORWARDED 3000" "$NODEVEL_FWD; echo 'fwd devel:a' >> $DP" devel:a fwd
+case_ index-elsewhere 4 "devel:a/fwd  WRONG-DEVEL openSUSE:Factory develops it in devel:b" "$NODEVEL_FWD; echo 'fwd devel:b' >> $DP" devel:a fwd
+case_ index-unread    3 "devel:a/fwd  UNKNOWN" "$NODEVEL_FWD; echo @ERR > $DP" devel:a fwd
 # A current forward does not make the wrong project right.
 case_ wrong-forwarded 4 "devel:a/fwd  WRONG-DEVEL" "putf 'meta/openSUSE:Factory_fwd' '{\"name\": \"fwd\", \"project\": \"openSUSE:Factory\", \"devel\": {\"project\": \"devel:b\", \"package\": \"fwd\"}, \"persons\": [], \"groups\": []}'" devel:a fwd
 case_ link-into-here 4 "devel:a/due  DUE" \

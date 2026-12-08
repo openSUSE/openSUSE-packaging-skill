@@ -104,6 +104,9 @@ meta 'remote project-meta devel:a' "$PROJ_META"
 meta 'remote package-meta openSUSE:Factory foo' "$FOO_FACTORY"
 meta 'remote project-meta openSUSE:Factory' '{"name": "openSUSE:Factory", "persons": [], "groups": []}'
 meta 'remote list-packages openSUSE:Factory' '{"project": "openSUSE:Factory", "packages": []}'
+# Factory's git index of devel projects (pkgs/_meta/devel_packages): foo is not in it.
+gitea repos/openSUSE/Factory/raw/pkgs/_meta/devel_packages '000product
+bar devel:other'
 # devel:g is kept in git (hwdata in devel:openSUSE:Factory): its package meta
 # is a stub, its roles are in gorg/_ObsPrj; tester maintains hw there.
 meta 'remote package-meta devel:g hw' '{"name": "hw", "project": "devel:g", "persons": [], "groups": []}'
@@ -171,6 +174,15 @@ case_ no-devel-set      0 "ELIGIBLE" \
   "meta 'remote package-meta openSUSE:Factory foo' \"\$FACTORY_NODEVEL\"" devel:a foo
 case_ devel-lookup-fails 5 "or its Factory devel project" \
   "meta 'remote package-meta openSUSE:Factory foo' @ERR" devel:a foo
+# A git-backed devel package leaves Factory's meta without a devel project:
+# Factory's git index names it, and an unread index is no "none named".
+DP=repos/openSUSE/Factory/raw/pkgs/_meta/devel_packages
+case_ index-here        0 "ELIGIBLE" \
+  "meta 'remote package-meta openSUSE:Factory foo' \"\$FACTORY_NODEVEL\"; gitea $DP 'foo devel:a'" devel:a foo
+case_ index-elsewhere   6 "WRONG-DEVEL — openSUSE:Factory develops it in devel:b" \
+  "meta 'remote package-meta openSUSE:Factory foo' \"\$FACTORY_NODEVEL\"; gitea $DP 'foo devel:b'" devel:a foo
+case_ index-unreadable  5 "or its Factory devel project" \
+  "meta 'remote package-meta openSUSE:Factory foo' \"\$FACTORY_NODEVEL\"; gitea $DP @ERR" devel:a foo
 
 echo "--- a project kept in git: its project git names the maintainers and reviewers"
 M=repos/gorg/_ObsPrj/raw/_maintainership.json W=repos/gorg/_ObsPrj/raw/workflow.config

@@ -613,6 +613,7 @@ GEETL_OPTS = {
     "remote owners-for-package": ("", "; verbose help"),
     "remote package-log": ("", "format range limit; debug debug-body live help"),
     "remote package-meta": ("", "format; debug debug-body live help"),
+    "remote package-scmsync": ("", "format; debug debug-body live help"),
     "remote project-diff": (
         "",
         "format include exclude; debug annotate-requests debug-body live help",
@@ -793,6 +794,7 @@ GEETL_READS = {
     "help",
     "remote project-meta",
     "remote package-meta",
+    "remote package-scmsync",
     "remote list-files",
     "remote link-target",
     "remote package-log",
@@ -1094,7 +1096,15 @@ MESSAGES = {
     "to openSUSE:Factory from a home: branch; a new package, or one Factory records "
     "no devel project for, is submitted to a devel project, which forwards it. For "
     "the latter, {s}/devel-of.sh --find PKG names where it is developed: submit "
-    "there, then register it with geectl request file-change-devel.",
+    "there, then register it with geectl request file-change-devel (an OBS devel "
+    "package only: a git-backed one is listed in Factory's devel_packages).",
+    "change-devel-git": "{0}: Factory declines a change_devel request for a "
+    "git-backed devel package; its devel project is named only in "
+    "pkgs/_meta/devel_packages of openSUSE/Factory on src.opensuse.org. Report "
+    "the package to the user.",
+    "change-devel-unknown": "cannot read whether {0} is git-backed, so it is "
+    "refused: Factory declines a change_devel request for a git-backed devel "
+    "package. Retry, or name the source project and package literally.",
     "emulated-build": "{0}: that build is emulated, and builds are native only. "
     "Other architectures build on OBS: geectl build rebuild-package, wait-for-results, "
     "build-log.",
@@ -2907,6 +2917,19 @@ def obs_batch(paths, ctx):
                 else (False, data)
             )
             continue
+        m = re.fullmatch(r"/source/([^/]+)/([^/?]+)/_scmsync", p)
+        if m:  # whether the package is git-backed, as package-scmsync's JSON
+            ok, data = geectl_read(
+                ["remote", "package-scmsync", m.group(1), m.group(2)], ctx
+            )
+            ctx.devel["get", p] = (
+                (True, json.dumps(data))
+                if ok and data is not None
+                else (True, None)
+                if ok
+                else (False, data)
+            )
+            continue
         m = re.fullmatch(r"/source/([^/?]+)", p)
         if m:  # the packages of a project, as an OBS directory listing
             from xml.sax.saxutils import quoteattr
@@ -3435,6 +3458,45 @@ def geectl_home_factory(run, ctx, cwd):
         ):
             if src.startswith("home:"):
                 block("devel-first", f"geectl {leaf} from {src} to {dst}")
+
+
+def geectl_change_devel(run, ctx, cwd):
+    """A live change_devel request into openSUSE:Factory whose source package
+    is git-backed: Factory's devel_packages index is the only record of its
+    devel project, and Factory declines the request."""
+    leaf, args = geectl_sub(run)
+    if leaf != "request file-change-devel":
+        return
+    opts, _pos = geectl_args(leaf, args)
+    if "--live" not in {k for k, _ in opts}:
+        return
+
+    def vals(k, project=True):
+        return [
+            v
+            for kk, w in opts
+            if kk == k
+            for v in spellings(w, ctx, cwd, project) or [w]
+        ]
+
+    if "openSUSE:Factory" not in vals("--target-project"):
+        return
+    prjs, pkgs = vals("--source-project"), vals("--source-package", False)
+    if not prjs or not pkgs:
+        block("change-devel-unknown", f"geectl {leaf}'s source package")
+    for prj in prjs:
+        for pkg in pkgs:
+            ok, text = obs_get(f"/source/{prj}/{pkg}/_scmsync", ctx)
+            try:
+                data = json.loads(text) if ok and text else None
+            except ValueError:
+                data = None
+            if not isinstance(data, dict) or not isinstance(
+                data.get("git_backed"), bool
+            ):
+                block("change-devel-unknown", f"{prj}/{pkg}")
+            if data["git_backed"]:
+                block("change-devel-git", f"geectl {leaf} from {prj}/{pkg}")
 
 
 def geectl_forwards(run, ctx, cwd):
@@ -8968,6 +9030,7 @@ def one_command(argv, redirs, stdin, ctx, cwd, depth, lit=(None, None)):
             geectl_request_args(one, ctx, here)
             geectl_arch(one, ctx, here)
             geectl_home_factory(one, ctx, here)
+            geectl_change_devel(one, ctx, here)
             geectl_message(one, (lone, lit[1]), ctx, here)
             bot_directives("geectl", one, (lone, lit[1]), ctx, here)
             geectl_writes(one, ctx, here)

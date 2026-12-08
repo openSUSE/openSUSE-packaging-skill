@@ -152,11 +152,22 @@ if [ -z "$devel" ]; then
   elif [ -n "$(jout | python3 -I -c 'import json,sys; print(json.load(sys.stdin).get("devel") or "")')" ]; then
     fail "geectl remote devel-project failed, but $target/$pkg meta names a devel project"
   else
-    echo "package:        $pkg — in $target but no devel project set"
-    echo "  -> fix it as you meet it: scripts/devel-of.sh --find $pkg $target names where it is developed; submit through that project,"
-    echo "     then register it with geectl request file-change-devel (references/submit-watch.md \"No devel project set in Factory\")"
+    # The meta names none: for Factory, devel-of.sh reads the git index too.
+    found="$(timeout 120 "$SDIR/devel-of.sh" "$pkg" "$target" 2>"$errf")"; frc=$?
+    case $frc in
+      0) devel="${found%/*}" ;;
+      4) ;;
+      *) fail "could not read $target's devel project for $pkg: $(head -n 1 "$errf" 2>/dev/null)${found:+ $found}" ;;
+    esac
+    if [ -z "$devel" ]; then
+      echo "package:        $pkg — in $target but no devel project set"
+      echo "  -> fix it as you meet it: scripts/devel-of.sh --find $pkg $target names where it is developed; submit through that project,"
+      echo "     then register it with geectl request file-change-devel, unless the devel package is git-backed: report that one to the user"
+      echo "     (references/submit-watch.md \"No devel project set in Factory\")"
+    fi
   fi
-else
+fi
+if [ -n "$devel" ]; then
   echo "devel project:  $devel"
 fi
 if [ -n "$from" ]; then
