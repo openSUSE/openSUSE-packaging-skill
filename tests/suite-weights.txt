@@ -32,6 +32,7 @@
 8 tests/test-build-summary.sh
 7 tests/test-vendor-strip.sh
 6 tests/test-quilt-scripts.sh
+5 tests/test-batch-status.sh
 5 tests/test-migrate-from-osc.sh
 3 tests/test-cone-status.sh
 3 tests/test-refsection.sh

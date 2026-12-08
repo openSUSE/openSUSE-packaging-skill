@@ -281,6 +281,10 @@ The parse-time constructs of a spec, read as text, for `gate.sh`'s parse-surface
 
 The rules of `pr-guard.py`, compiled from source only once a call matches the prefilter, which keeps an unmatched call near Python's own start-up time. Installed beside the pinned `pr-guard.py`: without it every matched call is refused. Not directly runnable; a change to it is a change to the guard.
 
+## `batch-status.py`
+
+The status of an unattended batch (`references/batch-orchestration.md`), event-driven: the orchestrator records each thing that happens to an item as one `event`, and the script rewrites `<workdir>/status/<batch>.json` and its `.md` table and appends to `<batch>.events.jsonl`, so the batch's state is readable at any moment — by `show`, by `jq`, or in the container's work directory — instead of only in a closing summary. Its traps: the JSON and the table are each a temp file renamed over the old one under a lock on `<batch>.lock`, because agents returning at once would otherwise lose each other's updates (24 parallel events kept 15 without the lock) and a reader could catch half a file; an item starts only with an event in phase `queued`, so a typo later in the run is exit 1, never a second item; bad input (a phase outside the state machine, a name with a space, text with a control character or over 300 characters, a work directory that is not there) is exit 2 with nothing written; a corrupt file, one of another schema version or of another batch is exit 3, never an empty batch; `show` replaces control characters in what it prints, since the file may have been edited by another hand. The files are the live view, not the record: the ledger and the batch's memory entity stay the record.
+
 ## refsection.py
 
 refsection.py — print ONE section of a skill doc instead of Reading the file.
