@@ -25,7 +25,8 @@ trap 'rm -rf "$W"' EXIT
 export HOME="$W/home" TMPDIR="$W" STUB="$W/stub"
 mkdir -p "$HOME" "$STUB" "$W/bin"
 # The stub answers `podman exec [-i] CTR sh -c 'opencode api M "$0" ...' PATH`
-# like opencode api does: the JSON body, then "HTTP <code> ..." on an error.
+# like opencode api does: the JSON body on stdout and, on an error, "HTTP <code> ..."
+# on stderr with exit 1.
 cat > "$W/bin/podman" <<'EOF'
 #!/bin/bash
 [ "$1" = exec ] || exit 125
@@ -39,17 +40,26 @@ case "$method $path" in
 "GET /api/session/ses_main") echo '{"data":{"id":"ses_main","title":"Factory","time":{"busy":5,"idle":9},"location":{"directory":"/work/dir"}}}' ;;
 "GET /api/session/ses_kid") echo '{"data":{"id":"ses_kid","time":{"busy":9,"idle":5}}}' ;;
 "GET /api/session/ses_idle") echo '{"data":{"id":"ses_idle","time":{"busy":1,"idle":2},"location":{"directory":"/w"}}}' ;;
-"GET /api/session/ses_"*) echo '{"_tag":"SessionNotFoundError"}'; echo "HTTP 404 Not Found"; exit 1 ;;
+"GET /api/session/ses_deep") echo '{"data":{"id":"ses_deep","time":{"busy":1,"idle":2}}}' ;;
+"GET /api/session/ses_many") echo '{"data":{"id":"ses_many","time":{"busy":1,"idle":2}}}' ;;
+"GET /api/session/ses_broken") echo '{"data":{"id":"ses_broken","time":{"busy":1,"idle":2}}}' ;;
+"GET /api/session?parentID=ses_deep&"*) echo '{"data":[{"id":"ses_pkg","time":{"busy":1,"idle":2}}]}' ;;
+"GET /api/session?parentID=ses_pkg&"*) echo '{"data":[{"id":"ses_rev","time":{"busy":9,"idle":2}}]}' ;;
+"GET /api/session?parentID=ses_many&"*"cursor=pg2"*) echo '{"data":[{"id":"ses_p2","time":{"busy":9,"idle":2}}],"cursor":{"next":null}}' ;;
+"GET /api/session?parentID=ses_many&"*) echo '{"data":[{"id":"ses_p1","time":{"busy":1,"idle":2}}],"cursor":{"next":"pg2"}}' ;;
+"GET /api/session?parentID=ses_broken&"*) echo '{"_tag":"Boom"}'; echo "HTTP 500 Internal Server Error" >&2; exit 1 ;;
+"GET /api/session/ses_"*) echo '{"_tag":"SessionNotFoundError"}'; echo "HTTP 404 Not Found" >&2; exit 1 ;;
 "GET /api/session?parentID=ses_main"*) echo '{"data":[{"id":"ses_kid","time":{"busy":9,"idle":5}}]}' ;;
 "GET /api/session?parentID="*) echo '{"data":[]}' ;;
 "POST /api/experimental/automation")
-  [ -f "$STUB/off" ] && { echo '{"_tag":"Forbidden","message":"experimental automations are not enabled"}'; echo "HTTP 403 Forbidden"; exit 1; }
+  [ -f "$STUB/off" ] && { echo '{"_tag":"Forbidden","message":"experimental automations are not enabled"}'; echo "HTTP 403 Forbidden" >&2; exit 1; }
   echo '{"data":{"id":"aut_new1"}}' ;;
 "GET /api/experimental/automation")
-  echo '{"data":[{"id":"aut_a","name":"hb main","status":"active","lastOutcome":"fired","trigger":{"type":"every","every":"15 minutes"},"action":{"type":"prompt","to":{"session":"ses_main"}}},{"id":"aut_b","name":"hb idle","status":"active","trigger":{"type":"cron","cron":"0 7 * * *"},"action":{"type":"prompt","to":{"session":"ses_idle"}}},{"id":"aut_c","name":"hb form","status":"paused","trigger":{"type":"every","every":"1 hour"},"action":{"type":"prompt","to":{"session":"ses_form"}}}]}' ;;
-"GET /api/form") echo '{"data":[{"id":"frm_1","sessionID":"ses_form"}]}' ;;
+  echo '{"data":[{"id":"aut_a","name":"hb main","directory":"/d1","status":"active","lastOutcome":"fired","trigger":{"type":"every","every":"15 minutes"},"action":{"type":"prompt","to":{"session":"ses_main"}}},{"id":"aut_b","name":"hb idle","directory":"/d1","status":"active","trigger":{"type":"cron","cron":"0 7 * * *"},"action":{"type":"prompt","to":{"session":"ses_idle"}}},{"id":"aut_c","name":"hb form","directory":"/d2","status":"paused","trigger":{"type":"every","every":"1 hour"},"action":{"type":"prompt","to":{"session":"ses_form"}}},{"id":"aut_d","name":"hb deep","directory":"/d1","status":"active","trigger":{"type":"every","every":"15 minutes"},"action":{"type":"prompt","to":{"session":"ses_deep"}}},{"id":"aut_e","name":"hb many","directory":"/d1","status":"active","trigger":{"type":"every","every":"15 minutes"},"action":{"type":"prompt","to":{"session":"ses_many"}}},{"id":"aut_f","name":"hb broken","directory":"/d1","status":"active","trigger":{"type":"every","every":"15 minutes"},"action":{"type":"prompt","to":{"session":"ses_broken"}}},{"id":"aut_g","name":"hb bad","directory":"/d1","status":"active","trigger":{"type":"every","every":"15 minutes"},"action":{"type":"prompt","to":{"session":"../x"}}}]}' ;;
+"GET /api/form?location[directory]=/d2") echo '{"data":[{"id":"frm_1","sessionID":"ses_form"}]}' ;;
+"GET /api/form?location[directory]="*) echo '{"data":[]}' ;;
 "DELETE /api/experimental/automation/aut_a") echo '{"data":true}' ;;
-"DELETE /api/experimental/automation/"*) echo '{"_tag":"AutomationNotFoundError"}'; echo "HTTP 404 Not Found"; exit 1 ;;
+"DELETE /api/experimental/automation/"*) echo '{"_tag":"AutomationNotFoundError"}'; echo "HTTP 404 Not Found" >&2; exit 1 ;;
 *) echo "unexpected $method $path" >&2; exit 99 ;;
 esac
 EOF
@@ -97,8 +107,14 @@ run list; rc=$?
 grep -q '^aut_b .* ses_idle idle ' "$out" && pass "list: idle when neither the session nor a child runs" || fail "list idle: $(cat "$out")"
 grep -q '^aut_c .* ses_form FORM ' "$out" && grep -q '^FORM frm_1 waits in ses_form' "$out" \
   && pass "list: a waiting question form is named, with the hint that a heartbeat cannot answer it" || fail "list form: $(cat "$out")"
+grep -q '^aut_d .* ses_deep busy ' "$out" && pass "list: busy when an idle sub-agent's own review agent runs (a grandchild)" || fail "list grandchild: $(cat "$out")"
+grep -q '^aut_e .* ses_many busy ' "$out" && pass "list: the children's later pages are read too" || fail "list paging: $(cat "$out")"
+grep -q '^aut_f .* ses_broken unknown ' "$out" && pass "list: a failed child lookup is unknown, and the rest of the list still prints" || fail "list broken: $(cat "$out")"
+grep -q '^aut_g .* - ' "$out" && ! grep -q 'parentID=\.\./x' "$STUB/calls" && pass "list: a target that is no session id is never looked up" || fail "list bad id: $(cat "$out")"
+[ "$(grep -c '^GET /api/form?location\[directory\]=' "$STUB/calls")" = 2 ] && ! grep -q '^GET /api/form ' "$STUB/calls" \
+  && pass "list: forms are read once per automation directory" || fail "form queries: $(grep form "$STUB/calls")"
 run list --json; rc=$?
-[ "$rc" = 0 ] && python3 -I -c 'import json,sys; d=json.load(open(sys.argv[1])); assert [r["state"] for r in d]==["busy","idle","FORM"]' "$out" \
+[ "$rc" = 0 ] && python3 -I -c 'import json,sys; d=json.load(open(sys.argv[1])); assert [r["state"] for r in d]==["busy","idle","FORM","busy","busy","unknown",None]' "$out" \
   && pass "list --json carries the same states" || fail "list --json: $(cat "$out" "$err")"
 
 run delete --id aut_a; rc=$?
