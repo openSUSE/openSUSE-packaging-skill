@@ -5386,7 +5386,16 @@ def gate_commit(run, ctx, cwd):
                     or st.get("verdict") != "GREEN"
                     or not checkout_files(co, st.get("files"))
                 ):
-                    ask(ctx, "gate-stamp", f"{what}: no GREEN gate.sh run of this tree")
+                    # geectl commits the index: edits never staged are the usual cause
+                    loose = (git(co, (), "diff", "--name-only", "--relative") or "").split()
+                    why = (
+                        f"{' '.join(loose)} changed but not staged (geectl commit sends "
+                        f"the staged files): geectl add {' '.join(loose)}, rerun gate.sh, "
+                        "then commit"
+                        if loose
+                        else "no GREEN gate.sh run of this tree"
+                    )
+                    ask(ctx, "gate-stamp", f"{what}: {why}")
                 # either way, a write before it in this call is refused (gate_writers)
                 ctx.gate_pending.append(
                     ("commit", what, co, ctx.seq, tuple(ctx.loops), ctx.cur_pipe)

@@ -515,6 +515,26 @@ def tracked(d):
     if backend(d) == "git":
         print("OK: %d file(s), the ones OBS lists; a change goes by git PR, never geectl commit" % len(fm))
         return 0
+    # geectl commit sends the index, the gates read the working copy: a stamp
+    # of one is no verdict on the other, and pr-guard refuses that commit.
+    env = dict(os.environ, GIT_NO_REPLACE_OBJECTS="1")
+    diff = subprocess.run(["git", "diff", "--name-only", "--relative", "--", "."], cwd=d,
+                          capture_output=True, text=True, env=env)
+    flags = subprocess.run(["git", "ls-files", "-v", "--", "."], cwd=d,
+                           capture_output=True, text=True, env=env)
+    if diff.returncode != 0 or flags.returncode != 0:
+        print("UNKNOWN: git diff or git ls-files failed in %s" % d)
+        return 1
+    hidden = [ln[2:] for ln in flags.stdout.splitlines() if ln and not ln.startswith("H ")]
+    if hidden:
+        print("RED: %s hidden by an index flag (assume-unchanged or skip-worktree):"
+              " clear it, geectl add the file, then rerun gate.sh" % " ".join(hidden))
+        return 1
+    unstaged = diff.stdout.split()
+    if unstaged:
+        print("RED: %s changed but not staged; geectl commit sends the staged files:"
+              " geectl add %s, then rerun gate.sh" % (" ".join(unstaged), " ".join(unstaged)))
+        return 1
     print("OK: %d file(s), the ones git tracks; a change goes by geectl commit" % len(fm))
     return 0
 

@@ -2044,7 +2044,7 @@ ask_ rfile-remote-no-target-unreviewed gate-stamp "geectl request file of $h:tes
 case_ rfile-remote-no-target-stamped 0 - ""
 ask_ rfile-remote-no-source-package gate-stamp "cannot tell what geectl request file sends"
 # geectl commits what is staged: a stamp of the working tree is not of an index that differs.
-ask_ geectl-commit-index-differs  gate-stamp "geectl commit of devel:tools/gwc-staged: no GREEN gate.sh run of this tree"
+ask_ geectl-commit-index-differs  gate-stamp "geectl commit of devel:tools/gwc-staged: gwc-staged.spec changed but not staged (geectl commit sends the staged files): geectl add gwc-staged.spec, rerun gate.sh, then commit"
 case_ geectl-commit-index-clean   0 - ""
 case_ ci-loop-edit-after 2 retired-tool "an osc command"
 # Recording the review and committing in one call, eleven times in one session: a fault
