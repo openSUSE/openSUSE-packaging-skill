@@ -8,7 +8,8 @@
 #   1. devel spec Version: + top .changes header (is the target version there?)
 #   2. incoming SRs (someone's home:...:branches -> devel staging the bump)
 #   3. outgoing devel -> Factory SRs (the one that lands the update)
-#   4. for a git/scmsync devel project: open PRs on the devel Gitea repo
+#   4. for a git devel package (scmsync on its own meta, else on the devel
+#      project's): open PRs on its Gitea repo
 #      (MANDATORY — an in-flight update there is a PR, not an SR; a geectl-only
 #      check gives a false PROCEED), read with `geectl pull-request search`;
 #      a failed or unreadable answer is CHECK-FAILED, never "none"
@@ -56,7 +57,8 @@
 #
 # Verdict line + exit code:
 #   0  VERDICT: PROCEED            (also for a brand-new package, with a note)
-#   3  VERDICT: STOP     — update already in flight (prints the SR id / PR #), or
+#   3  VERDICT: STOP     — update already in flight (prints the SR id / PR #;
+#      yours: update that one, never open a second; not yours: report it), or
 #      nothing to do because devel and the target project already carry the same
 #      version (the update landed; forwarding it would file an empty SR), or
 #      --from names a project that is not where the package is developed
@@ -328,18 +330,53 @@ if [ -n "$declined" ]; then
   fi
 fi
 
-# ---- 5. Gitea leg (MANDATORY for scmsync devel projects) ---------------------
-prs="" ; prs_by=""
+# ---- 5. Gitea leg (MANDATORY for scmsync devel projects and packages) --------
+prs="" ; prs_by="" ; repo="" ; branch=""
 if [ -n "$devel" ]; then
-  gapi remote project-meta "$devel" || fail "could not read $devel meta"
-  scm="$(jout | python3 -I -c 'import json,sys; print(json.load(sys.stdin).get("scmsync") or "")')" || scm=""
-  if [ -n "$scm" ]; then
-    org="$(printf '%s' "$scm" | sed -E 's#https?://src\.opensuse\.org/##; s#[/?].*##')"
-    echo "scmsync:        $scm (git devel project — checking Gitea PRs on $org/$pkg)"
-    resp="$(timeout 30 geectl --format json pull-request search --backend gitea --repo "$org/$pkg" --state open 2>"$errf")"; grc=$?
+  # A package's own scmsync names its repo (server:proxy keeps squid in a
+  # repo of its own, the project has none): read before the project's.
+  gapi remote package-meta "$devel" "$pkg" || fail "could not read $devel/$pkg meta"
+  if [ "$G_404" = 0 ]; then
+    # "<owner/repo>\t<branch>": the branch from ?trackingbranch= or a fragment
+    # that is no commit; none when the scmsync names none.
+    scmrepo="$(jout | python3 -I -c '
+import json, re, sys
+from urllib.parse import parse_qs, urlsplit
+scm = json.load(sys.stdin).get("scmsync") or ""
+if not scm: sys.exit(0)
+u = urlsplit(scm)
+path = re.sub(r"\.git$", "", u.path.strip("/"))
+if u.hostname != "src.opensuse.org" or not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9_.-]*/[A-Za-z0-9_][A-Za-z0-9_.+-]*", path):
+    sys.exit(3)
+tb = parse_qs(u.query).get("trackingbranch") or [""]
+frag = "" if re.fullmatch(r"[0-9a-fA-F]{7,64}", u.fragment) else u.fragment
+br = re.sub(r"^refs/heads/", "", tb[0] or frag)
+if br and not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9_./+-]*", br): sys.exit(3)
+print(f"{path}\t{br}")' 2>/dev/null)"; rrc=$?
+    repo="${scmrepo%%$'\t'*}" ; branch="${scmrepo#*$'\t'}"
+    case $rrc in
+      0) ;;
+      3) fail "cannot read open PRs for $devel/$pkg: its scmsync is no src.opensuse.org owner/repo — check them by hand" ;;
+      *) fail "unparseable $devel/$pkg meta" ;;
+    esac
+  fi
+  [ -n "$repo" ] && echo "scmsync:        package $devel/$pkg is git — checking Gitea PRs on $repo${branch:+ to $branch}"
+  if [ -z "$repo" ]; then
+    gapi remote project-meta "$devel" || fail "could not read $devel meta"
+    [ "$G_404" = 0 ] || fail "could not read $devel meta: not found"
+    scm="$(jout | python3 -I -c 'import json,sys; print(json.load(sys.stdin).get("scmsync") or "")' 2>/dev/null)" \
+      || fail "unparseable $devel meta"
+    if [ -n "$scm" ]; then
+      org="$(printf '%s' "$scm" | sed -E 's#https?://src\.opensuse\.org/##; s#[/?].*##')"
+      repo="$org/$pkg"
+      echo "scmsync:        $scm (git devel project — checking Gitea PRs on $repo)"
+    fi
+  fi
+  if [ -n "$repo" ]; then
+    resp="$(timeout 30 geectl --format json pull-request search --backend gitea --repo "$repo" --state open 2>"$errf")"; grc=$?
     err="$(cat "$errf" 2>/dev/null || true)"
     [ "$grc" = 124 ] && err="geectl timed out after 30s"
-    [ "$grc" = 0 ] || fail "could not query open PRs on $org/$pkg: ${err:-geectl exit $grc}"
+    [ "$grc" = 0 ] || fail "could not query open PRs on $repo: ${err:-geectl exit $grc}"
     # "<author>\t<line>\t<head sha>" per PR; a PR without a number, an author
     # or a head is no list (the head says whether a review is still of it).
     # The search payload carries no URL: the PR lives at
@@ -347,6 +384,7 @@ if [ -n "$devel" ]; then
     # already names.
     prs_by="$(printf '%s' "$resp" | python3 -I -c '
 import re, sys, json
+want = sys.argv[1]
 raw = sys.stdin.read()
 try: d = json.loads(raw)
 except Exception: sys.exit(2)
@@ -367,11 +405,13 @@ for p in d["pull_requests"]:
         sys.exit(2)
     if not isinstance(base, str) or not base:
         sys.exit(2)
+    # a PR to another branch (a Leap one) is not this update in flight
+    if want and re.sub(r"^refs/heads/", "", base).casefold() != want.casefold(): continue
     # one line each: a newline in a title could forge another PR
     title = " ".join(str(p.get("title")).split())
     url = f"https://src.opensuse.org/{org}/{repo}/pulls/{num}"
     print(f"{who}\tPR #{num} -> {base}: {title} ({url}) by {who}\t{head}")
-')" || fail "unparseable PR list for $org/$pkg"
+' "$branch")" || fail "unparseable PR list for $repo"
     # PR titles are foreign-authored; sanitize AFTER the rc-gated capture above
     prs_by="$(sanitize "$prs_by")"
     prs="$(printf '%s\n' "$prs_by" | cut -f2 | grep -v '^$')"
@@ -437,7 +477,7 @@ if [ -n "$foreign_in$foreign_prs" ]; then
        while IFS=$'\t' read -r who line head; do
          [ -n "$who" ] || continue
          num="${line#PR #}" ; num="${num%% *}"
-         items="${items}$org/$pkg#$num $who $head"$'\n'
+         items="${items}$repo#$num $who $head"$'\n'
        done <<< "$foreign_prs"
        # a PR's review counts only at the head it has now
        while read -r item who head; do
@@ -461,8 +501,18 @@ fi
 # PROCEED: an open SR to the target for a new package is in flight too.
 if [ -n "$contrib" ]; then stop_in="$own_in"; stop_prs="$own_prs"; else stop_in="$incoming"; stop_prs="$prs"; fi
 if [ -n "$outgoing$stop_in$stop_prs$sweep_blocking" ]; then
-  first="$(printf '%s\n%s\n%s\n%s\n' "$outgoing" "$stop_in" "$stop_prs" "$sweep_blocking" | grep -m1 .)"
-  echo "VERDICT: STOP - already in flight: $first"
+  all="$(printf '%s\n%s\n%s\n%s\n' "$outgoing" "$stop_in" "$stop_prs" "$sweep_blocking" | grep .)"
+  # Each line ends "by <creator>": yours is updated in place, never filed again.
+  mine="$(printf '%s\n' "$all" | awk -v u="${user:-__none__}" '$NF == u')"
+  if [ -n "$mine" ]; then
+    n="$(printf '%s\n' "$mine" | grep -c '^PR #')"
+    extra="" ; [ "$n" -gt 1 ] && extra=" — $n PRs of yours are open: keep one, close the others"
+    echo "VERDICT: STOP - already in flight: $(printf '%s\n' "$mine" | head -n 1) — yours: update it (a PR: push to its branch; an SR: geectl request refile ... --supersede <id>), never open a second one$extra"
+  elif [ -n "$user" ]; then
+    echo "VERDICT: STOP - already in flight: $(printf '%s\n' "$all" | head -n 1) — not yours: report it, never file beside it"
+  else
+    echo "VERDICT: STOP - already in flight: $(printf '%s\n' "$all" | head -n 1)"
+  fi
   exit 3
 fi
 if [ "$newpkg" = 1 ] && [ -z "$devel" ]; then
