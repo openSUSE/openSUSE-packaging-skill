@@ -182,17 +182,27 @@ co "$work/t-loose" 'home:<you>:branches:devel:example' devel:example "$O/devel:e
 echo "# edited after geectl add" >> "$work/t-loose/foo.spec"
 og "$work/t-loose"
 grep -qF "## tracked: rc=1" <<<"$out" \
-  && grep -qF "RED: foo.spec changed but not staged; geectl commit sends the staged files: geectl add foo.spec, then rerun gate.sh" <<<"$out" \
+  && grep -qF "RED: foo.spec changed but not staged; geectl commit sends the staged files: geectl add foo.spec --live, then rerun gate.sh" <<<"$out" \
   && grep -q "^VERDICT: RED — .*tracked" <<<"$out" && [ ! -e "$SF" ] \
   && pass "a file changed after geectl add: tracked red, nothing stamped" \
   || { fail "unstaged edit: not red"; printf '%s\n' "$out" | sed 's/^/    /'; }
-git -C "$work/t-loose" update-index --assume-unchanged foo.spec
-og "$work/t-loose"
-grep -qF "## tracked: rc=1" <<<"$out" && grep -qF "RED: foo.spec hidden by an index flag" <<<"$out" \
-  && pass "a file hidden by assume-unchanged: tracked red" \
-  || { fail "assume-unchanged: not red"; printf '%s\n' "$out" | sed 's/^/    /'; }
-git -C "$work/t-loose" update-index --no-assume-unchanged foo.spec
+for fl in assume-unchanged skip-worktree; do
+  git -C "$work/t-loose" update-index --$fl foo.spec
+  og "$work/t-loose"
+  grep -qF "## tracked: rc=1" <<<"$out" && grep -qF "RED: foo.spec carries an index flag or an unmerged entry" <<<"$out" \
+    && pass "a file hidden by $fl: tracked red" \
+    || { fail "$fl: not red"; printf '%s\n' "$out" | sed 's/^/    /'; }
+  git -C "$work/t-loose" update-index --no-$fl foo.spec
+done
 git -C "$work/t-loose" add foo.spec
+# a staged file deleted from the working copy: geectl rm, not geectl add
+mv "$work/t-loose/foo.changes" "$work/t-loose.changes"
+og "$work/t-loose"
+grep -qF "## tracked: rc=1" <<<"$out" \
+  && grep -qF "RED: foo.changes changed but not staged; geectl commit sends the staged files: geectl rm foo.changes --live, then rerun gate.sh" <<<"$out" \
+  && pass "a staged file deleted: tracked red, geectl rm --live named" \
+  || { fail "deleted staged file"; printf '%s\n' "$out" | sed 's/^/    /'; }
+mv "$work/t-loose.changes" "$work/t-loose/foo.changes"
 og "$work/t-loose"
 grep -qF "## tracked: rc=0" <<<"$out" && pass "the edit once geectl added: tracked green" \
   || { fail "staged edit: tracked not green"; printf '%s\n' "$out" | sed 's/^/    /'; }
