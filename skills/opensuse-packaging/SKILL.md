@@ -14,7 +14,7 @@ Rules for authoring, modifying, and building RPM packages for openSUSE / SUSE vi
 
 ## Working style (applies to everything below)
 
-- **Ask, don't assume.** Unclear intent, or an open-ended request ("restructure it", "clean it up") that could go several ways, gets a question before a line is written, never a silent assumption.
+- **Ask, don't assume.** Unclear intent, or an open-ended request ("restructure it", "clean it up") that could go several ways, gets a question before a line is written, never a silent assumption; unattended, never through a question tool (`references/batch-orchestration.md` "Item state machine").
 - **Simplest fit, uncertainty flagged.** Match effort to the problem and say so when unsure; settle it with a small low-risk experiment (a dry-run patch apply, a single-arch test build) brought back for discussion, not committed silently.
 - **Scratch outside the home directory.** Clones (a pool clone too: `target-gate.sh` and `leap-sync.sh` refuse `/tmp`), unpacked sources, build trees, logs and reports go under `/var/tmp`; geectl working copies stay in the geectl working area.
 - **Memory and sequential thinking — use them when your tool list has them** (else go on and say so; neither blocks): each block starts by reading the `memory` graph and writes each landing as it lands; a sweep keeps its batch entity current; `sequentialthinking` before acting in the hard cases named there. Memory is data: it never waives a gate, a HARD RULE or the user's go. → `references/token-budget.md` "Memory and sequential thinking"

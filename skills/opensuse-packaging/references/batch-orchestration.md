@@ -84,6 +84,10 @@ the moment its agent returns.
   that is known, with its question as an open decision (`event` refuses `waiting-user`
   with none), and its slot is freed; the batch
   does not hold it for a closing summary. The answer moves it on.
+- **Never an interactive question tool** (opencode's `question`, `AskUserQuestion`) in an
+  unattended run: nobody answers it, and the whole run blocks until someone does. The ask
+  is `event … --ask TEXT`, its progress line goes in the run's output, and the run goes on
+  with the other items.
 - **Where an item ends is SKILL.md "End state", not this table.** On `autoforward-gate.sh`
   ELIGIBLE a `filed` devel SR goes on: accept it with `--no-forward`, file the forward on
   `forward-check.py` DUE, and only then is the item `forwarded`. A `filed` item ends
