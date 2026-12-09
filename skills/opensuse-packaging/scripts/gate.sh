@@ -518,22 +518,29 @@ def tracked(d):
     # geectl commit sends the index, the gates read the working copy: a stamp
     # of one is no verdict on the other, and pr-guard refuses that commit.
     env = dict(os.environ, GIT_NO_REPLACE_OBJECTS="1")
-    diff = subprocess.run(["git", "diff", "--name-only", "--relative", "--", "."], cwd=d,
+    git_ = ["git", "-c", "core.quotepath=off"]
+    diff = subprocess.run(git_ + ["diff", "--name-status", "-z", "--relative", "--", "."], cwd=d,
                           capture_output=True, text=True, env=env)
-    flags = subprocess.run(["git", "ls-files", "-v", "--", "."], cwd=d,
+    flags = subprocess.run(git_ + ["ls-files", "-v", "-z", "--", "."], cwd=d,
                            capture_output=True, text=True, env=env)
     if diff.returncode != 0 or flags.returncode != 0:
         print("UNKNOWN: git diff or git ls-files failed in %s" % d)
         return 1
-    hidden = [ln[2:] for ln in flags.stdout.splitlines() if ln and not ln.startswith("H ")]
+    hidden = [e[2:] for e in flags.stdout.split("\0") if e and not e.startswith("H ")]
     if hidden:
-        print("RED: %s hidden by an index flag (assume-unchanged or skip-worktree):"
-              " clear it, geectl add the file, then rerun gate.sh" % " ".join(hidden))
+        print("RED: %s carries an index flag or an unmerged entry (assume-unchanged,"
+              " skip-worktree, a conflict): clear it, stage the file, then rerun gate.sh"
+              % " ".join(hidden))
         return 1
-    unstaged = diff.stdout.split()
-    if unstaged:
-        print("RED: %s changed but not staged; geectl commit sends the staged files:"
-              " geectl add %s, then rerun gate.sh" % (" ".join(unstaged), " ".join(unstaged)))
+    f = diff.stdout.split("\0")
+    pairs = list(zip(f[0::2], f[1::2]))
+    gone = [n for s, n in pairs if s == "D"]
+    edited = [n for s, n in pairs if s != "D"]
+    if pairs:
+        fix = ["geectl add %s --live" % " ".join(edited)] if edited else []
+        fix += ["geectl rm %s --live" % " ".join(gone)] if gone else []
+        print("RED: %s changed but not staged; geectl commit sends the staged files: %s,"
+              " then rerun gate.sh" % (" ".join(n for _, n in pairs), " and ".join(fix)))
         return 1
     print("OK: %d file(s), the ones git tracks; a change goes by geectl commit" % len(fm))
     return 0

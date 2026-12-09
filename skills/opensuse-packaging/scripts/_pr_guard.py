@@ -5387,11 +5387,24 @@ def gate_commit(run, ctx, cwd):
                     or not checkout_files(co, st.get("files"))
                 ):
                     # geectl commits the index: edits never staged are the usual cause
-                    loose = (git(co, (), "diff", "--name-only", "--relative") or "").split()
+                    out = git(
+                        co,
+                        ("-c", "core.quotepath=off"),
+                        "diff",
+                        "--name-status",
+                        "-z",
+                        "--relative",
+                    )
+                    f = (out or "").split("\0")
+                    loose = [(s, n) for s, n in zip(f[0::2], f[1::2]) if n]
+                    edited = " ".join(n for s, n in loose if s != "D")
+                    gone = " ".join(n for s, n in loose if s == "D")
+                    fix = [f"geectl add {edited} --live"] if edited else []
+                    fix += [f"geectl rm {gone} --live"] if gone else []
                     why = (
-                        f"{' '.join(loose)} changed but not staged (geectl commit sends "
-                        f"the staged files): geectl add {' '.join(loose)}, rerun gate.sh, "
-                        "then commit"
+                        f"{' '.join(n for _, n in loose)} changed but not staged (geectl "
+                        f"commit sends the staged files): {' and '.join(fix)}, rerun "
+                        "gate.sh, then commit"
                         if loose
                         else "no GREEN gate.sh run of this tree"
                     )
