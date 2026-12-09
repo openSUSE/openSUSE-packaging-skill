@@ -282,6 +282,48 @@ case_ scm-pr-no-author 2 "unparseable PR list for example/foo" \
 case_ scm-pr-no-head 2 "unparseable PR list for example/foo" \
   "$SCM && prs \"\$Q_PRS\" '[{\"reference\": \"gitea:example/foo#5\", \"title\": \"Update foo to 1.2\", \"author\": \"tester\", \"status\": \"open\", $TGT}]'"
 
+# A git package in a classic devel project: the scmsync is on the package's
+# meta and names its repo (squid in server:proxy, kept in a repo of its own, got two
+# PRs of ours for one update). Yours is updated, never filed again; someone
+# else's is reported. A scmsync that names no src.opensuse.org repo is no "none".
+PKG_SCM="put \$B/meta-devel:example_foo '{\"name\": \"foo\", \"project\": \"devel:example\", \"persons\": [], \"groups\": [], \"scmsync\": \"https://src.opensuse.org/someone/foo-git#factory\"}'"
+# shellcheck disable=SC2034  # expanded by the case_ mutations, through eval
+Q_PKG_PRS="--backend gitea --repo someone/foo-git --state open"
+PR3="{\"reference\": \"gitea:someone/foo-git#3\", \"title\": \"Update to 1.2\", \"author\": \"tester\", \"status\": \"open\", $SRC, $TGT}"
+PR4="{\"reference\": \"gitea:someone/foo-git#4\", \"title\": \"Update to 1.2\", \"author\": \"tester\", \"status\": \"open\", $SRC, $TGT}"
+case_ pkg-scm-own-prs 3 "VERDICT: STOP - already in flight: PR #3 -> factory: Update to 1.2 (https://src.opensuse.org/someone/foo-git/pulls/3) by tester — yours: update it" \
+  "$PKG_SCM && prs \"\$Q_PKG_PRS\" '[$PR3, $PR4]'"
+grep -qF "2 PRs of yours are open: keep one, close the others" <<<"$LAST" \
+  && pass "pkg-scm-own-prs: the duplicate is named" || fail "pkg-scm-own-prs: $LAST"
+case_ pkg-scm-foreign-pr 3 "by someone-else — not yours: report it, never file beside it" \
+  "$PKG_SCM && prs \"\$Q_PKG_PRS\" '[${PR3//tester/someone-else}]'"
+case_ pkg-scm-no-prs 4 "open PRs:       none" "$PKG_SCM && prs \"\$Q_PKG_PRS\" '[]'"
+case_ pkg-scm-lookup-failed 2 "CHECK FAILED: could not query open PRs on someone/foo-git" "$PKG_SCM"
+case_ pkg-scm-other-host 2 "its scmsync is no src.opensuse.org owner/repo" \
+  "put \$B/meta-devel:example_foo '{\"name\": \"foo\", \"persons\": [], \"groups\": [], \"scmsync\": \"https://github.com/someone/foo\"}'"
+case_ pkg-meta-500 2 "CHECK FAILED: could not read devel:example/foo meta" "echo @500 > \$B/meta-devel:example_foo"
+# Only PRs to the branch the scmsync names are this update: one to a Leap
+# branch is not. The branch may come from ?trackingbranch= with a commit fragment.
+TGT_LEAP="\"target\": {\"repository\": \"someone/foo-git\", \"branch\": \"leap-16.0\", \"commit\": \"$HEAD0\"}"
+PR_LEAP="{\"reference\": \"gitea:someone/foo-git#7\", \"title\": \"Leap fix\", \"author\": \"tester\", \"status\": \"open\", $SRC, $TGT_LEAP}"
+case_ pkg-scm-other-branch 4 "open PRs:       none" "$PKG_SCM && prs \"\$Q_PKG_PRS\" '[$PR_LEAP]'"
+case_ pkg-scm-trackingbranch 3 "PR #3 -> factory: Update to 1.2 (https://src.opensuse.org/someone/foo-git/pulls/3) by tester — yours" \
+  "put \$B/meta-devel:example_foo '{\"name\": \"foo\", \"persons\": [], \"groups\": [], \"scmsync\": \"https://src.opensuse.org/someone/foo-git.git?trackingbranch=factory#$HEAD1\"}' \
+   && prs \"\$Q_PKG_PRS\" '[$PR_LEAP, $PR3]'"
+! grep -qF "PR #7" <<<"$LAST" && pass "pkg-scm-trackingbranch: the Leap PR is not counted" || fail "pkg-scm-trackingbranch: $LAST"
+# An abbreviated commit fragment names no branch, so every PR counts; a
+# refs/heads/ base or a case difference is still the same branch.
+case_ pkg-scm-short-sha 3 "PR #7 -> leap-16.0" \
+  "put \$B/meta-devel:example_foo '{\"name\": \"foo\", \"persons\": [], \"groups\": [], \"scmsync\": \"https://src.opensuse.org/someone/foo-git#ABC1234\"}' \
+   && prs \"\$Q_PKG_PRS\" '[$PR_LEAP]'"
+case_ pkg-scm-refs-base 3 "PR #3 -> refs/heads/Factory" \
+  "$PKG_SCM && prs \"\$Q_PKG_PRS\" '[${PR3//\"branch\": \"factory\"/\"branch\": \"refs/heads/Factory\"}]'"
+# The project's scmsync is read only when the package has none: a project meta
+# that is missing, fails or does not parse is no "not git".
+case_ prj-meta-garbage 2 "CHECK FAILED: unparseable devel:example meta" "put \$B/meta-devel:example_project '<html>'"
+case_ prj-meta-500 2 "CHECK FAILED: could not read devel:example meta" "echo @500 > \$B/meta-devel:example_project"
+case_ prj-meta-404 2 "CHECK FAILED: could not read devel:example meta: not found" "rm \$B/meta-devel:example_project"
+
 # A contributor's open SR or devel PR on a package you maintain is reviewed
 # before your update: INCOMING (5), each item annotated from its review stamp,
 # a BLOCK one too, as it still waits. Your own request in flight still STOPs
@@ -308,7 +350,7 @@ SR_2ACT='{"id": 2000013, "creator": "someone-else", "state": {"name": "new", "wh
 CONTRIB='inq "$SR_C"' 
 case_ incoming-only 5 "VERDICT: INCOMING" "$MAINT && $CONTRIB" 1.2
 grep -qF "sr#2000010 by someone-else: not reviewed" <<<"$LAST" && pass "incoming-only: the item and its creator" || fail "incoming-only: $LAST"
-case_ own-and-incoming 3 "VERDICT: STOP - already in flight: SR 2000011 [new] devel:other/foo -> devel:example by tester" \
+case_ own-and-incoming 3 "VERDICT: STOP - already in flight: SR 2000011 [new] devel:other/foo -> devel:example by tester — yours: update it" \
   "$MAINT && inq \"\$SR_C, \$SR_OWN\""
 grep -qF "sr#2000010 by someone-else: not reviewed" <<<"$LAST" && pass "own-and-incoming: the contributor's SR is listed" || fail "own-and-incoming: $LAST"
 PR_C="$SCM && put \$B/raw-example%_ObsPrj%_maintainership.json '{\"foo\": [\"tester\"]}' \
@@ -348,10 +390,11 @@ case_ own-pr-and-incoming 3 "VERDICT: STOP - already in flight: PR #6 -> factory
 case_ maintainer-deep-json 2 "CHECK FAILED: could not tell whether you maintain devel:example/foo" \
   "$SCM && printf '%*s' 100000 '' | tr ' ' '[' > \$B/raw-example%_ObsPrj%_maintainership.json \
    && prs \"\$Q_PRS\" '[{\"reference\": \"gitea:example/foo#5\", \"title\": \"Update foo\", \"author\": \"someone-else\", \"status\": \"open\", $SRC, $TGT}]'"
-case_ maintainer-empty-answer 2 "CHECK FAILED: could not tell whether you maintain devel:example/foo" \
+# The Gitea leg reads the package meta first, so an empty or failed one stops there.
+case_ maintainer-empty-answer 2 "CHECK FAILED: unparseable devel:example/foo meta" \
   "$CONTRIB && : > \$B/meta-devel:example_foo"
 case_ incoming-no-creator 2 "unparseable SR collection (incoming)" "$MAINT && inq \"\$SR_NOCREATOR\""
-case_ check-failed-wins 2 "CHECK FAILED: could not tell whether you maintain devel:example/foo" \
+case_ check-failed-wins 2 "CHECK FAILED: could not read devel:example/foo meta" \
   "inq \"\$SR_C, \$SR_OWN\" && echo @500 > \$B/meta-devel:example_foo"
 XENV=(GEECTL_OBS_USERNAME=)
 case_ incoming-owner-unknown 2 "CHECK FAILED: could not tell whose requests are open" "$MAINT && $CONTRIB"

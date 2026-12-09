@@ -40,6 +40,7 @@
    - **Incoming** = someone's `home:…:branches/<pkg> -> <devel>` SR (e.g. a `home:<maintainer>:branches…/python-uv -> devel:languages:python` "cleanup" SR) or devel PR. Even if the devel spec doesn't *yet* show the new version, an accepted/open incoming SR means it's already handled — but on a package you maintain a contributor's open one is exit 5 INCOMING: run `agents/incoming-review.md` on it, act by its verdict (`references/incoming-review.md` "The flow"), then re-run preflight before packaging.
    - **Outgoing** = the `<devel> -> openSUSE:Factory` SR that actually delivers the update to Factory.
    - **Sweep** = open submit SRs on the package, any source/target (`geectl request search --package <pkg> --state new --state review --type submit`); report hits the anchored reads miss. `preflight.sh` runs it last.
+   - **Git package** = a `scmsync` on the devel package's own `_meta` (a git package in a classic devel project) or on the devel project's: its update in flight is an open PR on that repo (`geectl pull-request search --backend gitea --repo <owner>/<repo> --state open`). Yours: update it, never open a second (squid's devel repo got two PRs carrying one update); someone else's: report it.
 
 **Decision matrix:**
 
