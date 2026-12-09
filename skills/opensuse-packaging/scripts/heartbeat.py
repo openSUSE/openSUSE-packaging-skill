@@ -24,7 +24,8 @@ which the server needs ("session is in another project" otherwise).
 
 list prints every automation: id, name, trigger, status, last outcome, and
 the target session's state: busy (the session or one of its sub-agent
-sessions runs a turn), idle, or FORM (a question form waits for an answer:
+sessions, down to three levels, runs a turn), idle, unknown (a lookup of its
+sub-agent sessions failed), or FORM (a question form waits for an answer:
 a heartbeat queues behind it and cannot unblock it; answer it through the
 API). delete removes one; there is no edit, so a change is a new create and
 a delete of the old one.
@@ -40,6 +41,7 @@ import json
 import re
 import subprocess
 import sys
+import urllib.parse
 
 SERVER = "http://127.0.0.1:4096"
 DEFAULT_CONTAINER = "opensuse-packaging-work-agent"
@@ -87,15 +89,15 @@ def api(container, method, path, body=None):
         )
     except (OSError, subprocess.SubprocessError) as e:
         raise Fail(2, f"cannot run podman: {e}") from None
-    out = r.stdout.strip()
-    m = re.search(r"^HTTP (\d{3})\b.*$", out, re.M)
+    # opencode api prints the body on stdout and "HTTP <code> ..." on stderr.
+    text = r.stdout.strip()
+    m = re.search(r"^HTTP (\d{3})\b", r.stderr or "", re.M)
     status = int(m.group(1)) if m else (200 if r.returncode == 0 else None)
-    text = out[: m.start()].strip() if m else out
     if status is None:
         raise Fail(
             2,
             f"no answer from the server in {container}: "
-            f"{(r.stderr or out).strip()[:300]}",
+            f"{(r.stderr or text).strip()[:300]}",
         )
     if status >= 400:
         if status == 403 or re.search(
@@ -118,7 +120,27 @@ def busy(s):
     return bool(t.get("busy")) and t.get("busy", 0) > t.get("idle", 0)
 
 
+SID = re.compile(r"ses_[A-Za-z0-9]+")
+DEPTH = 3  # the image's experimental.subagent_depth
+
+
+def children(container, sid):
+    """The ids of a session's child sessions, every page."""
+    out, cursor = [], None
+    while True:
+        q = f"/api/session?parentID={sid}&limit=200"
+        if cursor:
+            q += "&cursor=" + urllib.parse.quote(str(cursor), safe="")
+        d = api(container, "GET", q)
+        out += [k for k in d.get("data") or [] if SID.fullmatch(str(k.get("id")))]
+        cursor = (d.get("cursor") or {}).get("next")
+        if not cursor or not d.get("data"):
+            return out
+
+
 def state_of(container, sid, forms):
+    """FORM, busy (the session or a descendant to DEPTH runs a turn), idle,
+    gone, or unknown when a lookup of its sub-agent sessions failed."""
     if any(f.get("sessionID") == sid for f in forms):
         return "FORM"
     try:
@@ -127,10 +149,18 @@ def state_of(container, sid, forms):
         return "gone"
     if busy(s):
         return "busy"
-    kids = (
-        api(container, "GET", f"/api/session?parentID={sid}&limit=50").get("data") or []
-    )
-    return "busy" if any(busy(k) for k in kids) else "idle"
+    level = [sid]
+    try:
+        for _ in range(DEPTH):
+            kids = [k for p in level for k in children(container, p)]
+            if any(busy(k) for k in kids):
+                return "busy"
+            level = [k["id"] for k in kids]
+            if not level:
+                break
+    except Fail:
+        return "unknown"
+    return "idle"
 
 
 def cmd_create(a):
@@ -163,10 +193,19 @@ def cmd_create(a):
 
 def cmd_list(a):
     auts = api(a.container, "GET", "/api/experimental/automation").get("data") or []
-    forms = api(a.container, "GET", "/api/form").get("data") or []
+    # Forms are listed per directory: one query for each automation's directory.
+    forms, seen = [], set()
+    for x in auts:
+        d = x.get("directory")
+        if d and d not in seen:
+            seen.add(d)
+            q = "/api/form?location[directory]=" + urllib.parse.quote(d, safe="/")
+            forms += api(a.container, "GET", q).get("data") or []
     rows = []
     for x in auts:
         to = ((x.get("action") or {}).get("to") or {}).get("session")
+        if to is not None and not SID.fullmatch(str(to)):
+            to = None
         rows.append(
             {
                 "id": x.get("id"),
