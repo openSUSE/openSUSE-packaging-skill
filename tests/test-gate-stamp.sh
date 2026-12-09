@@ -43,7 +43,7 @@ PY
 }
 REV=$(printf -- '--%s' review)
 ( cd "$work/t-st" && g add foo.changes foo.spec && g commit -qm co ) || fail "git in the working copy"
-echo "- one more bullet" >> "$work/t-st/foo.changes"
+echo "- one more bullet" >> "$work/t-st/foo.changes"; git -C "$work/t-st" add foo.changes
 
 # --build-log is checked against the tree: gate.sh's Python, read out of it, runs
 # here without the OBS services the full gate needs.
@@ -176,6 +176,26 @@ grep -q "^VERDICT: RED" <<<"$out" && [ ! -e "$SF" ] && pass "a red gate run dele
   || { fail "red run and the stamp"; printf '%s\n' "$out" | tail -3 | sed 's/^/    /'; }
 grep -qF "## tracked: rc=0" <<<"$out" && pass "a checkout whose files git tracks: tracked green" \
   || { fail "tracked checkout: tracked not green"; printf '%s\n' "$out" | sed 's/^/    /'; }
+# geectl commit sends the index: a spec edited after geectl add is not what the
+# commit sends, so the gate is red there and stamps nothing (pr-guard refuses the commit).
+co "$work/t-loose" 'home:<you>:branches:devel:example' devel:example "$O/devel:example/foo"
+echo "# edited after geectl add" >> "$work/t-loose/foo.spec"
+og "$work/t-loose"
+grep -qF "## tracked: rc=1" <<<"$out" \
+  && grep -qF "RED: foo.spec changed but not staged; geectl commit sends the staged files: geectl add foo.spec, then rerun gate.sh" <<<"$out" \
+  && grep -q "^VERDICT: RED — .*tracked" <<<"$out" && [ ! -e "$SF" ] \
+  && pass "a file changed after geectl add: tracked red, nothing stamped" \
+  || { fail "unstaged edit: not red"; printf '%s\n' "$out" | sed 's/^/    /'; }
+git -C "$work/t-loose" update-index --assume-unchanged foo.spec
+og "$work/t-loose"
+grep -qF "## tracked: rc=1" <<<"$out" && grep -qF "RED: foo.spec hidden by an index flag" <<<"$out" \
+  && pass "a file hidden by assume-unchanged: tracked red" \
+  || { fail "assume-unchanged: not red"; printf '%s\n' "$out" | sed 's/^/    /'; }
+git -C "$work/t-loose" update-index --no-assume-unchanged foo.spec
+git -C "$work/t-loose" add foo.spec
+og "$work/t-loose"
+grep -qF "## tracked: rc=0" <<<"$out" && pass "the edit once geectl added: tracked green" \
+  || { fail "staged edit: tracked not green"; printf '%s\n' "$out" | sed 's/^/    /'; }
 # A GREEN run writes the stamp its GREEN line names: that needs the real OBS
 # services, so only where they are installed.
 if [ -x /usr/lib/obs/service/source_validator ] && [ -x /usr/lib/obs/service/download_files ]; then
@@ -183,6 +203,7 @@ if [ -x /usr/lib/obs/service/source_validator ] && [ -x /usr/lib/obs/service/dow
   printf 'Name:           foo\nVersion:        1.0\nRelease:        0\nSummary:        t\nLicense:        MIT\n%%description\nt\n%%files\n%%changelog\n' \
     > "$work/t-green/foo.spec"
   sed -i '4s/^- Update to 1.0$/- Build with the system zlib/' "$work/t-green/foo.changes"
+  git -C "$work/t-green" add foo.changes foo.spec
   out="$(OBS=$O HOME="$work/home" PATH="$work/scbin:$work/obin:$PATH" SC_MODE=same bash "$GATE" "$work/t-green" 2>&1)"
   t12=$(sed -n 's/^VERDICT: GREEN — all gates passed for tree \([0-9a-f]\{12\}\)[ ,].*/\1/p' <<<"$out")
   [ -n "$t12" ] && python3 -I -c 'import json,sys; d=json.load(open(sys.argv[1])); sys.exit(not (d["verdict"]=="GREEN" and d["tree"].startswith(sys.argv[2]) and set(d["files"])=={"foo.changes","foo.spec"}))' "$SF" "$t12" \
@@ -228,6 +249,7 @@ if [ -x /usr/lib/obs/service/source_validator ] && [ -x /usr/lib/obs/service/dow
   cp "$O/devel:example/qux/qux.changes" "$work/t-ne/"
   printf 'Name:           qux\nVersion:        1.0\nRelease:        0\nSummary:        t\nLicense:        MIT\n%%description\nt\n%%files\n%%changelog\n' \
     > "$work/t-ne/qux.spec"
+  git -C "$work/t-ne" add qux.changes qux.spec
   SQ="$GS/qux/home:<you>:branches:devel:example.json"
   out="$(OBS=$O HOME="$work/home" PATH="$work/scbin:$work/obin:$PATH" SC_MODE=same bash "$GATE" "$work/t-ne" --no-entry "a comment-only cleanup" 2>&1)"
   grep -q "^VERDICT: GREEN — .*no new .changes entry: a comment-only cleanup" <<<"$out" \

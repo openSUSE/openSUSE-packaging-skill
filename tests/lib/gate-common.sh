@@ -293,5 +293,6 @@ co() { # <dir> <own project> <link project or -> <base file dir>: a geectl worki
   else printf '{"project": "%s", "package": "foo", "target": {"project": "%s", "package": "foo"}}\n' "$2" "$3" > "$O/link-target/$(printf '%s_foo' "$2" | tr -c 'A-Za-z0-9' '_').json"; fi
   { e "Thu Oct 22" "Update to 1.0"; cat "$4/foo.changes"; } > "$1/foo.changes"
   sed 's/^Version: .*/Version: 1.0/' "$4/foo.spec" > "$1/foo.spec"
+  git -C "$1" add foo.changes foo.spec   # geectl add: geectl commit sends the index
 }
 og() { out="$(GEECTL_OBS_USERNAME=jpackager OBS=$O HOME="$work/home" PATH="$work/obin:$PATH" bash "$GATE" "$@" 2>&1)"; }
