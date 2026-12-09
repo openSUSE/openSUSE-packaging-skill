@@ -150,3 +150,41 @@ zed updating→waiting-user: sr#1403999 open on zed; decision d2: review it firs
 
 No line for a step inside an agent's run; no recap of earlier lines. A question for the
 user is its own line, with the decision id the answer names.
+
+## Heartbeat
+
+A scheduled batch session goes quiet when nothing wakes it: its sub-agents
+return while it is idle, or its last turn ended before the work did. A
+heartbeat is an automation that prompts that session every 15 minutes with a
+fixed checklist — process the user's queued messages, collect the
+hand-backs, sweep `batch-status.py open`, re-check the blocked items — and
+takes one line back (`HEARTBEAT <batch> <in flight> <blocked> <what moved>`,
+or `QUEUE-EMPTY <batch>` when nothing is left). The user creates it on the
+host with `scripts/heartbeat.py`; an agent never creates, changes or deletes
+an automation, and never changes the server's configuration: it hands the
+user the command (`references/script-usage.md` "Batch runs"). `--mode
+finish` retires a session: no new items, `DONE <batch>` when the open ones
+settle, expiring after 24 hours. The batch ends with `heartbeat.py delete`.
+
+- **A prompt reaches an idle session, and the agent does only what it says.**
+  "Carry on" alone gets a reply and a stop; the checklist spells out every
+  step, the HEARTBEAT line included.
+- **A session is alive while it or one of its sub-agent sessions runs a
+  turn.** An orchestrator is idle while its package agents work;
+  `heartbeat.py list` reads both before it calls one idle.
+- **A heartbeat's reply lives only in the server's database.** Watch the
+  durable state instead: the batch's status files (`batch-status.py open`)
+  and the ids as they land.
+- **A heartbeat cannot answer a question form.** A form holds its session,
+  and the heartbeat's prompt queues behind it; `heartbeat.py list` names
+  every waiting form (`FORM`), and only the user, or the host on the user's
+  behalf, answers it (`/api/session/<id>/form/<form>/reply`). So an unattended
+  run never opens one (the item state machine above): a decision is an
+  `--ask`, and the run goes on.
+- **Automations live on the container's volume**: they survive a restart and
+  resume the batch after it. There is no edit; a change is a new create and a
+  delete of the old one.
+
+The other scheduled checks (the update batch itself, request status, bugs,
+Leap, a watched project) ship as examples in the skill repository's
+`contrib/container/automations/`, off until the user creates them.
