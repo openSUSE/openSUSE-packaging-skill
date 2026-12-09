@@ -23,6 +23,42 @@ stay exactly as their owners state them. Briefing each child is `references/toke
 - **Nothing waits for a wave.** Run every child in the background and take each as it
   returns. One item's fix loop holds only its own slot; the other items go on.
 
+## Each scheduled run
+
+A scheduled run opens its own batch, but earlier batches may still hold open items.
+
+1. **Sweep first, before its own find.** `batch-status.py open --workdir DIR` lists every
+   open item of every batch. For each: `gating` with no live agent → run `gate.sh
+   --obs-build` now and record what it says; a `STALE` agent → check on it: re-dispatch
+   only once it is confirmed gone (the run or session that started it has ended, or its
+   result is final), and record that result first; `waiting-user` → re-surface its
+   decision; anything else idle → re-dispatch it, or report why it cannot move.
+   A `filed` item → check its SR or PR:
+   - still open, on `autoforward-gate.sh` ELIGIBLE → accept and forward it as "Item state
+     machine" says, then `forwarded`; waiting for another maintainer → it stays `filed`;
+   - accepted or forwarded by the devel maintainer → `forwarded` if Factory has it or a
+     Factory request is filed (yours only on `forward-check.py` DUE), else `landed`;
+   - declined or superseded → `fixing`.
+2. **Then the find, skipping what is open.** An item open in an earlier batch, `filed`
+   included, is never added to the new one — `event` refuses it (exit 2) and names that
+   batch — and every later event of it goes to that original batch. A new upstream
+   version of such an item goes back to `queued` there.
+
+A corrupt status file stops every new item (`event` exit 3, whatever the batch): report it
+at once.
+
+## Build watches in `gating`
+
+- **Only a verdict ends a watch.** A watch that returns no verdict — empty, `None`, an
+  unclear payload, a deadline — is never a reason to wait: the orchestrator runs `gate.sh
+  --obs-build` itself and acts on its exit code. Its exit 4 (still building) re-arms one
+  bounded `geectl build verdict` watch; nothing else stops the watch.
+- **Never pause a watch** ("unchanged across N watches") without either a verdict or a
+  re-armed bounded watch in its place.
+- **A bound, not a wait.** A judged repo/arch still building or scheduled 6 h after the
+  commit is a blocker: record it with `--blocker`, report it, and let the next run's sweep
+  re-run the gate.
+
 ## Item state machine
 
 Each item (one package, or one contributor request) is its own state machine and moves
@@ -36,7 +72,8 @@ the moment its agent returns.
 | `reviewing` | a review the orchestrator started (`REVIEW-PENDING`, or the re-review after a fix) | `ready-to-file`, `fixing`, `blocked` |
 | `fixing` | a fix round after a BLOCK or a red gate | `reviewing`, `gating`, `blocked` |
 | `ready-to-file` | gate GREEN and review PASS recorded for the tree | `filed`, `waiting-user` |
-| `filed` | devel SR or PR filed | `forwarded`; ends here only while it waits for a maintainer other than you |
+| `filed` | devel SR or PR filed | `forwarded`, `landed`, `fixing` (declined or superseded); stays here while it waits for a maintainer other than you |
+| `landed` | devel SR accepted by its maintainer, no Factory request yet and none yours to file | — |
 | `forwarded` | Factory SR filed (SKILL.md "End state") | — |
 | `blocked` | a stop the batch cannot fix: the review cap reached, a coordinated submission, a persistent guard refusal | — |
 | `waiting-user` | a decision only the user makes (an accept, a decline, a pool PR route) | any phase, on the answer |
@@ -44,13 +81,15 @@ the moment its agent returns.
 - **The review cap is the playbook's**, never this file's: `agents/update-build.md` step
   9 hands back after a third BLOCK, and the item becomes `blocked` with that review.
 - **Ask per item, at once.** An item that needs the user goes to `waiting-user` the moment
-  that is known, with its question as an open decision, and its slot is freed; the batch
+  that is known, with its question as an open decision (`event` refuses `waiting-user`
+  with none), and its slot is freed; the batch
   does not hold it for a closing summary. The answer moves it on.
 - **Where an item ends is SKILL.md "End state", not this table.** On `autoforward-gate.sh`
   ELIGIBLE a `filed` devel SR goes on: accept it with `--no-forward`, file the forward on
   `forward-check.py` DUE, and only then is the item `forwarded`. A `filed` item ends
-  for this batch only when the gate says not eligible and the SR waits for its maintainer;
-  `forwarded` and `blocked` end it too. The batch is done when every item ends or waits
+  for this batch only when the gate says not eligible and the SR waits for its maintainer,
+  yet stays open for `batch-status.py open`: later runs sweep it and never re-add it.
+  `landed`, `forwarded` and `blocked` end it. The batch is done when every item ends or waits
   for the user.
 
 ## Status as data
@@ -87,6 +126,9 @@ puts reports) it keeps, per batch:
   recorded review decide, as for memory.
 - `batch-status.py show` prints a verdict line and one row per item; `--json` the
   document. The batch's final report is that table plus the ids.
+- **`STALE`** in `show` or `open`: an item claims an agent but has had no event for
+  `--stale-hours` (default 6). That alone is not proof the agent returned: check on it,
+  and re-dispatch only once it is confirmed gone.
 
 ## Progress lines
 

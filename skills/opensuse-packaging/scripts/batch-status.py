@@ -12,22 +12,32 @@ state (references/batch-orchestration.md "Status as data"):
 The JSON and the table are rewritten whole (temp file + rename) under a lock
 on <batch>.lock, so a reader never sees half a file and parallel writers lose
 nothing. Each item is one state machine: queued, updating, gating, reviewing,
-fixing, ready-to-file, filed, forwarded, blocked, waiting-user.
+fixing, ready-to-file, filed, landed, forwarded, blocked, waiting-user.
 
   batch-status.py event --workdir DIR --batch ID --item ITEM --phase PHASE --event TEXT
                   [--package PKG] [--agent NAME | --no-agent] [--next TEXT]
                   [--blocker TEXT | --no-blocker] [--ask TEXT | --resolve DECISION]
-  batch-status.py show --workdir DIR --batch ID [--json]
+  batch-status.py show --workdir DIR --batch ID [--stale-hours H] [--json]
+  batch-status.py open --workdir DIR [--stale-hours H] [--json]
 
 event prints the item's progress line, `<item> <old>→<new>: <event>`, for
 the orchestrator's chat output. An item starts with an event in phase queued;
 an event for an unknown item in any other phase is refused, so a typo never
-starts a second item. --agent names the agent now running for the item (it is
-listed in flight until an event with another agent or --no-agent). --ask files
+starts a second item, and a new item that is open in another batch of the
+work directory is refused, naming that batch: its events go there. --agent
+names the agent now running for the item (it is listed in flight until an
+event with another agent or --no-agent). --ask files
 a question for the user, which sets the phase to waiting-user and prints the
 decision's id; --resolve DECISION records this event's text as the answer.
-show prints a verdict line, one row per item, the open decisions and the
-agents in flight; --json prints the document.
+Phase waiting-user needs an open decision of the item, from --ask on this or
+an earlier event. show prints a verdict line, one row per item, the open
+decisions and the agents in flight; --json prints the document. open lists the
+open items (any phase but landed, forwarded and blocked) of every batch in the
+work directory, oldest batch first, with the open decision's ask; --json as a
+list. Both mark an agent STALE when its item has had no event for
+--stale-hours (default 6), which alone does not prove the agent returned.
+A new item is checked against the other batches under the work directory's
+status/.new.lock, so two batches cannot start the same item at once.
 
 Input is checked before anything is written: a bad name, phase, or text with
 control characters, or over 300 characters, is exit 2. A failed lookup is
@@ -36,8 +46,9 @@ exit 3, show of a batch with no file is exit 3, and an unknown item or
 decision is exit 1; none of them writes anything.
 
 Exit: 0 done · 1 no such item or decision, or a decision answered already ·
-2 usage or bad input · 3 status file missing (show), unreadable, corrupt or
-of another schema version
+2 usage or bad input, a new item open in another batch, or waiting-user with
+no open decision · 3 status file missing (show), unreadable, corrupt or of
+another schema version
 """
 
 import argparse
@@ -60,16 +71,23 @@ PHASES = (
     "fixing",
     "ready-to-file",
     "filed",
+    "landed",
     "forwarded",
     "blocked",
     "waiting-user",
 )
+OPEN_END = ("landed", "forwarded", "blocked")
 NAME = re.compile(r"[A-Za-z0-9][A-Za-z0-9._+:@#-]{0,127}")
 TEXT_MAX = 300
+STALE_HOURS = 6.0
 
 
 class Refused(Exception):
     """Exit 1: no such item or decision, or one answered already."""
+
+
+class BadInput(Exception):
+    """Exit 2: the event contradicts the batch state."""
 
 
 class BadFile(Exception):
@@ -103,6 +121,46 @@ def safe(value):
     if value is None:
         return None
     return "".join(" " if bad_char(c) else c for c in str(value))
+
+
+def hours(value):
+    try:
+        h = float(value)
+    except ValueError:
+        h = 0
+    if not 0 < h < float("inf"):
+        raise argparse.ArgumentTypeError(f"not a positive number of hours: {value!r}")
+    return h
+
+
+def stale(item, limit):
+    """An agent claimed with no event for `limit` hours; an unreadable time counts."""
+    if not item.get("agent"):
+        return False
+    try:
+        t = datetime.datetime.strptime(
+            item.get("event_time") or "", "%Y-%m-%dT%H:%M:%SZ"
+        ).replace(tzinfo=datetime.UTC)
+    except ValueError:
+        return True
+    return datetime.datetime.now(datetime.UTC) - t > datetime.timedelta(hours=limit)
+
+
+def batches(workdir):
+    """(batch, doc) of every status file under workdir, by batch id."""
+    d = os.path.join(workdir, "status")
+    try:
+        names = sorted(os.listdir(d))
+    except FileNotFoundError:
+        return []
+    except OSError as e:
+        raise BadFile(f"{d}: unreadable: {e}") from None
+    out = []
+    for fn in names:
+        b = fn[: -len(".json")]
+        if fn.endswith(".json") and NAME.fullmatch(b):
+            out.append((b, load(os.path.join(d, fn), b, missing_ok=False)))
+    return out
 
 
 def workdir(value):
@@ -222,7 +280,7 @@ def progress(item_id, old, new, why):
 
 
 def cmd_event(a, p):
-    with locked(p["lock"]):
+    with locked(p["lock"]), contextlib.ExitStack() as new_item:
         doc = load(p["json"], a.batch, missing_ok=True)
         t = now()
         item = next((i for i in doc["items"] if i["id"] == a.item), None)
@@ -231,6 +289,18 @@ def cmd_event(a, p):
                 raise Refused(
                     f"no item {a.item!r} in batch {a.batch!r}; an item starts queued"
                 )
+            # Held to the write, so another batch cannot add the item meanwhile.
+            new_item.enter_context(
+                locked(os.path.join(a.workdir, "status", ".new.lock"))
+            )
+            for b, other in batches(a.workdir):
+                if b != a.batch and any(
+                    i["id"] == a.item and i["phase"] not in OPEN_END
+                    for i in other["items"]
+                ):
+                    raise BadInput(
+                        f"item {a.item!r} is open in batch {b!r}; record its events there"
+                    )
             item = {
                 "id": a.item,
                 "package": a.package or a.item,
@@ -275,6 +345,13 @@ def cmd_event(a, p):
             )
             phase = "waiting-user"
             why = f"{a.event}; decision d{n}: {a.ask}"
+        elif phase == "waiting-user" and not any(
+            d.get("item") == a.item and d.get("answer") is None
+            for d in doc["decisions"]
+        ):
+            raise BadInput(
+                f"item {a.item!r} has no open decision; waiting-user needs --ask"
+            )
         item["phase"] = phase
         if a.agent or a.no_agent:
             item["agent"] = a.agent
@@ -306,7 +383,7 @@ def cmd_event(a, p):
         if a.no_blocker:
             record["blocker"] = None
         replace(p["json"], json.dumps(doc, indent=1, ensure_ascii=False) + "\n")
-        replace(p["md"], render(doc, markdown=True))
+        replace(p["md"], render(doc, STALE_HOURS, markdown=True))
         fd = os.open(p["events"], os.O_WRONLY | os.O_APPEND | os.O_CREAT, 0o600)
         with os.fdopen(fd, "a", encoding="utf-8") as fh:
             fh.write(json.dumps(record, ensure_ascii=False) + "\n")
@@ -323,17 +400,20 @@ def md(value):
     return value.replace("\\", "\\\\").replace("|", "\\|").replace("<", "&lt;")
 
 
-def render(doc, markdown=False):
+def render(doc, limit, markdown=False):
     counts = {p: 0 for p in PHASES}
     for item in doc["items"]:
         counts[item["phase"]] += 1
     n = len(doc["items"])
+    stale_ids = {i["id"] for i in doc["items"] if stale(i, limit)}
     open_d = [d for d in doc["decisions"] if d.get("answer") is None]
     phases = ", ".join(f"{c} {p}" for p, c in counts.items() if c)
     lines = [
         f"BATCH {cell(doc['batch'], 60)} updated {cell(doc['updated'], 20)}: "
         f"{n} item{'s' if n != 1 else ''}{' (' + phases + ')' if phases else ''}; "
-        f"{len(doc['in_flight'])} in flight; {len(open_d)} open decision"
+        f"{len(doc['in_flight'])} in flight"
+        f"{f' ({len(stale_ids)} STALE)' if stale_ids else ''}; "
+        f"{len(open_d)} open decision"
         f"{'s' if len(open_d) != 1 else ''}"
     ]
     cols = (("ITEM", 28), ("PHASE", 13), ("AGENT", 20), ("LAST EVENT", 44))
@@ -342,7 +422,10 @@ def render(doc, markdown=False):
     for item in doc["items"]:
         t = (item.get("event_time") or "")[11:16]
         event = f"{t} {safe(item.get('event')) or '-'}" if t else item.get("event")
-        row = (item["id"], item["phase"], item.get("agent"), event)
+        agent = item.get("agent")
+        if item["id"] in stale_ids:
+            agent = f"STALE {safe(agent)}"
+        row = (item["id"], item["phase"], agent, event)
         rows.append(row + (item.get("next"), item.get("blocker")))
     if markdown:
         lines[0] = f"# {lines[0]}\n"
@@ -368,6 +451,7 @@ def render(doc, markdown=False):
         lines.append(
             f"IN-FLIGHT {cell(f.get('agent'), 40)} [{cell(f.get('item'), 40)}] since "
             f"{cell(f.get('since'), 20)}"
+            + (" STALE" if f.get("item") in stale_ids else "")
         )
     if markdown:
         lines[tail:] = [md(x) for x in lines[tail:]]
@@ -380,7 +464,56 @@ def cmd_show(a, p):
     if a.json:
         print(json.dumps(doc, indent=1, ensure_ascii=True))
     else:
-        sys.stdout.write(render(doc))
+        sys.stdout.write(render(doc, a.stale_hours))
+
+
+def cmd_open(a):
+    rows = []
+    for b, doc in batches(a.workdir):
+        for i in doc["items"]:
+            if i["phase"] in OPEN_END:
+                continue
+            ask = next(
+                (
+                    d
+                    for d in doc["decisions"]
+                    if d.get("item") == i["id"] and d.get("answer") is None
+                ),
+                None,
+            )
+            rows.append(
+                {
+                    "batch": b,
+                    "item": i["id"],
+                    "package": i.get("package"),
+                    "phase": i["phase"],
+                    "agent": i.get("agent"),
+                    "stale": stale(i, a.stale_hours),
+                    "event": i.get("event"),
+                    "event_time": i.get("event_time"),
+                    "next": i.get("next"),
+                    "blocker": i.get("blocker"),
+                    "decision": ask and ask["id"],
+                    "ask": ask and ask.get("ask"),
+                }
+            )
+    if a.json:
+        print(json.dumps(rows, indent=1, ensure_ascii=True))
+        return
+    n_b = len({r["batch"] for r in rows})
+    n_s = sum(r["stale"] for r in rows)
+    print(
+        f"OPEN {len(rows)} item{'s' if len(rows) != 1 else ''} in {n_b} "
+        f"batch{'es' if n_b != 1 else ''}; {n_s} STALE"
+    )
+    cols = (("BATCH", 24), ("ITEM", 28), ("PHASE", 13), ("AGENT", 24))
+    cols += (("LAST EVENT", 20), ("BLOCKER / ASK", 60))
+    print(" ".join(f"{h:<{w}}" for h, w in cols).rstrip())
+    for r in rows:
+        agent = f"STALE {safe(r['agent'])}" if r["stale"] else r["agent"]
+        why = f"{r['decision']}: {safe(r['ask'])}" if r["decision"] else r["blocker"]
+        row = (r["batch"], r["item"], r["phase"], agent, r["event_time"], why)
+        print(" ".join(f"{cell(v, w):<{w}}" for v, (_, w) in zip(row, cols)).rstrip())
 
 
 def parser():
@@ -414,18 +547,29 @@ def parser():
     g.add_argument("--ask", type=text)
     g.add_argument("--resolve", type=name)
     p = cmd("show")
+    p.add_argument("--stale-hours", type=hours, default=STALE_HOURS)
+    p.add_argument("--json", action="store_true")
+    p = sub.add_parser("open", allow_abbrev=False)
+    p.add_argument("--workdir", required=True, type=workdir)
+    p.add_argument("--stale-hours", type=hours, default=STALE_HOURS)
     p.add_argument("--json", action="store_true")
     return ap
 
 
 def main(argv=None):
     a = parser().parse_args(argv)
-    p = paths(a.workdir, a.batch)
     try:
-        (cmd_event if a.cmd == "event" else cmd_show)(a, p)
+        if a.cmd == "open":
+            cmd_open(a)
+        else:
+            run = cmd_event if a.cmd == "event" else cmd_show
+            run(a, paths(a.workdir, a.batch))
     except Refused as e:
         print(f"batch-status.py: {e}", file=sys.stderr)
         return 1
+    except BadInput as e:
+        print(f"batch-status.py: {e}", file=sys.stderr)
+        return 2
     except BadFile as e:
         print(f"batch-status.py: {e}", file=sys.stderr)
         return 3

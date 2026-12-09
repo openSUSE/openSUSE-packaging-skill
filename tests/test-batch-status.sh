@@ -211,4 +211,86 @@ python3 -I -c 'import re, sys; r=sys.argv[1]; sys.exit(not ("a\\\\\\|b &lt;scrip
 modes=$(stat -c %a "$F" "$M" "$E" | sort -u | paste -sd,)
 [ "$modes" = 600 ] && pass "json, md and events.jsonl are 0600" || fail "modes: $modes"
 
+# 22. open lists the open items of every batch; an empty work directory is none.
+O="$W/o"; mkdir -p "$O"; A=update-20261209T03; A2=update-20261209T06
+FA="$O/status/$A.json"; FA2="$O/status/$A2.json"
+evo() { local b=$1; shift; run event --workdir "$O" --batch "$b" "$@"; }
+run open --workdir "$O"; rc=$?
+[ $rc -eq 0 ] && head -1 "$out" | grep -q '^OPEN 0 items in 0 batches' && pass "open, no status dir: exit 0, none" \
+  || fail "open empty: rc=$rc $(cat "$out" "$err")"
+evo $A --item foo --phase queued --event q; evo $A --item foo --phase gating --agent ob-foo --event "rev 3, build pending"
+evo $A --item bar --phase queued --event q; evo $A --item bar --phase filed --event "sr#1"
+evo $A --item baz --phase queued --event q; evo $A --item baz --phase fixing --event "sr#2 open" --ask "accept sr#2 first?"
+evo $A --item qux --phase queued --event q; evo $A --item qux --phase blocked --event "review cap"
+run open --workdir "$O"; rc=$?
+[ $rc -eq 0 ] && head -1 "$out" | grep -q '^OPEN 3 items in 1 batch;' && grep -qE "^$A +foo +gating +ob-foo " "$out" \
+  && grep -qE "^$A +bar +filed " "$out" && grep -qE "^$A +baz +waiting-user .*d1: accept sr#2 first\?" "$out" \
+  && ! grep -q ' qux ' "$out" && pass "open: open items with agent and ask, filed included, blocked left out" || fail "open: rc=$rc $(cat "$out" "$err")"
+run open --workdir "$O" --json
+python3 -I -c '
+import json, sys
+r = json.load(open(sys.argv[1]))
+want = {"batch", "item", "phase", "agent", "stale", "event_time", "blocker", "ask"}
+sys.exit(not ([x["item"] for x in r] == ["foo", "bar", "baz"] and all(want <= x.keys() for x in r)
+              and r[0]["agent"] == "ob-foo" and r[0]["stale"] is False and r[2]["ask"] == "accept sr#2 first?"))' "$out" \
+  && pass "open --json: one object per open item" || fail "open --json: $(cat "$out" "$err")"
+
+# 23. a new item open in another batch is refused, naming that batch; an ended one is not.
+evo $A2 --item foo --phase queued --event "mirror"; rc=$?
+[ $rc -eq 2 ] && grep -qF "$A" "$err" && [ ! -e "$FA2" ] \
+  && pass "new item open in an earlier batch: exit 2, names $A, nothing written" || fail "dedupe: rc=$rc err=$(cat "$err")"
+evo $A2 --item bar --phase queued --event "mirror"; rc=$?
+[ $rc -eq 2 ] && grep -qF "$A" "$err" && [ ! -e "$FA2" ] \
+  && pass "new item filed in an earlier batch: exit 2, nothing written" || fail "filed re-add: rc=$rc err=$(cat "$err")"
+evo $A2 --item qux --phase queued --event "1.3.0"; rc=$?
+[ $rc -eq 0 ] && pass "an item blocked in an earlier batch may start again" || fail "blocked re-add: rc=$rc err=$(cat "$err")"
+evo $A --item bar --phase landed --event "sr#1 accepted by the devel maintainer"; r1=$?
+evo $A2 --item bar --phase queued --event "1.4.0"; r2=$?
+[ "$r1$r2" = 00 ] && pass "filed→landed ends the item: a new batch may add it" || fail "landed: rc=$r1$r2 err=$(cat "$err")"
+P="$W/p"; mkdir -p "$P"
+got=
+for r in 1 2 3; do
+  for n in $(seq 1 24); do "$BS" event --workdir "$P" --batch "b-$n" --item "same-$r" --phase queued --event q >/dev/null 2>&1 & done
+  wait
+  got="$got$(python3 -I -c 'import glob, json, sys; print(sum(any(i["id"] == sys.argv[2] for i in json.load(open(f))["items"]) for f in glob.glob(sys.argv[1] + "/status/*.json")))' "$P" "same-$r")"
+done
+[ "$got" = 111 ] && pass "24 batches adding one item at once, 3 rounds: exactly one gets it each time" \
+  || fail "parallel new item: batches holding it per round: $got"
+
+# 24. waiting-user needs an open decision: an --ask now or an unanswered one before.
+cp "$FA" "$W/before"
+evo $A --item foo --phase waiting-user --event "unclear"; rc=$?
+[ $rc -eq 2 ] && cmp -s "$FA" "$W/before" && pass "waiting-user without an ask: exit 2, nothing written" \
+  || fail "waiting-user no ask: rc=$rc"
+evo $A --item baz --phase waiting-user --event "still asked"; rc=$?
+[ $rc -eq 0 ] && pass "waiting-user with an open decision: allowed" || fail "waiting-user open ask: rc=$rc err=$(cat "$err")"
+cp "$FA" "$W/before"
+evo $A --item baz --phase waiting-user --event "user: yes" --resolve d1; rc=$?
+[ $rc -eq 2 ] && cmp -s "$FA" "$W/before" && pass "waiting-user resolving its last decision: exit 2, nothing written" \
+  || fail "waiting-user resolve: rc=$rc"
+
+# 25. an agent with no event past --stale-hours is STALE in show and open.
+run show --workdir "$O" --batch $A
+grep -q STALE "$out" && fail "a fresh agent shown STALE" || pass "a fresh agent is not STALE"
+python3 -I -c 'import json,sys; d=json.load(open(sys.argv[1])); d["items"][0]["event_time"]="2020-01-01T00:00:00Z"; json.dump(d, open(sys.argv[1],"w"))' "$FA"
+run show --workdir "$O" --batch $A; rc=$?
+[ $rc -eq 0 ] && head -1 "$out" | grep -q '1 in flight (1 STALE)' && grep -qE '^foo +gating +STALE ob-foo ' "$out" \
+  && grep -qE '^IN-FLIGHT ob-foo \[foo\] since .* STALE$' "$out" \
+  && pass "show: STALE agent in the verdict, row and IN-FLIGHT line" || fail "show stale: rc=$rc $(cat "$out")"
+run open --workdir "$O"
+grep -qE "^$A +foo +gating +STALE ob-foo " "$out" && head -1 "$out" | grep -q '; 1 STALE' \
+  && pass "open: STALE agent marked" || fail "open stale: $(cat "$out")"
+run show --workdir "$O" --batch $A --stale-hours 1000000
+grep -q STALE "$out" && fail "--stale-hours not honoured" || pass "--stale-hours raises the threshold"
+python3 -I -c 'import json,sys; d=json.load(open(sys.argv[1])); d["items"][0]["event_time"]="yesterday"; json.dump(d, open(sys.argv[1],"w"))' "$FA"
+run show --workdir "$O" --batch $A --stale-hours 1000000
+grep -qE '^foo +gating +STALE ob-foo ' "$out" && pass "an unreadable event_time counts as STALE" || fail "unreadable time: $(cat "$out")"
+run open --workdir "$O" --stale-hours 0; r1=$?; run show --workdir "$O" --batch $A --stale-hours x; r2=$?
+[ "$r1$r2" = 22 ] && pass "--stale-hours 0 or not a number: exit 2" || fail "--stale-hours bad: rc=$r1$r2"
+
+# 26. open on a corrupt status file is exit 3, never a shorter list.
+printf '{' > "$O/status/update-20261209T09.json"
+run open --workdir "$O"; rc=$?
+[ $rc -eq 3 ] && [ ! -s "$out" ] && pass "open, a corrupt file: exit 3" || fail "open corrupt: rc=$rc"
+
 [ $fails -eq 0 ] && { echo "ALL PASS"; exit 0; } || { echo "$fails FAILED"; exit 1; }
