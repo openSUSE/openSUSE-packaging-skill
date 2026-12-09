@@ -179,6 +179,8 @@ for f in "$skill"/agents/*.md; do
 	name=$(sed -n '2,/^---$/s/^name: //p' "$f")
 	jq -e --arg n "$name" 'any(.[]; .id == $n and .mode == "subagent")' "$scratch/agents.json" >/dev/null ||
 		fail "$f is not registered as the sub-agent $name"
+	jq -e --arg n "$name" '.[] | select(.id == $n) | [.permissions[] | select(.action == "question")] | last | .effect == "deny"' \
+		"$scratch/agents.json" >/dev/null || fail "the sub-agent $name may call the question tool"
 done
 # Both config files are in effect: a deny of the harness's, and each of those
 # that keep a command away from the server, its password and its logins.

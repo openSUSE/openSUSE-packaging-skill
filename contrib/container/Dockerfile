@@ -76,12 +76,14 @@ RUN sed -i '/^  "experimental": {/d' /etc/opencode/opencode.jsonc \
     && python3 -c 'import json, re, sys; d = json.loads(re.sub(r"(?m)^[ \t]*//.*$", "", open(sys.argv[1]).read())); sys.exit("experimental" in d and "opencode.jsonc still sets experimental")' /etc/opencode/opencode.jsonc
 
 # opencode drops an agent file whose frontmatter it cannot read, and the playbooks
-# carry another harness's: each gets a wrapper that points at it.
+# carry another harness's: each gets a wrapper that points at it. A sub-agent
+# hands back instead of asking: a question it asked would hold its parent's run.
 RUN set -eu; skill=/etc/opencode/skills/opensuse-packaging; mkdir /etc/opencode/agent; \
     for f in "$skill"/agents/*.md; do \
         name=$(sed -n '2,/^---$/s/^name: //p' "$f"); \
         { echo ---; sed -n '2,/^---$/{/^description: /p}' "$f"; echo "mode: subagent"; \
-          grep -q '^tools:.*Edit' "$f" || printf 'permission:\n  edit: deny\n'; \
+          printf 'permission:\n  question: deny\n'; \
+          grep -q '^tools:.*Edit' "$f" || printf '  edit: deny\n'; \
           echo ---; \
           echo "Read $f in full, then follow it exactly."; \
           echo "The skill root, the base of every scripts/ and references/ path in it, is $skill."; \

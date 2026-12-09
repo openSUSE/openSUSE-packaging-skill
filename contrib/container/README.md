@@ -288,7 +288,10 @@ by hand. opencode reads the whole
 job's find agent starts a package agent, which starts its review agent one level deeper
 again. An automation is an agent prompt the
 server runs on a schedule, unattended, with the container's stored logins, and what its
-prompt asks for is what it will try. The container's guard and deny rules refuse the
+prompt asks for is what it will try. The image denies the `question` tool to every
+sub-agent; the primary agent keeps it for interactive use, so an automation's own session
+stays off it only by `CONTAINER.md`'s rule: a question there holds the session until
+someone answers it through the API. The container's guard and deny rules refuse the
 ordinary command forms of accepting, declining, merging and filing that need your go;
 they catch mistakes and are no containment against a prompt that sets out to get around
 them: the container is. Pause and resume each one
