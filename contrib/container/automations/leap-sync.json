@@ -1,0 +1,15 @@
+{
+  "directory": "<DIR>",
+  "name": "Leap sync check",
+  "trigger": {
+    "type": "cron",
+    "cron": "0 7 * * *"
+  },
+  "action": {
+    "type": "prompt",
+    "prompt": "Daily Leap check for the user. 1) Status of every package of the Leap sync list (memory entity leap-sync-list): Factory version, version on each Leap 16.x pool branch (/etc/opencode/skills/opensuse-packaging/scripts/leap-status.sh), each open pool PR of mine with /etc/opencode/skills/opensuse-packaging/scripts/sr-status.py --pr pool/<pkg>#<n> (the OBS build at the PR's head is the verdict), reviewer comments since my last action, anything merged or closed since the last check. 2) Sync the eligible ones: for every package whose Leap branch is behind Factory, has no open current PR of mine and can be backported, run the skill's Leap flow exactly: leap-sync.sh, target-gate.sh --remote, the adversarial review PASS recorded for that tree by a changes-review agent, then pool-pr.sh to open or update the PR. Skip, with the reason, what cannot be backported (toolchain missing in Backports, not in Leap) and what an earlier run already recorded as blocked unless its blocker is gone. Never merge a src.opensuse.org PR, never approve or comment on anyone else's item, never push a pool PR head outside pool-pr.sh. If nothing changed and nothing is eligible, say so in one line. Otherwise finish with the table: package, Factory to Leap versions, PR per branch, gate and review verdict, build state at head, next step and who it waits on.",
+    "to": {
+      "session": "<SESSION>"
+    }
+  }
+}

@@ -1,0 +1,15 @@
+{
+  "directory": "<DIR>",
+  "name": "merge-request status check",
+  "trigger": {
+    "type": "every",
+    "every": "3 hours"
+  },
+  "action": {
+    "type": "prompt",
+    "prompt": "Check the status of the user's submit requests and pull requests: run /etc/opencode/skills/opensuse-packaging/scripts/sr-status.py --summary and /etc/opencode/skills/opensuse-packaging/scripts/my-requests.sh, plus incoming-requests.py for items needing the user personally. Report: counts by state x target, each decline with what was filed since, others' comments since last action, any NEW incoming reviews, and any requests that changed state since the last check. Keep it concise; do not file, accept, comment, or build anything.",
+    "to": {
+      "session": "<SESSION>"
+    }
+  }
+}

@@ -27,7 +27,9 @@ You run in the openSUSE packaging container. What differs from a workstation:
   (`reports/status/<batch-id>.json`, `.md`, `.events.jsonl`), where the user
   reads it on the host. It never calls the `question` tool: nobody answers, and
   the session blocks until someone does. A decision for the user is an
-  `event … --ask`, reported in the run's output, and the run goes on.
+  `event … --ask`, reported in the run's output, and the run goes on. A
+  **HEARTBEAT** prompt (an automation the user set up) is a checklist: do every
+  step it names, in order, and reply with its one line.
 - **Memory and sequential thinking are configured here**: the `memory` and
   `sequentialthinking` MCP servers. The memory graph lives in this instance's
   memory volume (`~/.local/share/mcp-memory`): it survives a restart and an

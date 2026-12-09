@@ -1,0 +1,15 @@
+{
+  "directory": "<DIR>",
+  "name": "project check",
+  "trigger": {
+    "type": "cron",
+    "cron": "0 9 * * *"
+  },
+  "action": {
+    "type": "prompt",
+    "prompt": "Daily check and upkeep of the project you watch (<PROJECT>; list its packages with geectl first). Read the memory graph for the pins and holds first. No questions back unless a HARD RULE of the skill needs my go.\n\n1. Check. For each package: the packaged version; the latest upstream release verified by date against the forge or registry API (never a web search); whether it is pinned to what the main application vendors (the lockstep pins recorded in the memory graph); the build state on every repository and architecture the project enables, with the first error lines of the log for anything failed, unresolvable or broken.\n\n2. Act, on your own, inside <PROJECT>:\n- A new release of the project's main application: update it and move every lockstep package to exactly what that release vendors (read the pins from the release's own lockfiles and manifests), as one coordinated set, in dependency order; a pinned package never moves on its own and never past what the release vendors.\n- A package that is not pinned and has a newer upstream release: update it.\n- A red build: find the cause from the log and fix it (a missing dependency, a patch that no longer applies, a toolchain change); if the cause is outside the project (a dependency broken in Factory, a worker problem), say so and leave it.\nEvery change goes through the skill's pipeline as it defines it for a home project: preflight, the update, the spec and changelog rules (build from source, no prebuilt binaries, security claims verified from the diff), gate.sh GREEN, an independent changes-review PASS recorded for that tree, then the commit to the home project and a watch of the OBS build with bounded geectl build verdict / build wait-for-results calls (--deadline-secs) until it settles; a red build after your commit is yours to fix in the same run.\n\n3. Limits. Anything that leaves <PROJECT> (a submit request or PR to a devel project or Factory) follows the skill's submission rules: devel first, gate GREEN and review PASS recorded, forward only where autoforward-gate.sh allows; never accept, decline, merge or comment on anyone else's item. A change that drops or adds a bundled component, changes a licence, or cannot be built from source stops and waits for me with the facts.\n\nReport: at the top, what you changed today (package, version bump, revision, build result) or 'nothing changed, all green' in one line; then the table: package, packaged version, latest upstream with date, verdict (CURRENT, UPDATED, PINNED with the reason, BLOCKED with the cause), build state. Record each landed revision and what you verified in the memory graph as it lands.",
+    "to": {
+      "session": "<SESSION>"
+    }
+  }
+}

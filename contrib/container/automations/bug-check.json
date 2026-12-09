@@ -1,0 +1,15 @@
+{
+  "directory": "<DIR>",
+  "name": "bug check",
+  "trigger": {
+    "type": "cron",
+    "cron": "0 8 * * *"
+  },
+  "action": {
+    "type": "prompt",
+    "prompt": "Daily bug check for the user, through the bugzilla MCP tools as the skill's bug triage section prescribes; exactly one tool call per message, never a batch. 1) Every open bug assigned to me, security (VUL) bugs first: what changed since the last check (new bugs, new comments, state or whiteboard changes), read against the memory graph; verify where each fix stands today with geectl reads of the package's current state in devel, Factory and the maintained products, not from memory. 2) For each bug say: status, whether it is eligible for the hand-back to the security team (the skill's Block 3 hand-back, proven by bug-guard: the fix is in every affected maintained codestream and the changelog names the bug), and whether it is actionable by me now. 3) Proceed where eligible: a bug that needs a package fix goes through the skill's normal pipeline (update or backport, gate GREEN, changes-review PASS recorded, submit through devel, forward where autoforward-gate.sh allows); a bug whose hand-back bug-guard proves is handed back as the skill defines, with the terse comment it prescribes. Nothing else is written to Bugzilla: no other comment, no state change, no reassignment, and NEVER resolve a security bug; list any other write you would make and why, for my approval. Never touch bugs or requests of other people. If nothing changed, say so in one line. Otherwise report one table, security first: bug, package, state, what changed, where the fix stands, hand-back eligible (yes/no and why), action taken or next step and who it waits on; record what you verified in the memory graph.",
+    "to": {
+      "session": "<SESSION>"
+    }
+  }
+}

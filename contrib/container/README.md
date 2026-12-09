@@ -350,6 +350,23 @@ podman exec opensuse-packaging-work-agent /etc/opencode/skills/opensuse-packagin
 Over the API the same file is `GET /api/fs/read/reports/status/<batch-id>.json` with
 `location[directory]=<workdir>`; that query form was not tried: verify.
 
+**A heartbeat and the example automations.** A scheduled batch session goes quiet when
+nothing wakes it. The skill's `scripts/heartbeat.py`, run on the host, gives it a heartbeat:
+an automation that prompts it every 15 minutes with a fixed checklist (collect the
+sub-agents' results, sweep the open items, re-check the blocked ones) and takes one line
+back; `heartbeat.py list` shows every automation and whether its session is busy, idle or
+waiting on a question form, which only you can answer (`/api/session/<id>/form/<form>/reply`).
+The scheduled checks themselves — the update batch, request status, bugs, Leap, a watched
+project — are examples in `automations/` next to this file: the image creates none, and
+`automations/README.md` says how to create one. All of them need `"automations": true`
+under `experimental` in the instance's `opencode.json`, which `up` adds unless the file sets
+it. The skill's `references/batch-orchestration.md` "Heartbeat" has the rules.
+
+```
+heartbeat.py --container opensuse-packaging-work-agent create --session <id> --mode drain
+heartbeat.py --container opensuse-packaging-work-agent list
+```
+
 **curl** reads the password from a file of yours, so it is in no command line, URL or
 environment. Make the file once, outside the work directory and outside
 `~/.config/skill-container/`, which the container mounts:
