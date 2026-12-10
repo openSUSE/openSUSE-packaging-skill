@@ -12,9 +12,9 @@ ADD skill.tar /src/
 # image. An unknown arch, a missing tarball or a mismatch stops the build. A
 # version bump changes all three ARGs and the two tarballs together.
 FROM opensuse/tumbleweed:latest AS geectl
-ARG GEECTL_VERSION=0.3.3
-ARG GEECTL_SHA256_X86_64=5028f9b2d8d23c0186dcf8550d1dd4cdef9b3f9587cc637588bc854fdc5ba8db
-ARG GEECTL_SHA256_AARCH64=4ecd92dbc7f0dfeab8ae0245a97ad6412230bcec2a9553b8b2d965f0b391993e
+ARG GEECTL_VERSION=0.3.6
+ARG GEECTL_SHA256_X86_64=4e733057985fd826bbb6cc6254e0201a0f6dc833f65f563e0cee187a2eb47f38
+ARG GEECTL_SHA256_AARCH64=983f9efa7489d13e258f81c748cb51b96d578fff2df0112143a982f1ce29bcf0
 RUN zypper -n in --no-recommends tar gzip \
     && zypper clean -a
 # A glob: a build for one arch needs only that arch's tarball.

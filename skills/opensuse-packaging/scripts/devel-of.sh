@@ -6,10 +6,11 @@
 # Distinguishes "package absent" from "package present but no devel project set"
 # (a missing package and a package with no devel project both read as no
 # devel project, so a package-meta probe decides which). For openSUSE:Factory
-# a package whose meta names no devel project is looked up in Factory's git
-# index, pkgs/_meta/devel_packages in openSUSE/Factory on src.opensuse.org:
-# the meta's devel field is null when the devel package is git-backed, and
-# Factory takes no change_devel request for such a package.
+# a package whose meta names no devel project is read with `geectl remote
+# devel-project`, which falls back to Factory's git index,
+# pkgs/_meta/devel_packages in openSUSE/Factory on src.opensuse.org: the meta's
+# devel field is null when the devel package is git-backed, and Factory takes
+# no change_devel request for such a package.
 #   exit 0  present, prints "<devel-project>/<pkg>"
 #   exit 3  NOT in <target> (404 on the meta), under any spelling — new package
 #   exit 6  NOT in <target> by this name, but it has the package under another
@@ -34,7 +35,7 @@
 #
 # Usage: devel-of.sh [--find] <package> [target-project]   (target default: openSUSE:Factory)
 # A batch caller sets DEVEL_OF_CACHE to a directory: the target's package list
-# and Factory's git index are then read once per run.
+# is then read once per run.
 set -uo pipefail
 case "${1:-}" in
   -h|--help) awk 'NR>1 { if (!/^#/) exit; print }' "$0"; exit 0;;
@@ -104,28 +105,29 @@ if [ -n "$devel" ]; then
   exit 0
 fi
 # A git-backed devel package leaves the Factory meta's devel field null:
-# Factory names its devel project only in the git index.
+# geectl's devel-project read falls back to Factory's git index for it.
 if [ "$target" = openSUSE:Factory ]; then
-  cached="${DEVEL_OF_CACHE:+$DEVEL_OF_CACHE/devel_packages}"
-  [ -z "$cached" ] || { exec 8> "$cached.lock" && flock 8; } || cached=""
-  if [ -n "$cached" ] && [ -f "$cached" ]; then
-    index="$(cat "$cached")"
-  elif ! index="$(geectl gitea raw-file openSUSE Factory pkgs/_meta/devel_packages --format text 2>"${TMPDIR:-/tmp}/devel-of.$$.err")"; then
-    echo "ERROR: cannot read openSUSE:Factory's devel_packages index: $(head -n 1 "${TMPDIR:-/tmp}/devel-of.$$.err")" >&2
-    rm -f "${TMPDIR:-/tmp}/devel-of.$$.err"
+  errf="$(mktemp)" || exit 5
+  if ! rec="$(geectl remote devel-project "$pkg" --target-project "$target" --format json 2>"$errf")"; then
+    echo "ERROR: cannot read $target's devel project for $pkg: $(head -n 1 "$errf")" >&2
+    rm -f "$errf"
     exit 5
-  elif ! awk 'NF == 2 { found = 1; exit } END { exit !found }' <<<"$index"; then
-    # an empty or garbled index would read every package as unlisted
-    echo "ERROR: openSUSE:Factory's devel_packages index lists no package" >&2
-    exit 5
-  elif [ -n "$cached" ]; then
-    # a writer killed mid-write must not leave a truncated index behind
-    printf '%s\n' "$index" > "$cached.$$" && mv -f "$cached.$$" "$cached"
   fi
-  rm -f "${TMPDIR:-/tmp}/devel-of.$$.err"
-  indexed="$(awk -v p="$pkg" 'NF == 2 && $1 == p { print $2; exit }' <<<"$index")"
+  rm -f "$errf"
+  if ! indexed="$(python3 -I -c '
+import sys, json
+try:
+    rec = json.load(sys.stdin)
+except json.JSONDecodeError as e:
+    sys.stderr.write(f"ERROR: unparseable devel-project answer: {e}\n"); sys.exit(2)
+if rec.get("devel_project"):
+    print(rec["devel_project"] + "/" + (rec.get("devel_package") or sys.argv[1]))
+' "$pkg" <<<"$rec" 2>&1)"; then
+    echo "ERROR: cannot read $target's devel project for $pkg: $indexed" >&2
+    exit 5
+  fi
   if [ -n "$indexed" ]; then
-    echo "$indexed/$pkg"
+    echo "$indexed"
     exit 0
   fi
 fi

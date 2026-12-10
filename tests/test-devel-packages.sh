@@ -21,12 +21,6 @@ cat > "$work/bin/geectl" <<'EOF'
 _a=(); _f=""; while [ $# -gt 0 ]; do case $1 in --format) [ -z "$_f" ] || { echo "error: the argument '--format <FORMAT>' cannot be used multiple times" >&2; exit 2; }; _f=$2; [ "$2" = json ] || _a+=("$1" "$2"); shift 2 ;; *) _a+=("$1"); shift ;; esac; done
 [ -n "$_f" ] || { echo "fake geectl: no --format: ${_a[*]}" >&2; exit 99; }
 set -- "${_a[@]}"
-# Factory's git index of devel projects: $FIX/devel_packages.
-if [ "$1 $2 $3 $4 $5" = "gitea raw-file openSUSE Factory pkgs/_meta/devel_packages" ]; then
-  [ -f "$FIX/devel_packages" ] || { echo '{"error":{"code":"not_found","context":"404 Not Found"}}' >&2; exit 3; }
-  [ "$(cat "$FIX/devel_packages")" = @ERR ] && { echo "Server returned an error: HTTP Error 500" >&2; exit 1; }
-  cat "$FIX/devel_packages"; exit 0
-fi
 [ "$1" = remote ] && [ "$2" = search-packages ] && [ "$3" = --devel-project ] && [ -n "$4" ] \
   || { echo "fake geectl: unexpected $*" >&2; exit 99; }
 prj="$4"
@@ -38,15 +32,14 @@ cat "$f"
 EOF
 chmod +x "$work/bin/geectl"
 export PATH="$work/bin:$PATH"
-printf '%s' '{"term":null,"exact":false,"packages":[{"name":"libpqxx","project":"openSUSE:Factory","title":"","description":""},{"name":"pgadmin4","project":"openSUSE:Factory","title":"","description":""}]}' > "$FIX/server:database:postgresql"
-printf '%s' '{"term":null,"exact":false,"packages":[{"name":"ctemplate","project":"openSUSE:Factory","title":"","description":""}]}' > "$FIX/server:database"
-printf '%s' '{"term":null,"exact":false,"packages":[]}' > "$FIX/devel:empty"
+printf '%s' '{"devel_project":"server:database:postgresql","exact":false,"packages":[{"description":"","name":"libpqxx","project":"openSUSE:Factory","title":""},{"description":"","name":"pgadmin4","project":"openSUSE:Factory","title":""}],"term":null}' > "$FIX/server:database:postgresql"
+printf '%s' '{"devel_project":"server:database","exact":false,"packages":[{"description":"","name":"ctemplate","project":"openSUSE:Factory","title":""}],"term":null}' > "$FIX/server:database"
+printf '%s' '{"devel_project":"devel:empty","exact":false,"packages":[],"term":null}' > "$FIX/devel:empty"
 printf '%s' '@ERR {"error":{"code":"bad_request","context":"400 bad request"}}' > "$FIX/odd"
 printf '%s' 'not json' > "$FIX/broken"
-# The index lists libpqxx again, and hwdata, which the search misses: a git-backed
-# devel package has no devel project in Factory's meta.
-printf '000product\nlibpqxx server:database:postgresql\nhwdata devel:openSUSE:Factory\nctemplate server:database\n' > "$FIX/devel_packages"
-printf '%s' '{"term":null,"exact":false,"packages":[]}' > "$FIX/devel:openSUSE:Factory"
+# As geectl 0.3.6: a git-backed devel package (no devel project in Factory's
+# meta) comes from Factory's git index, with no title or description.
+printf '%s' '{"devel_project":"devel:openSUSE:Factory","exact":false,"packages":[{"description":null,"name":"hwdata","project":"openSUSE:Factory","title":null}],"term":null}' > "$FIX/devel:openSUSE:Factory"
 
 out="$(bash "$SCRIPT" server:database:postgresql)"; rc=$?
 [ "$rc" = 0 ] && [ "$out" = $'libpqxx server:database:postgresql\npgadmin4 server:database:postgresql' ] \
@@ -60,13 +53,6 @@ out="$(bash "$SCRIPT" devel:empty 2>&1)"; rc=$?
 out="$(bash "$SCRIPT" devel:openSUSE:Factory)"; rc=$?
 [ "$rc" = 0 ] && [ "$out" = 'hwdata devel:openSUSE:Factory' ] \
   && pass "a package only Factory's git index names is listed" || fail "index only: rc=$rc out=$out"
-cp "$FIX/devel_packages" "$work/dp"; echo @ERR > "$FIX/devel_packages"
-bash "$SCRIPT" server:database:postgresql >/dev/null 2>&1; rc=$?
-[ "$rc" = 5 ] && pass "an unread git index: exit 5, never a partial list" || fail "unread index: rc=$rc"
-: > "$FIX/devel_packages"
-bash "$SCRIPT" server:database:postgresql >/dev/null 2>&1; rc=$?
-[ "$rc" = 5 ] && pass "an empty git index: exit 5" || fail "empty index: rc=$rc"
-mv "$work/dp" "$FIX/devel_packages"
 bash "$SCRIPT" no:fixture >/dev/null 2>&1; rc=$?
 [ "$rc" = 5 ] && pass "a failed search: exit 5, not none" || fail "failed search: rc=$rc"
 bash "$SCRIPT" odd >/dev/null 2>&1; rc=$?

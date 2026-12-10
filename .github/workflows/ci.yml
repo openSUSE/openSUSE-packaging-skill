@@ -20,7 +20,7 @@ concurrency:
 env:
   # check-geectl.py runs against the released CLI from crates.io.
   # Bump the version to re-validate against a newer geectl.
-  GEECTL_VERSION: "0.3.3"
+  GEECTL_VERSION: "0.3.6"
   RUST_TOOLCHAIN: "1.99.1"
 
 # Per Python version, `suites-*` runs the script suites split into shards

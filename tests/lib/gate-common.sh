@@ -189,6 +189,7 @@ chmod +x "$work/scbin/spec-cleaner"
 O="$work/obs"
 mk_obs() {
 mkdir -p "$work/obin"
+export FAKE_DEVEL_PROJECT="$HERE/lib/fake-devel-project.py"
 cat > "$work/obin/geectl" <<'EOF'
 #!/bin/bash
 [ -n "${GEO_LOG:-}" ] && printf '%s\n' "$*" >> "$GEO_LOG"
@@ -226,6 +227,17 @@ case "$1" in
           printf '{"name": "%s", "title": "", "description": "", "persons": [], "groups": [], "repositories": []}\n' "$3"
         fi
         exit 0 ;;
+      devel-project)
+        # As geectl 0.3.6: the meta's devel, else Factory's git index
+        # ($OBS/devel_packages; $OBS/fail-devel-packages fails its read).
+        [ "$4 $5" = "--target-project openSUSE:Factory" ] || { echo "fake geectl: unexpected remote $*" >&2; exit 99; }
+        m=$(mktemp); i=$OBS/devel_packages
+        GEO_LOG= "$0" remote package-meta openSUSE:Factory "$3" --format json > "$m" 2>/dev/null; rc=$?
+        [ "$rc" = 3 ] && rm -f "$m"
+        [ "$rc" = 0 ] || [ "$rc" = 3 ] || echo @ERR > "$m"
+        [ -e "$OBS/fail-devel-packages" ] && i=$OBS/fail-devel-packages && echo @ERR > "$i"
+        python3 -I "$FAKE_DEVEL_PROJECT" "$3" "$m" "$i"; rc=$?
+        rm -f "$m"; exit "$rc" ;;
       list-packages)
         [ -d "$OBS/$3" ] || { echo '{"error":{"code":"not_found","context":"no such thing"}}' >&2; exit 3; }
         python3 -I -c 'import json, os, sys; print(json.dumps({"project": sys.argv[1], "packages": sorted(d for d in os.listdir(sys.argv[2]) if os.path.isdir(os.path.join(sys.argv[2], d)))}))' "$3" "$OBS/$3"
@@ -252,12 +264,6 @@ PYEOF
       whois)
         echo '{"login": "jpackager", "email": "jane@example.com", "realname": "Jane Packager", "state": "confirmed"}'; exit 0 ;;
     esac ;;
-  gitea)
-    # Factory's git index of devel projects, $OBS/devel_packages.
-    if [ "$2 $3 $4 $5" = "raw-file openSUSE Factory pkgs/_meta/devel_packages" ] && [ -f "$OBS/devel_packages" ]; then
-      [ -e "$OBS/fail-devel-packages" ] && { echo "geectl: src.opensuse.org returned 500" >&2; exit 1; }
-      cat "$OBS/devel_packages"; exit 0
-    fi ;;
 esac
 # A 404 renders by --format: JSON by default, plain text with --format text.
 case "$*" in
