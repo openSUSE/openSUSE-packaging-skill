@@ -312,6 +312,15 @@ v7wc fedcba9876543210fedcba9876543210 node_modules.obscpio
 grep -qF "## changelog-validate: rc=24" <<<"$out" \
   && pass "working copy of the target: a target that moved since the checkout is no base" \
   || { fail "working copy of the target, target moved"; printf '%s\n' "$out" | sed 's/^/    /'; }
+# geectl commit and update rewrite the first commit to the new revision: a tree with
+# no spec or .changes edit since is the committed change itself, never its base.
+cp -a "$work/v7wc" "$work/v7wc-done" && ( cd "$work/v7wc-done" && g commit -qam x && g reset -q --soft HEAD^ \
+  && g commit -q --amend -m "geectl base 4 0123456789abcdef0123456789abcdef" ) || fail "could not build the committed working-copy fixture"
+out="$(VALIDATE_ERR="$(verr "$NM")" VALIDATE_BASE_V7=1 TARGET_SPEC=1 TARGET_PRJ=devel:example TARGET_SRCMD5=0123456789abcdef0123456789abcdef \
+  TARGET_EXTRA=node_modules.obscpio FACTORY="$work/factory" PATH="$work/bin:$PATH" bash "$GATE" "$work/v7wc-done" 2>&1)"
+grep -qF "## changelog-validate: rc=24" <<<"$out" \
+  && pass "working copy of the target: a committed tree with nothing pending is no base" \
+  || { fail "working copy of the target, committed tree"; printf '%s\n' "$out" | sed 's/^/    /'; }
 
 echo "---"; [ "$fails" = 0 ] && echo "all gate checks passed" || echo "$fails FAILED"
 exit $((fails > 0))

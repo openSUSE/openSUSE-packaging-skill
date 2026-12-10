@@ -25,7 +25,8 @@
 #                finding (EntrySequence) validate makes in an older entry, or a file-level or
 #                end-of-file one a run over the target's files (read from OBS;
 #                for a working copy of the target itself, only while OBS still
-#                holds the revision it was checked out at)
+#                holds the revision it was checked out at and a .spec or .changes
+#                differs from it; a finding committed before further edits is excused)
 #                has too, is printed as pre-existing, not judged; so is an
 #                .obscpio/.obsinfo FilesReferencedInSpec that run has for the previous Version's
 #                file name (an obs_scm bump renames the archive)
@@ -2909,7 +2910,9 @@ if [ -e "${changes[0]}" ]; then
       if [ "${target%%/*}" != "$oown" ]; then
         bargs=(target "${target%%/*}" "$pkg"); [[ $target == */* ]] && bargs[2]=${target#*/}
       fi
-    elif [ -n "$own" ] && [ "$tprj" = "$own" ] && [ "$backend" != git ] && [ -n "${root:-}" ]; then
+    elif [ -n "$own" ] && [ "$tprj" = "$own" ] && [ "$backend" != git ] && [ -n "${root:-}" ] \
+        && ! git diff --quiet "$root" -- '*.spec' '*.changes'; then
+      # geectl commit and update move the root: with no edit since, the tree is the committed change
       bargs=(own "$own" "$tpkg" "$root")
     fi
     if [ ${#bargs[@]} -gt 0 ] && py validatebase "$log/validate-base" "${bargs[@]}" 2>> "$log/changelog-validate-base.txt"; then
