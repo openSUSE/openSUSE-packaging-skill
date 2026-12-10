@@ -559,11 +559,11 @@ DP="\$B/raw-openSUSE%Factory%pkgs%_meta%devel_packages"
 case_ devel-in-index 4 "devel project:  devel:example" \
   ": > \$B/no-develproject && printf 'foo devel:example\\n' >> $DP"
 case_ devel-index-unreadable 2 "CHECK FAILED" ": > \$B/no-develproject && rm $DP"
+! grep -q "^VERDICT: PROCEED" <<<"$LAST" && pass "devel-index-unreadable: no PROCEED" || fail "devel-index-unreadable: $LAST"
 case_ devel-old-geectl 2 "geectl 0.3.6 or later is needed" \
   ": > \$B/no-develproject && : > \$B/old-geectl && printf 'foo devel:example\\n' >> $DP"
 ! grep -q "^VERDICT: PROCEED" <<<"$LAST" && ! grep -q "no devel project set" <<<"$LAST" \
   && pass "devel-old-geectl: no PROCEED, no change_devel route" || fail "devel-old-geectl: $LAST"
-! grep -q "^VERDICT: PROCEED" <<<"$LAST" && pass "devel-index-unreadable: no PROCEED" || fail "devel-index-unreadable: $LAST"
 
 # A name Factory lacks may be one it has under another spelling: case
 # (python-authlib was filed while Factory ships python-Authlib), -, _ and .,
