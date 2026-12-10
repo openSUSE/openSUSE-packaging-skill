@@ -57,7 +57,7 @@ Canonical repository: https://github.com/openSUSE/openSUSE-packaging-skill
 Requirements: `bash`, `python3`, `geectl` and `curl`. The helper scripts use only the Python
 standard library. Get `geectl` as, in order of preference:
 
-1. a distribution package where one exists (openSUSE Tumbleweed: `geectl`);
+1. a distribution package of 0.3.6 or later (Tumbleweed's is older: take it from `devel:tools` until Factory catches up);
 2. the GitHub release tarball — prebuilt x86_64 and aarch64 Linux binaries, no Rust
    needed (the route for Leap); verify its checksum and signature;
 3. `cargo install geectl --version 0.3.6 --locked`, which needs rustc >= 1.99.1.
