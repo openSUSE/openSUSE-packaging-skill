@@ -46,8 +46,9 @@ import urllib.parse
 SERVER = "http://127.0.0.1:4096"
 DEFAULT_CONTAINER = "opensuse-packaging-work-agent"
 ENABLE = (
-    'automations are off: add "automations": true under "experimental" in the '
-    "instance's settings file ~/.config/skill-container/<instance>/opencode.json "
+    'automations are off: set "automations": true at the top level (opencode 2.4 '
+    'and later; under "experimental" before) in the instance\'s settings file '
+    "~/.config/skill-container/<instance>/opencode.json "
     "(contrib/container/README.md), then run this again"
 )
 

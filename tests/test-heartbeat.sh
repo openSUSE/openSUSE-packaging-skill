@@ -91,7 +91,7 @@ run create --session ses_main --mode drain --expires "in 2 hours"
 
 touch "$STUB/off"
 run create --session ses_main --mode drain; rc=$?
-[ "$rc" = 3 ] && grep -q '"automations": true' "$err" && grep -q 'opencode.json' "$err" \
+[ "$rc" = 3 ] && grep -q '"automations": true at the top level' "$err" && grep -q 'opencode.json' "$err" \
   && pass "automations switched off: exit 3 naming the settings line to add" || fail "off: rc=$rc $(cat "$err")"
 rm -f "$STUB/off"
 

@@ -128,6 +128,8 @@ ENV HOME=/home/agent \
     OPENCODE_DISABLE_PROJECT_CONFIG=1 \
     OPENCODE_DISABLE_CLAUDE_CODE_SKILLS=1 \
     PR_GUARD_SKILL_DIR=/etc/opencode/skills/opensuse-packaging
+# opentui 0.9 (opencode 2.4.4 on) hangs an attached client under tmux or screen.
+ENV OPENTUI_IMAGE_PROTOCOL=blocks
 WORKDIR /work
 
 RUN image-check
