@@ -120,6 +120,10 @@ try:
     rec = json.load(sys.stdin)
 except json.JSONDecodeError as e:
     sys.stderr.write(f"ERROR: unparseable devel-project answer: {e}\n"); sys.exit(2)
+# Before 0.3.5 the answer has no "source" and is null for a git-backed devel
+# package: that would read as "no devel project set".
+if not isinstance(rec, dict) or "source" not in rec:
+    sys.stderr.write("ERROR: geectl answered without a source: geectl 0.3.6 or later is needed to read the Factory devel_packages index\n"); sys.exit(2)
 if rec.get("devel_project"):
     print(rec["devel_project"] + "/" + (rec.get("devel_package") or sys.argv[1]))
 ' "$pkg" <<<"$rec" 2>&1)"; then
