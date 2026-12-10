@@ -1163,6 +1163,26 @@ sed 's/^\(  "experimental": {\) \(.*\)$/\1\n    \2/' "$ocjsonc" | sed "$ocsed" >
   && ! python3 -c "$ocpy" "$work/oc-multi.jsonc" 2> /dev/null && ! python3 -c "$ocpy" "$ocjsonc" 2> /dev/null \
   && pass "the build and image-check refuse an opencode.jsonc the sed left unparsable or with experimental" \
   || fail "the check after the image's opencode.jsonc edit: ${ocpy:-none}"
+# image-check's read-only test matches rule actions as opencode does: a later
+# rule whose action pattern matches edit, a trailing " *" included, undoes the deny.
+rojq="$(sed -n '/--arg a "\$action" '"'"'$/,/\$i != null/p' "$HERE/../contrib/container/image-check" \
+  | sed -e '1d' -e '$s/'"'"' "\$scratch.*//')"
+ro() {
+  jq -n -e --arg n r --arg a edit --argjson p "[$1]" "[{id: \"r\", permissions: \$p}] | $rojq" > /dev/null
+}
+robase='{"action":"*","resource":"*","effect":"allow"},{"action":"edit","resource":"*","effect":"deny"}'
+ro_ok=1
+for later in '' ',{"action":"edit","resource":"*.git/*","effect":"deny"}' ',{"action":"editor","resource":"*","effect":"allow"}'; do
+  ro "$robase$later" || ro_ok=0
+done
+for later in ',{"action":"edit *","resource":"*","effect":"allow"}' ',{"action":"e?it","resource":"x","effect":"allow"}' \
+  ',{"action":"edit","resource":"*.spec","effect":"ask"}' ',{"action":"*","resource":"*","effect":"allow"}'; do
+  ! ro "$robase$later" || ro_ok=0
+done
+! ro '{"action":"*","resource":"*","effect":"allow"}' || ro_ok=0
+[ -n "$rojq" ] && [ "$ro_ok" = 1 ] \
+  && pass "image-check's read-only test takes a later allow or ask for edit as undoing its deny, a trailing \" *\" included" \
+  || fail "image-check's read-only test: ${rojq:-not found}"
 ! grep -qF "$N-model" <<<"$out" && grep -qF MODEL-SECRET-6 "$FIX/imported" \
   && grep -q "^exec -i $N-obs-agent opencode auth import --server http://127.0.0.1:4096$" "$FIX/podman-calls" \
   && pass "the model credential is imported through a pipe, not mounted" \
