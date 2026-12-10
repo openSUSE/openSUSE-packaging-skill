@@ -134,7 +134,7 @@ grep -qF "## changelog-validate: rc=0" <<<"$out" && grep -qF "## changes-guard: 
   && pass "an old header repaired and the end-of-file blank lines trimmed: the changes gates are green" \
   || { fail "old header repaired plus the end-of-file trim"; printf '%s\n' "$out" | sed 's/^/    /'; }
 # Several old CET headers repaired at once, with the findings verbatim as
-# geectl 0.3.3 prints them (rule names, the full messages): one older-entry
+# geectl 0.3.6 prints them (rule names, the full messages): one older-entry
 # finding on the tree, a header finding per CET line on the target's copy.
 OLDER33="ChangesFileFormat: an older entry differs from the target beyond the whole-file normalization \`generate --write\` applies — never alter a previous entry (sanctioned exceptions only: a typo fix, an added bug reference, or a header the source validator itself rejects)"
 devel "$work/hr2" 1; sed -i 's/^\(Wed Sep 16\|Tue Sep 15\) 10:00:00 UTC 2026/\1 10:00:00 CET 2026/' "$work/hr2/.osc/sources/foo.changes"
@@ -147,10 +147,10 @@ out="$(VALIDATE_ERR="$(verr "foo.changes:$l: $OLDER33")" VALIDATE_BASE_ERR="$(ve
   PATH="$work/bin:$PATH" TARGET_SPEC=1 bash "$GATE" "$work/hr2" --target openSUSE:Factory/foo 2>&1)"
 [ ${#hdr33[@]} -eq 2 ] && grep -qF "## changelog-validate: rc=0" <<<"$out" && grep -qF "## changes-guard: rc=0" <<<"$out" \
   && grep -qF "pre-existing, not judged (malformed header repaired): foo.changes:$l: $OLDER33" <<<"$out" \
-  && pass "two old CET headers repaired, geectl 0.3.3's findings: the older-entry finding is not judged, the changes gates are green" \
-  || { fail "two old CET headers repaired, geectl 0.3.3 output"; printf '%s\n' "$out" | sed 's/^/    /'; }
-V11OLD="foo.changes:$oh: ChangesFileFormat: a blank line must separate the header from the bullets"
-out="$(VALIDATE_ERR="$(verr "$V11OLD" "foo.changes:3: ChangesFileFormat: a blank line must separate the header from the bullets")" FACTORY="$work/factory" PATH="$work/bin:$PATH" bash "$GATE" "$work/old-hdr" 2>&1)"
+  && pass "two old CET headers repaired, geectl 0.3.6's findings: the older-entry finding is not judged, the changes gates are green" \
+  || { fail "two old CET headers repaired, geectl 0.3.6 output"; printf '%s\n' "$out" | sed 's/^/    /'; }
+V11OLD="foo.changes:$oh: ChangesFileFormat: missing blank line after the entry header"
+out="$(VALIDATE_ERR="$(verr "$V11OLD" "foo.changes:3: ChangesFileFormat: missing blank line after the entry header")" FACTORY="$work/factory" PATH="$work/bin:$PATH" bash "$GATE" "$work/old-hdr" 2>&1)"
 grep -qF "## changelog-validate: rc=24" <<<"$out" \
   && pass "a ChangesFileFormat finding in an old entry and one in the new entry: changelog-validate red" \
   || { fail "old-entry ChangesFileFormat plus a new-entry ChangesFileFormat"; printf '%s\n' "$out" | sed 's/^/    /'; }
@@ -187,7 +187,7 @@ grep -qF "## changelog-validate: rc=24" <<<"$out" && pass "obs_scm bump: the tar
 v7bump v1.3 foo-1.2.obscpio
 grep -qF "## changelog-validate: rc=24" <<<"$out" && pass "no version bump: a FilesReferencedInSpec on a new archive name is judged" \
   || { fail "no bump"; printf '%s\n' "$out" | sed 's/^/    /'; }
-# An obs_scm mode="manual" bump as geectl 0.3.3 reports it (mbedtls): the
+# An obs_scm mode="manual" bump as geectl 0.3.6 reports it (mbedtls): the
 # renamed archive and the unrenamed .obsinfo, both on the base under their names there.
 R33="FilesReferencedInSpec: file is in the package directory but referenced by no Source: or Patch: in the spec"
 cp -a "$work/v7-bump" "$work/v7-manual" && : > "$work/v7-manual/foo.obsinfo"
@@ -196,8 +196,8 @@ out="$(VALIDATE_ERR="$(verr "foo-1.3.obscpio:0: $R33" "foo.obsinfo:0: $R33")" VA
 grep -qF "## changelog-validate: rc=0" <<<"$out" \
   && grep -qF "pre-existing, not judged (also on the base, as foo-1.2.obscpio): foo-1.3.obscpio:0: $R33" <<<"$out" \
   && grep -qF "pre-existing, not judged (also on the base): foo.obsinfo:0: $R33" <<<"$out" \
-  && pass "obs_scm manual bump, geectl 0.3.3's findings: the renamed archive and the .obsinfo are pre-existing" \
-  || { fail "obs_scm manual bump, geectl 0.3.3 output"; printf '%s\n' "$out" | sed 's/^/    /'; }
+  && pass "obs_scm manual bump, geectl 0.3.6's findings: the renamed archive and the .obsinfo are pre-existing" \
+  || { fail "obs_scm manual bump, geectl 0.3.6 output"; printf '%s\n' "$out" | sed 's/^/    /'; }
 # Each target file read for the base must match the md5 OBS lists for it: an
 # empty, cut or error-page read that exits 0 builds no base (the change drops
 # %changelog; a broken base spec would report that too).
