@@ -58,7 +58,7 @@ Related git support worth knowing: `geectl maintenance maintained-instances --pa
 
 ## Gitea through geectl — cheat sheet
 
-Checked against `geectl <leaf> --help` of geectl 0.3.3. A PR is named by its handle `gitea:<owner>/<pkg>#<n>`. Every write is a dry run without `--live`: run it once without, read the plan, then the same with `--live`. geectl authenticates with its own src.opensuse.org token; `geectl gitea whoami` shows whose.
+Checked against `geectl <leaf> --help` of geectl 0.3.6. A PR is named by its handle `gitea:<owner>/<pkg>#<n>`. Every write is a dry run without `--live`: run it once without, read the plan, then the same with `--live`. geectl authenticates with its own src.opensuse.org token; `geectl gitea whoami` shows whose.
 
 - Fork: `geectl gitea repo-fork <owner> <pkg> --live` (`--organization <org>` forks into an organisation).
 - Open a devel-repo PR from a clone, after pushing the branch to your fork: `geectl pull-request submit --repo <devel-project>/<pkg> --head <you>:<branch> --base main --title "<title>" --body "<text>"`, then the same with `--live`. From a git-backed geectl working copy, `--repo` and `--head` may go. A `pool/` PR is opened and updated only by `scripts/pool-pr.sh` (`references/leap-slfo.md` "The pool PR gate — build, review, open, watch").

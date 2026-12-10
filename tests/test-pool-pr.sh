@@ -87,7 +87,7 @@ if [ "$1" = gitea ]; then
   [ -z "${FAKE_FORK_OUT:-}" ] || echo "$FAKE_FORK_OUT" >&2
   exit "${FAKE_FORK_RC:-0}"
 fi
-# As geectl 0.3.3: submit from --repo/--head/--base opens the PR from a plain
+# As geectl 0.3.6: submit from --repo/--head/--base opens the PR from a plain
 # clone — no working copy. The answer carries the filed handle, as the real
 # binary's submit payload does.
 case " $* " in *" pull-request submit "*)
@@ -103,7 +103,7 @@ case " $* " in *" pull-request submit "*)
   if [ -n "${FAKE_SUBMIT_RESP:-}" ]; then echo "$FAKE_SUBMIT_RESP"; else
     repo=""; prev=""
     for a in "$@"; do [ "$prev" = --repo ] && repo=$a; prev=$a; done
-    echo "{\"reference\": \"gitea:$repo#12\", \"superseded\": [], \"dry_run\": false, \"freshness\": null}"
+    echo "{\"dry_run\": false, \"freshness\": null, \"reference\": \"gitea:$repo#12\", \"superseded\": [], \"warnings\": [], \"warnings_skipped\": []}"
   fi
   exit 0;;
 esac

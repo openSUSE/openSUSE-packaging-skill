@@ -18,6 +18,7 @@ fail() { printf 'FAIL: %s\n' "$*"; fails=$((fails+1)); }
 h=home  # spelled apart: no literal home project in a public file
 work="$(mktemp -d)"; trap 'rm -rf "$work"' EXIT
 export GEECTL_OBS_USERNAME=tester
+export FAKE_DEVEL_PROJECT="$HERE/lib/fake-devel-project.py"
 
 mkdir -p "$work/bin"
 cat > "$work/bin/geectl" <<'EOF'
@@ -97,6 +98,12 @@ elif args[:2] == ["remote", "whois"]:
     answer(os.path.join(fix, "whois"), None)
 elif args[:2] == ["remote", "list-packages"]:
     answer(os.path.join(fix, "ls"), '{"project": "openSUSE:Factory", "packages": []}')
+elif args[:2] == ["remote", "devel-project"] and opt("--target-project") == "openSUSE:Factory":
+    # As geectl 0.3.6: the meta's devel, else Factory's git index
+    # (pkgs/_meta/devel_packages), kept as a gitea fixture.
+    os.execv(sys.executable, [sys.executable, "-I", os.environ["FAKE_DEVEL_PROJECT"], args[2],
+             os.path.join(fix, "meta", "openSUSE:Factory_" + args[2]),
+             os.path.join(fix, "gitea", "repos_openSUSE_Factory_raw_pkgs__meta_devel_packages")])
 elif args[:2] == ["gitea", "raw-file"]:
     # geectl gitea raw-file OWNER REPO PATH [--ref REF]: the project git's
     # files, from $FIX/gitea/repos_<OWNER>_<REPO>_raw_<PATH, / as _>.

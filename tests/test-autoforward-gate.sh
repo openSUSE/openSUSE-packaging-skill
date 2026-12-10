@@ -15,6 +15,7 @@ pass() { printf 'PASS: %s\n' "$*"; }
 fail() { printf 'FAIL: %s\n' "$*"; fails=$((fails+1)); }
 work="$(mktemp -d)"; trap 'rm -rf "$work"' EXIT
 export GEECTL_OBS_USERNAME=tester
+export FAKE_DEVEL_PROJECT="$HERE/lib/fake-devel-project.py"
 
 mkdir -p "$work/bin"
 cat > "$work/bin/geectl" <<'EOF'
@@ -37,6 +38,12 @@ if [ "$1 $2" = "gitea raw-file" ]; then
     *) jq -n --rawfile c "$f" '{content: $c}' ;;
   esac
   exit 0
+fi
+if [ "$1 $2 $4 $5" = "remote devel-project --target-project openSUSE:Factory" ]; then
+  # As geectl 0.3.6: the meta's devel, else Factory's git index.
+  exec python3 -I "$FAKE_DEVEL_PROJECT" "$3" \
+    "$FIX/meta/$(printf %s "remote package-meta openSUSE:Factory $3" | tr -c 'A-Za-z0-9' '_')" \
+    "$FIX/raw/openSUSE%Factory%pkgs%_meta%devel_packages"
 fi
 f="$FIX/meta/$(printf %s "$*" | tr -c 'A-Za-z0-9' '_')"
 [ -f "$f" ] || { printf '%s' '{"error":{"code":"not_found","context":"fake 404"}}' >&2; exit 3; }

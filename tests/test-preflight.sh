@@ -8,6 +8,7 @@
 # idiom: pass and fail both return 0, so exactly one verdict is ever printed.
 set -u
 HERE="$(cd "$(dirname "$0")" && pwd)"
+export FAKE_DEVEL_PROJECT="$HERE/lib/fake-devel-project.py"
 PF="$HERE/../skills/opensuse-packaging/scripts/preflight.sh"
 fails=0
 pass() { printf 'PASS: %s\n' "$*"; }
@@ -26,7 +27,12 @@ case "$*" in
   "pull-request search "*) [ "$fmt" = json ] || { echo "#5 Update foo to 1.2 (open)"; exit 0; } ;;
 esac
 case "$*" in
-  "remote devel-project "*) [ -e "$FIX/no-develproject" ] && exit 1; f=devel-project ;;
+  "remote devel-project "*)
+    [ -e "$FIX/fail-develproject" ] && exit 1
+    # no-develproject: as geectl 0.3.6 answers from Factory's meta and git index.
+    [ -e "$FIX/no-develproject" ] && [ "$4 $5" = "--target-project openSUSE:Factory" ] \
+      && exec python3 -I "$FAKE_DEVEL_PROJECT" "$3" "$FIX/meta-openSUSE:Factory_$3" "$FIX/raw-openSUSE%Factory%pkgs%_meta%devel_packages"
+    f=devel-project ;;
   "remote package-meta "*) f="meta-$(printf %s "$3" | tr '/' '_')_$(printf %s "$4" | tr '/' '_')" ;;
   "remote project-meta "*) f="meta-$(printf %s "$3" | tr '/' '_')_project" ;;
   "remote link-target "*) f="link-$(printf %s "$3" | tr '/' '_')_$(printf %s "$4" | tr '/' '_')" ;;
@@ -83,7 +89,7 @@ Q_IN="--target-project devel:example --target-package foo --type submit --state 
 Q_OUT="--target-project openSUSE:Factory --target-package foo --type submit --state new --state review --source-project devel:example"
 Q_DEC="--target-project openSUSE:Factory --target-package foo --type submit --state declined --source-project devel:example"
 Q_SWEEP="--target-package foo --type submit --state new --state review"
-put "$B/devel-project" '{"package": "foo", "devel_project": "devel:example", "devel_package": "foo"}'
+put "$B/devel-project" '{"devel_package": "foo", "devel_project": "devel:example", "package": "foo", "project": "openSUSE:Factory", "source": "obs-meta"}'
 put "$B/meta-devel:example_foo" '{"name": "foo", "project": "devel:example", "persons": [], "groups": []}'
 put "$B/meta-devel:example_project" '{"name": "devel:example", "persons": [], "groups": [], "scmsync": null}'
 put "$B/meta-openSUSE:Factory_foo" '{"name": "foo", "project": "openSUSE:Factory", "persons": [], "groups": [], "devel": null}'
@@ -538,7 +544,7 @@ case_ from-link-unreadable 2 "CHECK FAILED: could not read devel:example/foo lin
 # Factory package meta names one, the lookup failed, and --from must not
 # PROCEED against nothing.
 case_ develproject-failed 2 "geectl remote devel-project failed, but openSUSE:Factory/foo meta names a devel project" \
-  ": > \$B/no-develproject && put \$B/meta-openSUSE:Factory_foo '{\"name\": \"foo\", \"project\": \"openSUSE:Factory\", \"persons\": [], \"groups\": [], \"devel\": {\"project\": \"devel:example\", \"package\": \"foo\"}}'" \
+  ": > \$B/fail-develproject && put \$B/meta-openSUSE:Factory_foo '{\"name\": \"foo\", \"project\": \"openSUSE:Factory\", \"persons\": [], \"groups\": [], \"devel\": {\"project\": \"devel:example\", \"package\": \"foo\"}}'" \
   --from hardware
 ! grep -q "^VERDICT: PROCEED" <<<"$LAST" && pass "develproject-failed: no PROCEED" || fail "develproject-failed: $LAST"
 case_ no-devel-set 0 "in openSUSE:Factory but no devel project set" \
@@ -611,9 +617,9 @@ devel_of_ find-history-unreadable 5 "cannot search the accepted requests" "--fin
 devel_of_ index-listed 0 "devel:openSUSE:Factory/foo" foo "printf 'foo devel:openSUSE:Factory\\n' >> $DP"
 devel_of_ index-listed-find 0 "devel:openSUSE:Factory/foo" "--find foo" "printf 'foo devel:openSUSE:Factory\\n' >> $DP"
 devel_of_ index-unlisted 4 "IN openSUSE:Factory, no devel project set" foo
-devel_of_ index-unreadable 5 "devel_packages" foo "rm $DP"
-devel_of_ index-500 5 "devel_packages" foo "echo @500 > $DP"
-devel_of_ index-empty 5 "devel_packages" foo ": > $DP"
+devel_of_ index-unreadable 5 "cannot read openSUSE:Factory's devel project for foo" foo "rm $DP"
+devel_of_ index-500 5 "cannot read openSUSE:Factory's devel project for foo" foo "echo @500 > $DP"
+devel_of_ index-empty 5 "cannot read openSUSE:Factory's devel project for foo" foo ": > $DP"
 devel_of_ index-other-target 4 "IN devel:example, no devel project set" "foo devel:example" \
   "put \$B/meta-devel:example_foo '{\"name\": \"foo\", \"devel\": null}' && rm $DP"
 devel_of_ find-devel-set 0 "devel:example/foo" "--find foo" \

@@ -117,7 +117,7 @@ PY
 printf '{"project": "%s", "package": "foo", "entries": [{"rev": 1, "srcmd5": "%s", "time": 1700000000}]}' "$P" "$SRC" > "$work/ob/pkglog.json"
 gl() { printf '"%s",' "$1"; }   # one green label
 ej() { printf '{"label": "%s", "code": "%s"},' "$1" "$2"; }   # a red / not-judged entry
-pj() {   # <label> <code> [origin code, - none] [detail] [origin detail]: a pre-existing entry, as geectl 0.3.3 gives it
+pj() {   # <label> <code> [origin code, - none] [detail] [origin detail]: a pre-existing entry, as geectl 0.3.6 gives it
   local oc=${3:-$2} od=${5:-}
   if [ "$oc" = - ]; then oc=null od=null; else oc="\"$oc\"" od="\"$od\""; fi
   printf '{"label": "%s", "code": "%s", "detail": "%s", "origin_code": %s, "origin_detail": %s},' "$1" "$2" "${4:-}" "$oc" "$od"; }
@@ -426,7 +426,7 @@ printf '<link project="devel:example"/>\n' > "$work/ob/_link"; ob
   && pass "--obs-build: a _link naming no package resolves to this package's name in its project" \
   || { fail "--obs-build package-less _link: rc=$rc"; printf '%s\n' "$out" | sed 's/^/    /'; }
 printf '<link project="devel:example" package="foo"/>\n' > "$work/ob/_link"
-# geectl 0.3.3 calls a red PRE-EXISTING only for the origin's same code (an
+# geectl 0.3.6 calls a red PRE-EXISTING only for the origin's same code (an
 # unresolvable: the same missing capabilities) and carries both sides in the
 # payload: the gate takes that without reading the build results again, and on
 # a repo/arch --repos or --arches names asks for the same detail too.
@@ -463,13 +463,13 @@ vd FAILED "" "$(ej 16.1/x86_64 unresolvable)"; ob
 [ "$rc" = 1 ] && grep -qF "VERDICT: RED" <<<"$out" && grep -qF "16.1/x86_64 unresolvable" <<<"$out" \
   && pass "--obs-build: unresolvable in the link origin for other missing names is red" \
   || { fail "--obs-build origin other names: rc=$rc"; printf '%s\n' "$out" | sed 's/^/    /'; }
-# geectl 0.3.3 calls a red the origin has no build of PRE-EXISTING (no
+# geectl 0.3.6 calls a red the origin has no build of PRE-EXISTING (no
 # origin_code): GREEN on its own. The gate judges it as a red geectl leaves:
 # red unless the origin or the stamp's devel project excuses it.
 vd GREEN "$(gl openSUSE_Tumbleweed/x86_64)$(gl openSUSE_Tumbleweed/aarch64)" "" "" "$(pj 16.1/x86_64 unresolvable - "$V2")"
 orx "$(st_ x86_64 succeeded)"; ob
 [ "$rc" = 1 ] && grep -qF "VERDICT: RED" <<<"$out" && grep -qF "16.1/x86_64 unresolvable" <<<"$out" \
-  && pass "--obs-build: a red the link origin never built, GREEN by geectl 0.3.3 alone, is red" \
+  && pass "--obs-build: a red the link origin never built, GREEN by geectl 0.3.6 alone, is red" \
   || { fail "--obs-build origin never built: rc=$rc"; printf '%s\n' "$out" | sed 's/^/    /'; }
 # A red on a repo the link origin lacks is compared with the devel project
 # the stamp names, else it stays red.
