@@ -99,6 +99,16 @@
     },
     {
       "action": "shell",
+      "resource": "*opencode machine*",
+      "effect": "deny"
+    },
+    {
+      "action": "shell",
+      "resource": "*opencode login*",
+      "effect": "deny"
+    },
+    {
+      "action": "shell",
       "resource": "*opencode*--server*",
       "effect": "deny"
     },

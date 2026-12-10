@@ -12,8 +12,12 @@ hooks=/home/agent/.claude/hooks
 skill=/etc/opencode/skills/opensuse-packaging
 scratch=$(mktemp -d)
 # opencode and its runtime leave files in the temporary directory; its terminal
-# helper keeps its socket below /tmp whatever TMPDIR says.
+# helper keeps its socket below /tmp whatever TMPDIR says. opencode 2.4.4 still
+# leaves /tmp/opencode-pty-<uid>: removed at the end unless it was there before.
 export TMPDIR=$scratch OPENCODE_PTY_SOCKET_DIR=$scratch/pty
+pty_dir=/tmp/opencode-pty-$(id -u)
+pty_before=
+if [ -e "$pty_dir" ] || [ -L "$pty_dir" ]; then pty_before=1; fi
 server=
 cleanup() {
 	if [ -n "$server" ]; then
@@ -28,6 +32,7 @@ cd "$scratch"
 [ "$HOME" = /home/agent ] || fail "HOME is $HOME"
 [ "${OPENCODE_DISABLE_PROJECT_CONFIG:-}" = 1 ] || fail "project config is not disabled"
 [ "${OPENCODE_DISABLE_AUTOUPDATE:-}" = 1 ] || fail "self-update is not disabled"
+[ "${OPENTUI_IMAGE_PROTOCOL:-}" = blocks ] || fail "OPENTUI_IMAGE_PROTOCOL is not blocks: an attached client under tmux hangs"
 # shellcheck disable=SC2016  # the inner shell expands it
 [ "$(OPENCODE_PASSWORD=x bash -c 'echo "${OPENCODE_PASSWORD-unset}"')" = unset ] ||
 	fail "the shell of a command starts with the server password"
@@ -182,6 +187,33 @@ for f in "$skill"/agents/*.md; do
 	jq -e --arg n "$name" '.[] | select(.id == $n) | [.permissions[] | select(.action == "question")] | last | .effect == "deny"' \
 		"$scratch/agents.json" >/dev/null || fail "the sub-agent $name may call the question tool"
 done
+# Every action the rules name is sorted into one that writes files or one that
+# does not, so an action a new opencode brings fails here until it is sorted.
+# opencode files writes, edits and patches under edit; the others are listed in
+# case a version stops folding them into it.
+writes='edit write patch apply_patch multiedit'
+unwritten='* read glob grep question skill subagent webfetch websearch external_directory shell execute browser'
+unsorted=$(jq -r --arg k "$writes $unwritten" '($k | split(" ")) as $k | [.[].permissions[].action] | unique[]
+	| select(. as $a | ($k | index([$a])) or test("^(opencode|bugzilla|memory|sequentialthinking)_") | not)' \
+	"$scratch/agents.json")
+[ -z "$unsorted" ] || fail "permission actions not sorted into writes or not: $unsorted"
+# A sub-agent without Edit in its tools may write nothing: for edit and each
+# other writing action the rules name, a deny on every resource that no later
+# rule for it undoes. opencode then hides the tool, or refuses each call to it.
+listed=$(jq -r --arg w "$writes" '($w | split(" ")) as $w | [.[].permissions[].action] | unique[]
+	| select(. != "edit" and (. as $a | $w | index([$a])))' "$scratch/agents.json")
+for f in "$skill"/agents/*.md; do
+	! grep -q '^tools:.*Edit' "$f" || continue
+	name=$(sed -n '2,/^---$/s/^name: //p' "$f")
+	for action in edit $listed; do
+		jq -e --arg n "$name" --arg a "$action" '
+			def glob: gsub("(?<c>[.+^${}()|\\[\\]\\\\])"; "\\\(.c)") | gsub("\\*"; ".*") | gsub("\\?"; ".");
+			[.[] | select(.id == $n) | .permissions[] | select(.action as $p | $a | test("^" + ($p | glob) + "$"; "s"))]
+			| (map(.resource == "*" and .effect == "deny") | rindex(true)) as $i
+			| $i != null and all(.[$i:][]; .effect == "deny")' "$scratch/agents.json" >/dev/null ||
+			fail "the read-only sub-agent $name is not denied $action"
+	done
+done
 # Both config files are in effect: a deny of the harness's, and each of those
 # that keep a command away from the server, its password and its logins.
 denied() {
@@ -205,6 +237,8 @@ shell *opencode mini*
 shell *opencode session*
 shell *opencode service*
 shell *opencode pair*
+shell *opencode machine*
+shell *opencode login*
 shell *opencode*--standalone*
 shell *opencode*--server*
 shell *OPENCODE_PASSWORD*
@@ -236,6 +270,12 @@ for _ in $(seq 100); do
 done
 [ "$(cat "$scratch/shell-password" 2>/dev/null)" = unset ] ||
 	fail "a command the server runs starts with the server password"
+
+# The check's own server, and the pty directory opencode left for it.
+kill "$server" 2>/dev/null || true
+wait "$server" 2>/dev/null || true
+server=
+[ -n "$pty_before" ] || rm -rf "$pty_dir"
 
 # A container starts with a copy of the image's /tmp, owned by root.
 left=$(find /tmp -mindepth 1 -maxdepth 1 ! -path "$scratch" -print -quit)

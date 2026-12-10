@@ -295,7 +295,9 @@ someone answers it through the API. The container's guard and deny rules refuse 
 ordinary command forms of accepting, declining, merging and filing that need your go;
 they catch mistakes and are no containment against a prompt that sets out to get around
 them: the container is. Pause and resume each one
-from the client; `"automations": false` under `experimental` switches them all off. With
+from the client; `"automations": false` under `experimental` switches them all off. From
+opencode 2.4 automations are on by default and that switch is the top-level
+`"automations": false`; the server ignores `experimental.automations`, with a warning. With
 compaction, a long session is summarised in the background before its context fills;
 `"compaction": {"auto": false}` switches that off.
 
