@@ -188,9 +188,11 @@ for f in "$skill"/agents/*.md; do
 		"$scratch/agents.json" >/dev/null || fail "the sub-agent $name may call the question tool"
 done
 # Every action the rules name is sorted into one that writes files or one that
-# does not, so an action a new opencode brings fails here until it is sorted.
-# opencode files writes, edits and patches under edit; the others are listed in
-# case a version stops folding them into it.
+# does not, so a rule naming an action a new opencode brings fails here until it
+# is sorted. opencode files writes, edits and patches under edit; the others are
+# listed in case a version stops folding them into it. Known limit: the listing
+# holds rules, not tools, so a new writing action that no rule names falls under
+# the blanket allow and goes unseen.
 writes='edit write patch apply_patch multiedit'
 unwritten='* read glob grep question skill subagent webfetch websearch external_directory shell execute browser'
 unsorted=$(jq -r --arg k "$writes $unwritten" '($k | split(" ")) as $k | [.[].permissions[].action] | unique[]
@@ -207,7 +209,8 @@ for f in "$skill"/agents/*.md; do
 	name=$(sed -n '2,/^---$/s/^name: //p' "$f")
 	for action in edit $listed; do
 		jq -e --arg n "$name" --arg a "$action" '
-			def glob: gsub("(?<c>[.+^${}()|\\[\\]\\\\])"; "\\\(.c)") | gsub("\\*"; ".*") | gsub("\\?"; ".");
+			def glob: gsub("(?<c>[.+^${}()|\\[\\]\\\\])"; "\\\(.c)") | gsub("\\*"; ".*") | gsub("\\?"; ".")
+				| if endswith(" .*") then .[:-3] + "( .*)?" else . end;
 			[.[] | select(.id == $n) | .permissions[] | select(.action as $p | $a | test("^" + ($p | glob) + "$"; "s"))]
 			| (map(.resource == "*" and .effect == "deny") | rindex(true)) as $i
 			| $i != null and all(.[$i:][]; .effect == "deny")' "$scratch/agents.json" >/dev/null ||
