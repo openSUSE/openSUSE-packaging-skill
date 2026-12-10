@@ -29,6 +29,8 @@ esac
 case "$*" in
   "remote devel-project "*)
     [ -e "$FIX/fail-develproject" ] && exit 1
+    # old-geectl: as 0.3.3, all-null with no source for a git-backed devel package.
+    [ -e "$FIX/old-geectl" ] && { printf '{"devel_package":null,"devel_project":null,"package":"%s","project":"openSUSE:Factory"}\n' "$3"; exit 0; }
     # no-develproject: as geectl 0.3.6 answers from Factory's meta and git index.
     [ -e "$FIX/no-develproject" ] && [ "$4 $5" = "--target-project openSUSE:Factory" ] \
       && exec python3 -I "$FAKE_DEVEL_PROJECT" "$3" "$FIX/meta-openSUSE:Factory_$3" "$FIX/raw-openSUSE%Factory%pkgs%_meta%devel_packages"
@@ -557,6 +559,10 @@ DP="\$B/raw-openSUSE%Factory%pkgs%_meta%devel_packages"
 case_ devel-in-index 4 "devel project:  devel:example" \
   ": > \$B/no-develproject && printf 'foo devel:example\\n' >> $DP"
 case_ devel-index-unreadable 2 "CHECK FAILED" ": > \$B/no-develproject && rm $DP"
+case_ devel-old-geectl 2 "geectl 0.3.6 or later is needed" \
+  ": > \$B/no-develproject && : > \$B/old-geectl && printf 'foo devel:example\\n' >> $DP"
+! grep -q "^VERDICT: PROCEED" <<<"$LAST" && ! grep -q "no devel project set" <<<"$LAST" \
+  && pass "devel-old-geectl: no PROCEED, no change_devel route" || fail "devel-old-geectl: $LAST"
 ! grep -q "^VERDICT: PROCEED" <<<"$LAST" && pass "devel-index-unreadable: no PROCEED" || fail "devel-index-unreadable: $LAST"
 
 # A name Factory lacks may be one it has under another spelling: case
@@ -620,6 +626,7 @@ devel_of_ index-unlisted 4 "IN openSUSE:Factory, no devel project set" foo
 devel_of_ index-unreadable 5 "cannot read openSUSE:Factory's devel project for foo" foo "rm $DP"
 devel_of_ index-500 5 "cannot read openSUSE:Factory's devel project for foo" foo "echo @500 > $DP"
 devel_of_ index-empty 5 "cannot read openSUSE:Factory's devel project for foo" foo ": > $DP"
+devel_of_ old-geectl 5 "geectl 0.3.6 or later is needed" foo "printf 'foo devel:openSUSE:Factory\\n' >> $DP && : > old-geectl"
 devel_of_ index-other-target 4 "IN devel:example, no devel project set" "foo devel:example" \
   "put \$B/meta-devel:example_foo '{\"name\": \"foo\", \"devel\": null}' && rm $DP"
 devel_of_ find-devel-set 0 "devel:example/foo" "--find foo" \

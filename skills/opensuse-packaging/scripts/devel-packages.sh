@@ -15,7 +15,9 @@
 #
 #   exit 0  listed
 #   exit 3  Factory names no package with that devel project
-#   exit 5  the search failed or did not parse — never read as "none"
+#   exit 5  the search failed or did not parse, or geectl is older than
+#           0.3.6 (its search misses git-backed devel packages) — never read
+#           as "none"
 #   exit 2  usage error
 #
 # Usage: devel-packages.sh <devel-project> [<devel-project> ...]
@@ -25,6 +27,12 @@ case "${1:-}" in
   -h|--help) awk 'NR>1 { if (!/^#/) exit; print }' "$0"; exit 0;;
   ''|-*) awk 'NR>1 { if (!/^#/) exit; print }' "$0"; exit 2;;
 esac
+# Before 0.3.6 the search silently misses git-backed devel packages.
+have="$(geectl --version 2>/dev/null | awk 'NR == 1 { print $2 }')"
+if ! [[ $have =~ ^[0-9]+(\.[0-9]+)*$ ]] || ! printf '0.3.6\n%s\n' "$have" | sort -V -C; then
+  echo "ERROR: geectl ${have:-of unknown version} is older than 0.3.6, whose package search lists git-backed devel packages" >&2
+  exit 5
+fi
 found=0
 for prj in "$@"; do
   case "$prj" in

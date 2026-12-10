@@ -40,7 +40,9 @@ if [ "$1 $2" = "gitea raw-file" ]; then
   exit 0
 fi
 if [ "$1 $2 $4 $5" = "remote devel-project --target-project openSUSE:Factory" ]; then
-  # As geectl 0.3.6: the meta's devel, else Factory's git index.
+  # As geectl 0.3.6: the meta's devel, else Factory's git index; with
+  # $FIX/old-geectl as 0.3.3, which has no source and reads no index.
+  [ -e "$FIX/old-geectl" ] && { printf '{"devel_package":null,"devel_project":null,"package":"%s","project":"openSUSE:Factory"}\n' "$3"; exit 0; }
   exec python3 -I "$FAKE_DEVEL_PROJECT" "$3" \
     "$FIX/meta/$(printf %s "remote package-meta openSUSE:Factory $3" | tr -c 'A-Za-z0-9' '_')" \
     "$FIX/raw/openSUSE%Factory%pkgs%_meta%devel_packages"
@@ -190,6 +192,10 @@ case_ index-elsewhere   6 "WRONG-DEVEL — openSUSE:Factory develops it in devel
   "meta 'remote package-meta openSUSE:Factory foo' \"\$FACTORY_NODEVEL\"; gitea $DP 'foo devel:b'" devel:a foo
 case_ index-unreadable  5 "or its Factory devel project" \
   "meta 'remote package-meta openSUSE:Factory foo' \"\$FACTORY_NODEVEL\"; gitea $DP @ERR" devel:a foo
+# A geectl older than 0.3.5 answers a git-backed devel package all-null:
+# never ELIGIBLE, even with the index naming another project.
+case_ old-geectl        5 "or its Factory devel project" \
+  "meta 'remote package-meta openSUSE:Factory foo' \"\$FACTORY_NODEVEL\"; gitea $DP 'foo devel:b'; : > old-geectl" devel:a foo
 
 echo "--- a project kept in git: its project git names the maintainers and reviewers"
 M=repos/gorg/_ObsPrj/raw/_maintainership.json W=repos/gorg/_ObsPrj/raw/workflow.config

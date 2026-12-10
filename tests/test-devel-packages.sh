@@ -17,6 +17,7 @@ FIX="$work/fix"; export FIX
 mkdir -p "$work/bin" "$FIX"
 cat > "$work/bin/geectl" <<'EOF'
 #!/bin/bash
+[ "$*" = --version ] && { echo "geectl ${FAKE_VERSION-0.3.6}"; exit 0; }
 # Every read names its format: a configured default must not change what the script parses.
 _a=(); _f=""; while [ $# -gt 0 ]; do case $1 in --format) [ -z "$_f" ] || { echo "error: the argument '--format <FORMAT>' cannot be used multiple times" >&2; exit 2; }; _f=$2; [ "$2" = json ] || _a+=("$1" "$2"); shift 2 ;; *) _a+=("$1"); shift ;; esac; done
 [ -n "$_f" ] || { echo "fake geectl: no --format: ${_a[*]}" >&2; exit 99; }
@@ -53,6 +54,13 @@ out="$(bash "$SCRIPT" devel:empty 2>&1)"; rc=$?
 out="$(bash "$SCRIPT" devel:openSUSE:Factory)"; rc=$?
 [ "$rc" = 0 ] && [ "$out" = 'hwdata devel:openSUSE:Factory' ] \
   && pass "a package only Factory's git index names is listed" || fail "index only: rc=$rc out=$out"
+for v in 0.3.3 0.3.5 '' junk; do
+  out="$(FAKE_VERSION=$v bash "$SCRIPT" devel:openSUSE:Factory 2>&1)"; rc=$?
+  [ "$rc" = 5 ] && grep -qF "older than 0.3.6" <<<"$out" && ! grep -q hwdata <<<"$out" \
+    && pass "geectl '$v' (before 0.3.6, or unknown): exit 5, no partial list" || fail "geectl '$v': rc=$rc out=$out"
+done
+out="$(FAKE_VERSION=0.3.10 bash "$SCRIPT" devel:openSUSE:Factory 2>&1)"; rc=$?
+[ "$rc" = 0 ] && pass "geectl 0.3.10 is past the floor" || fail "geectl 0.3.10: rc=$rc out=$out"
 bash "$SCRIPT" no:fixture >/dev/null 2>&1; rc=$?
 [ "$rc" = 5 ] && pass "a failed search: exit 5, not none" || fail "failed search: rc=$rc"
 bash "$SCRIPT" odd >/dev/null 2>&1; rc=$?
