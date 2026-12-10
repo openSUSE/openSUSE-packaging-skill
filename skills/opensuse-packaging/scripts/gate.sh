@@ -23,7 +23,9 @@
 #   --entries N  entries the submission adds vs the target (`geectl changelog
 #                validate`, default 1); a header or order
 #                finding (EntrySequence) validate makes in an older entry, or a file-level or
-#                end-of-file one a run over the target's files (read from OBS)
+#                end-of-file one a run over the target's files (read from OBS;
+#                for a working copy of the target itself, only while OBS still
+#                holds the revision it was checked out at)
 #                has too, is printed as pre-existing, not judged; so is an
 #                .obscpio/.obsinfo FilesReferencedInSpec that run has for the previous Version's
 #                file name (an obs_scm bump renames the archive)
@@ -2293,11 +2295,13 @@ def oldentries(out, entries, baseout="", basedir="", guard=""):
     return 1 if judged else 0
 
 
-def validatebase(dest, kind, a, b=""):
+def validatebase(dest, kind, a, b="", c=""):
     # The package directory as the target holds it, in DEST/<dir name>, for a
     # validate run whose findings oldentries() takes as pre-existing: KIND
     # "target" reads project A package B from OBS, "ref" the git ref A the
-    # caller named (--git-base). validate reads only .spec and .changes, so
+    # caller named (--git-base), "own" A/B from OBS for a working copy of the
+    # target itself, only while A/B is still the revision its first commit C
+    # was checked out at (a later one may hold the change). validate reads only .spec and .changes, so
     # other files are empty stand-ins. 1 when there is no such base with a
     # spec (a new package) or a read fails or differs from the md5 OBS lists
     # for it: then everything is judged.
@@ -2330,9 +2334,17 @@ def validatebase(dest, kind, a, b=""):
                 data = r.stdout
             put(name, data)
         return 0
+    first = None
+    if kind == "own":
+        r = subprocess.run(["git", "log", "-1", "--format=%s", c], capture_output=True, text=True)
+        m = re.fullmatch(r"geectl base \S+ ([0-9a-f]{32})", r.stdout.strip()) if r.returncode == 0 else None
+        first = geectl_json(["remote", "list-files", a, b]) if m else None
+        if not first or first.get("srcmd5") != m.group(1):
+            return 1
+        kind = "target"
     if kind != "target":
         return 1
-    files = remote_files(a, b)
+    files = remote_files(a, b, first=first)
     if not files or not any(n.endswith(".spec") for n in files):
         return 1
     for name in files:
@@ -2884,7 +2896,8 @@ if [ -e "${changes[0]}" ]; then
   # Only the change's own findings are judged: one in an entry older than the
   # newest --entries is not (old entries are never rewritten), nor one without
   # an entry line that a run over the target's files reports too (--git-base:
-  # that ref's). No target to read, a new package, or a failed read:
+  # that ref's; a working copy of the target itself: OBS's, while still its
+  # checkout revision). No target to read, a new package, or a failed read:
   # everything is judged.
   if [ $rc -ne 0 ]; then
     : > "$log/changelog-validate-base.txt"; bargs=()
@@ -2896,6 +2909,8 @@ if [ -e "${changes[0]}" ]; then
       if [ "${target%%/*}" != "$oown" ]; then
         bargs=(target "${target%%/*}" "$pkg"); [[ $target == */* ]] && bargs[2]=${target#*/}
       fi
+    elif [ -n "$own" ] && [ "$tprj" = "$own" ] && [ "$backend" != git ] && [ -n "${root:-}" ]; then
+      bargs=(own "$own" "$tpkg" "$root")
     fi
     if [ ${#bargs[@]} -gt 0 ] && py validatebase "$log/validate-base" "${bargs[@]}" 2>> "$log/changelog-validate-base.txt"; then
       geectl changelog validate "$log/validate-base/$(basename "$PWD")" "${vargs[@]}" >> "$log/changelog-validate-base.txt" 2>&1

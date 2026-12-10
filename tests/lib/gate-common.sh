@@ -69,11 +69,12 @@ case "$1 $2" in
     m=$(md5sum < "$FACTORY/foo.changes" | cut -d' ' -f1); x=""; sm=00000000000000000000000000000000
     [ -z "${TARGET_SPEC:-}" ] || sm=$(tspec | md5sum | cut -d' ' -f1)
     [ -z "${TARGET_EXTRA:-}" ] || x=", {\"name\": \"$TARGET_EXTRA\", \"size\": 1, \"mtime\": 1, \"md5\": \"1\"}"
-    echo "{\"project\": \"openSUSE:Factory\", \"package\": \"foo\", \"files\": [{\"name\": \"foo.changes\", \"size\": 1, \"mtime\": 1, \"md5\": \"$m\"}, {\"name\": \"foo.spec\", \"size\": 1, \"mtime\": 1, \"md5\": \"$sm\"}$x]}"; exit 0 ;;
+    echo "{\"project\": \"openSUSE:Factory\", \"package\": \"foo\", \"srcmd5\": \"${TARGET_SRCMD5:-ffffffffffffffffffffffffffffffff}\", \"files\": [{\"name\": \"foo.changes\", \"size\": 1, \"mtime\": 1, \"md5\": \"$m\"}, {\"name\": \"foo.spec\", \"size\": 1, \"mtime\": 1, \"md5\": \"$sm\"}$x]}"; exit 0 ;;
   # TARGET_SPEC=empty|trunc|html: a read that exits 0 with an empty, cut or error-page body
-  "remote cat") [ "$3 $4 $5" = "openSUSE:Factory foo foo.spec" ] && [ -n "${TARGET_SPEC:-}" ] && {
+  # TARGET_PRJ: the project the fake serves (a working copy of the target itself names its own)
+  "remote cat") [ "$3 $4 $5" = "${TARGET_PRJ:-openSUSE:Factory} foo foo.spec" ] && [ -n "${TARGET_SPEC:-}" ] && {
       case $TARGET_SPEC in empty) ;; trunc) printf 'Name:' ;; html) echo '<html><body>502 Bad Gateway</body></html>' ;; *) tspec ;; esac; exit 0; }
-    [ "$3 $4" = "openSUSE:Factory foo" ] && [ -f "$FACTORY/$5" ] && { cat "$FACTORY/$5"; exit 0; } ;;
+    [ "$3 $4" = "${TARGET_PRJ:-openSUSE:Factory} foo" ] && [ -f "$FACTORY/$5" ] && { cat "$FACTORY/$5"; exit 0; } ;;
   # The run over the unchanged tree gate.sh rebuilds (any DIR but .) answers
   # VALIDATE_BASE_ERR, or with VALIDATE_BASE_V7 a FilesReferencedInSpec for each file there but the
   # specs, .changes and _ files.
