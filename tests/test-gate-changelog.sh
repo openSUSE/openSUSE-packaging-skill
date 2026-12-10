@@ -289,6 +289,29 @@ out="$(VALIDATE_ERR="$(verr "$V7")" VALIDATE_BASE_ERR="$(verr "$V7")" TARGET_ABS
 grep -qF "## changelog-validate: rc=24" <<<"$out" \
   && pass "a new package's working copy: its first commit is no base" \
   || { fail "new package working copy"; printf '%s\n' "$out" | sed 's/^/    /'; }
+# A working copy of the target itself (codenomad in devel:tools, node_modules.obscpio
+# reached only through %include): the target's revision on OBS is the base while it is
+# still the one the working copy was checked out at; once it moved, nothing is.
+NM="node_modules.obscpio:0: $R33"
+mkdir -p "$work/v7wc" && ( cd "$work/v7wc" && g init -q -b main && git config geectl.project devel:example \
+  && git config geectl.package foo && git config geectl.backend obs && printf 'Name: foo\n' > foo.spec \
+  && cp "$work/factory/foo.changes" . && : > node_modules.obscpio && g add . && g commit -qm "geectl base 3 0123456789abcdef0123456789abcdef" \
+  && entry "Thu Oct 22 10:00:00 UTC 2026" "Update" > n && cat "$work/factory/foo.changes" >> n && mv n foo.changes ) \
+  || fail "could not build the target working-copy fixture"
+v7wc() { out="$(VALIDATE_ERR="$(verr "$NM")" VALIDATE_BASE_V7=1 TARGET_SPEC=1 TARGET_PRJ=devel:example TARGET_SRCMD5=$1 TARGET_EXTRA=$2 \
+  FACTORY="$work/factory" PATH="$work/bin:$PATH" bash "$GATE" "$work/v7wc" 2>&1)"; }
+v7wc 0123456789abcdef0123456789abcdef node_modules.obscpio
+grep -qF "## changelog-validate: rc=0" <<<"$out" && grep -qF "pre-existing, not judged (also on the base): $NM" <<<"$out" \
+  && pass "working copy of the target: a FilesReferencedInSpec the target's checked-out revision has too is pre-existing" \
+  || { fail "working copy of the target, base on OBS"; printf '%s\n' "$out" | sed 's/^/    /'; }
+v7wc 0123456789abcdef0123456789abcdef ""
+grep -qF "## changelog-validate: rc=24" <<<"$out" \
+  && pass "working copy of the target: a FilesReferencedInSpec the target lacks stays red" \
+  || { fail "working copy of the target, new finding"; printf '%s\n' "$out" | sed 's/^/    /'; }
+v7wc fedcba9876543210fedcba9876543210 node_modules.obscpio
+grep -qF "## changelog-validate: rc=24" <<<"$out" \
+  && pass "working copy of the target: a target that moved since the checkout is no base" \
+  || { fail "working copy of the target, target moved"; printf '%s\n' "$out" | sed 's/^/    /'; }
 
 echo "---"; [ "$fails" = 0 ] && echo "all gate checks passed" || echo "$fails FAILED"
 exit $((fails > 0))

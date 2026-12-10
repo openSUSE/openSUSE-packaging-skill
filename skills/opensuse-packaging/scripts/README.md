@@ -356,7 +356,9 @@ Usage: gate.sh [DIR] [--entries N] [--amend-top AUTHOR] [--squash-mine AUTHOR] [
   --entries N  entries the submission adds vs the target (`geectl changelog
                validate`, default 1); a header or order
                finding (EntrySequence) validate makes in an older entry, or a file-level or
-               end-of-file one a run over the target's files (read from OBS)
+               end-of-file one a run over the target's files (read from OBS;
+               for a working copy of the target itself, only while OBS still
+               holds the revision it was checked out at)
                has too, is printed as pre-existing, not judged; so is an
                .obscpio/.obsinfo FilesReferencedInSpec that run has for the previous Version's
                file name (an obs_scm bump renames the archive)
