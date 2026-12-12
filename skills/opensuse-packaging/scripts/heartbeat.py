@@ -38,13 +38,15 @@ names the line to add).
 
 import argparse
 import json
+import os
 import re
-import subprocess
 import sys
 import urllib.parse
 
-SERVER = "http://127.0.0.1:4096"
-DEFAULT_CONTAINER = "opensuse-packaging-work-agent"
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import _opencode  # noqa: E402
+from _opencode import DEFAULT_CONTAINER, SID, Fail, children  # noqa: E402
+
 ENABLE = (
     'automations are off: set "automations": true at the top level (opencode 2.4 '
     'and later; under "experimental" before) in the instance\'s settings file '
@@ -66,50 +68,19 @@ FINISH = """HEARTBEAT, FINISH (automated every {every}; this session is being re
 When every item of the batch is landed, forwarded, filed or blocked with a recorded reason and no sub-agent runs, reply instead with the single line `DONE <batch>`. Never accept, decline or comment on anyone else's item; no Bugzilla write."""
 
 
-class Fail(Exception):
-    def __init__(self, code, msg):
-        super().__init__(msg)
-        self.code = code
-
-
 def api(container, method, path, body=None):
     """The server's JSON answer to one API call; Fail on an HTTP error."""
-    cmd = ["podman", "exec"]
-    script = f'opencode api {method} "$0" --server {SERVER}'
-    if body is not None:
-        cmd.append("-i")
-        script += ' -d "$(cat)"'
-    cmd += [container, "sh", "-c", script, path]
     try:
-        r = subprocess.run(
-            cmd,
-            input=None if body is None else json.dumps(body),
-            capture_output=True,
-            text=True,
-            timeout=120,
-        )
-    except (OSError, subprocess.SubprocessError) as e:
-        raise Fail(2, f"cannot run podman: {e}") from None
-    # opencode api prints the body on stdout and "HTTP <code> ..." on stderr.
-    text = r.stdout.strip()
-    m = re.search(r"^HTTP (\d{3})\b", r.stderr or "", re.M)
-    status = int(m.group(1)) if m else (200 if r.returncode == 0 else None)
-    if status is None:
-        raise Fail(
-            2,
-            f"no answer from the server in {container}: "
-            f"{(r.stderr or text).strip()[:300]}",
-        )
-    if status >= 400:
-        if status == 403 or re.search(
-            r"automations?\b.*(disabled|not enabled|experimental)", text, re.I
+        return _opencode.api(container, method, path, body)
+    except Fail as e:
+        if e.status and (
+            e.status == 403
+            or re.search(
+                r"automations?\b.*(disabled|not enabled|experimental)", e.text, re.I
+            )
         ):
-            raise Fail(3, ENABLE)
-        raise Fail(1, f"{method} {path}: HTTP {status}: {text[:300]}")
-    try:
-        return json.loads(text) if text else {}
-    except ValueError:
-        raise Fail(2, f"{method} {path}: not JSON: {text[:300]}") from None
+            raise Fail(3, ENABLE) from None
+        raise
 
 
 def session(container, sid):
@@ -121,22 +92,7 @@ def busy(s):
     return bool(t.get("busy")) and t.get("busy", 0) > t.get("idle", 0)
 
 
-SID = re.compile(r"ses_[A-Za-z0-9]+")
 DEPTH = 3  # the image's experimental.subagent_depth
-
-
-def children(container, sid):
-    """The ids of a session's child sessions, every page."""
-    out, cursor = [], None
-    while True:
-        q = f"/api/session?parentID={sid}&limit=200"
-        if cursor:
-            q += "&cursor=" + urllib.parse.quote(str(cursor), safe="")
-        d = api(container, "GET", q)
-        out += [k for k in d.get("data") or [] if SID.fullmatch(str(k.get("id")))]
-        cursor = (d.get("cursor") or {}).get("next")
-        if not cursor or not d.get("data"):
-            return out
 
 
 def state_of(container, sid, forms):

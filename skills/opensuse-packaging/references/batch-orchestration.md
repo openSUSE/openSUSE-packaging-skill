@@ -20,6 +20,9 @@ stay exactly as their owners state them. Briefing each child is `references/toke
 - **On every agent return**, in this order: record the item's new phase; surface anything
   the user must decide (below); fill the free slots — review lane first up to B − N, then
   the work lane from the queue.
+- **Title each child `<phase> <package>`**: its task description, phase = its playbook
+  (`update-build`, `changes-review`, `submit-watch`, `triage`, `incoming-review`), e.g.
+  `update-build gdal`. `token-use.py` attributes the child's tokens by that title.
 - **Nothing waits for a wave.** Run every child in the background and take each as it
   returns. One item's fix loop holds only its own slot; the other items go on.
 
