@@ -70,6 +70,11 @@ case "$1" in
       build-log)
         [ -z "${MUTATE:-}" ] || python3 -I -c 'import json, sys
 st = json.load(open(sys.argv[1])); st["review"] = {"verdict": "PASS"}; json.dump(st, open(sys.argv[1], "w"))' "$MUTATE"
+        # tail-only: a log past geectl's 4 MiB read cap, whose default read is its tail
+        case " $* " in *" --start 0 "*) h=1 ;; *) h="" ;; esac
+        [ -e "$OB/head-fail" ] && [ -n "$h" ] && { echo "geectl: api.opensuse.org returned 500" >&2; exit 1; }
+        [ -f "$OB/log-$5-$6-$4" ] && [ -e "$OB/tail-only" ] && [ -z "$h" ] \
+          && { tail -n +2 "$OB/log-$5-$6-$4"; exit 0; }
         [ -f "$OB/log-$5-$6-$4" ] && { cat "$OB/log-$5-$6-$4"; exit 0; } ;;
     esac ;;
 esac
@@ -172,6 +177,17 @@ printf '[  100s] ... finished "build foo.spec" at Mon Nov  2 2026.\n' > "$work/o
 [ "$rc" = 4 ] && grep -qF "VERDICT: PENDING" <<<"$out" && grep -qF "openSUSE_Tumbleweed/aarch64 on unknown sources" <<<"$out" \
   && pass "--obs-build: a green log naming no sources is PENDING, not recorded" \
   || { fail "--obs-build green log, unknown sources: rc=$rc"; printf '%s\n' "$out" | sed 's/^/    /'; }
+# A log past geectl's 4 MiB read cap: its default read is the tail, without the
+# Building … srcmd5 line (comfy-embedded-docs, sdrangel, gdal); the log is read from byte 0.
+TO=$(obstamp); blog x86_64 "$SRC" finished; blog aarch64 "$SRC" finished; touch "$work/ob/tail-only"; vdgreen; ob
+[ "$rc" = 0 ] && grep -qF "OBS build of tree ${TO:0:12} recorded" <<<"$out" && [ "$(sv "$SO" build.srcmd5)" = "$SRC" ] \
+  && pass "--obs-build: a log longer than geectl's read cap is read from its head: recorded" \
+  || { fail "--obs-build log past the read cap: rc=$rc"; printf '%s\n' "$out" | sed 's/^/    /'; }
+touch "$work/ob/head-fail"; vdgreen; ob
+[ "$rc" = 1 ] && grep -qF "VERDICT: UNKNOWN" <<<"$out" && grep -qF "cannot read the build log of openSUSE_Tumbleweed/" <<<"$out" \
+  && pass "--obs-build: a log whose head cannot be read is UNKNOWN, never green" \
+  || { fail "--obs-build log head unreadable: rc=$rc"; printf '%s\n' "$out" | sed 's/^/    /'; }
+rm -f "$work/ob/tail-only" "$work/ob/head-fail"
 # A verdict of another shape than geectl gives is not read: UNKNOWN.
 for bad in '{"verdict": "GREEN", "green": ["openSUSE_Tumbleweed/x86_64"], "red": [{"label": "openSUSE_Tumbleweed/aarch64", "code": "failed"}], "pending": [], "pre_existing": []}' \
            '{"verdict": "GREEN", "green": "openSUSE_Tumbleweed/x86_64", "red": [], "pending": [], "pre_existing": []}' \
@@ -603,6 +619,27 @@ vdgreen; ob
 orx "$(st_ x86_64 succeeded)$(st_ aarch64 succeeded)$(lpd succeeded "")"; vd FAILED "" "$(ej 16.1/x86_64 failed)"; ob
 [ "$rc" = 1 ] && grep -qF "VERDICT: RED" <<<"$out" && grep -qF "16.1/x86_64" <<<"$out" && [ -z "$(sv "$SO" build)" ] \
   && pass "--obs-build: a failed 16.1 build the link origin builds green is red" || { fail "--obs-build new 16.1 failure: rc=$rc"; printf '%s\n' "$out" | sed 's/^/    /'; }
+# The stamp's target is the link origin (devel:example), but --target
+# openSUSE:Factory is the user's: Factory's scope is judged, Tumbleweed only,
+# and the reds are still compared with the link origin (codenomad, swift-lang).
+rm -f "$work/ob/verdict-argv"
+vd GREEN "$(gl openSUSE_Tumbleweed/x86_64)$(gl openSUSE_Tumbleweed/aarch64)" "" "" "" "$(ej 16.1/x86_64 failed)"; ob --target openSUSE:Factory
+[ "$rc" = 0 ] && grep -qF -- "--target openSUSE:Factory" "$work/ob/verdict-argv" && [ "$(sv "$SO" build.scope)" = factory ] \
+  && [ "$(sv "$SO" build.others)" = "[]" ] && [ "$(sv "$SO" build.factory)" = True ] \
+  && grep -qF "note: --target openSUSE:Factory judges Factory's scope (no Leap 16): the reds are compared with devel:example/foo, the link origin" <<<"$out" \
+  && pass "--obs-build --target openSUSE:Factory on a link: Factory's scope judged, the stamp recording it" \
+  || { fail "--obs-build --target openSUSE:Factory on a link: rc=$rc"; printf '%s\n' "$out" | sed 's/^/    /'; }
+orx "$(st_ x86_64 succeeded)$(st_ aarch64 unresolvable)$(lpd succeeded "")"; rx "$(st_ x86_64 succeeded)$(st_ aarch64 unresolvable)$(lpd failed "")"
+vd FAILED "" "$(ej openSUSE_Tumbleweed/aarch64 unresolvable)"; ob --target openSUSE:Factory
+[ "$rc" = 0 ] && grep -qF "VERDICT: GREEN" <<<"$out" && grep -qF "16.1/x86_64 failed" <<<"$out" && [ "$(sv "$SO" build.scope)" = factory ] \
+  && [ "$(sv "$SO" build.preexisting)" = "['openSUSE_Tumbleweed/aarch64 unresolvable']" ] \
+  && pass "--obs-build --target openSUSE:Factory: a Leap 16 red is not judged when the results are judged whole" \
+  || { fail "--obs-build --target openSUSE:Factory rejudge: rc=$rc"; printf '%s\n' "$out" | sed 's/^/    /'; }
+vd FAILED "" "$(ej openSUSE_Tumbleweed/aarch64 unresolvable)"; ob
+[ "$rc" = 1 ] && grep -qF "VERDICT: RED" <<<"$out" && grep -qF "16.1/x86_64" <<<"$out" \
+  && pass "--obs-build without --target: the stamp's devel target judges Leap 16, a red there stays red" \
+  || { fail "--obs-build devel scope: rc=$rc"; printf '%s\n' "$out" | sed 's/^/    /'; }
+orx "$(st_ x86_64 succeeded)$(st_ aarch64 succeeded)$(lpd succeeded "")"
 vd GREEN "$(gl openSUSE_Tumbleweed/x86_64)$(gl openSUSE_Tumbleweed/aarch64)" "" "" "" "$(ej openSUSE_Factory_zSystems/s390x building)"; ob --arches s390x
 [ "$rc" = 0 ] && grep -qF "openSUSE_Factory_zSystems/s390x building" <<<"$out" \
   && pass "--obs-build --arches s390x: a repo the link origin disables is not judged, not pending" \

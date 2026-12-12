@@ -96,9 +96,10 @@
 #                and this keeps a PRE-EXISTING one on a repo/arch --repos or
 #                --arches names only for the origin's same detail, judges one
 #                the origin has no build of as a red geectl leaves; a failed one,
-#                like each green build, counts only once its log and job show the
-#                current sources (unknown or older sources: PENDING; no job of a
-#                link: UNKNOWN), and a payload of another shape is UNKNOWN. A red geectl
+#                like each green build, counts only once its log (read from byte 0)
+#                and job show the current sources (unknown or older sources:
+#                PENDING; no job of a link, an unreadable log: UNKNOWN), and a
+#                payload of another shape is UNKNOWN. A red geectl
 #                leaves is compared too, with the link origin, else the stamp's
 #                target when another package, else --target: the same code
 #                there is PRE-EXISTING, so is a red on a repo/arch the
@@ -120,7 +121,9 @@
 #   --target PRJ[/PKG]  with --obs-build: the package a red is compared with when
 #                the checkout has no link and its stamp names no other
 #                package (a branch whose _link was removed); another
-#                project than the checkout's
+#                project than the checkout's. openSUSE:Factory also judges
+#                Factory's scope, Tumbleweed without Leap 16, on a link too
+#                (the stamp's build "scope": factory)
 # Parsing a spec runs its %(...), Lua and the files it includes as you, and %prep
 # runs the package's code. Both run in a sandbox of /usr/bin/bwrap: no network,
 # only /usr and /etc of the host, HOME=/tmp/home, the checkout read-only, a
@@ -922,8 +925,11 @@ def obsbuild(path, d, prj, pkg, tmp, outdir, summary, repos="", arches="", given
     linked = bool(origin)
     if linked:
         srcmd5 = None
-    tprj = (st.get("target") or "").split("/")[0]
-    leap = not (tprj == "openSUSE:Factory" or tprj.startswith("openSUSE:Factory:"))
+    # Leap 16 is judged unless the stamp's target or an explicit --target is
+    # Factory: a link origin wins the stamp's target, never the user's --target
+    fac = [p for p in ((st.get("target") or "").split("/")[0], given.split("/")[0])
+           if p == "openSUSE:Factory" or p.startswith("openSUSE:Factory:")]
+    leap = not fac
     remote = listing(d, prj, pkg)
     if remote is None:
         print("VERDICT: UNKNOWN — cannot read the files OBS lists for %s" % who)
@@ -998,8 +1004,9 @@ def obsbuild(path, d, prj, pkg, tmp, outdir, summary, repos="", arches="", given
         if tp and (tp, tk or pkg) != (prj, pkg):
             ref = (tp, tk or pkg)
     if given and ref:
-        print("note: --target %s is not consulted: the reds are compared with %s/%s, the %s"
-              % (given, ref[0], ref[1], "link origin" if origin else "stamp's target"))
+        print("note: --target %s %s: the reds are compared with %s/%s, the %s"
+              % (given, "judges Factory's scope (no Leap 16)" if given.split("/")[0] in fac else "is not consulted",
+                 ref[0], ref[1], "link origin" if origin else "stamp's target"))
     elif given:
         tp, _, tk = given.partition("/")
         ref = (tp, tk or pkg)
@@ -1082,7 +1089,8 @@ def obsbuild(path, d, prj, pkg, tmp, outdir, summary, repos="", arches="", given
             return 1
         cur["build"] = {"verdict": "GREEN", "kind": "obs", "srcmd5": srcmd5 or built_srcmd5, "builds": done,
                         "repos": sorted(judged), "factory": factory, "others": sorted(others),
-                        "added": sorted(added), "preexisting": pre, "time": now()}
+                        "added": sorted(added), "preexisting": pre,
+                        "scope": "factory+leap16" if leap else "factory", "time": now()}
         save(path, cur)
         shown = ", ".join(done[:6]) + (" +%d more" % (len(done) - 6) if len(done) > 6 else "")
         pe = "; PRE-EXISTING: %s" % ", ".join(pre) if pre else ""
@@ -1098,7 +1106,10 @@ def obsbuild(path, d, prj, pkg, tmp, outdir, summary, repos="", arches="", given
         that cannot be told."""
         logf = os.path.join(tmp, "%s-%s-%s.log" % (repo, arch, name.replace(":", "_")))
         with open(logf, "w", encoding="utf-8") as fh:
-            _, err = geectl_run(["build", "build-log", prj, name, repo, arch, "--format", "text"], out=fh)
+            # from byte 0: geectl's default read of a log past 4 MiB is its tail,
+            # without the Building … srcmd5 line
+            _, err = geectl_run(["build", "build-log", prj, name, repo, arch, "--format", "text",
+                                 "--start", "0"], out=fh)
         if err:
             raise Unreadable("cannot read the build log of %s: %s" % (label, err))
         with open(logf, encoding="utf-8", errors="replace") as fh:
@@ -1698,12 +1709,16 @@ def buildrequires(path, lines):
 def host_parse(lines, err, path):
     # a parse that stops on what only the build root has: a macro a missing
     # BuildRequires defines (Requires: %{apache_mmn} without apache2-devel), or
-    # %requires_eq/%pkg_vcmp asking about a package this host lacks
+    # %requires_eq/%pkg_vcmp asking about a package this host lacks, or an
+    # interpreter python-rpm-macros finds missing (%if on python314 macros)
     if re.search(r"is obsolete|not specified|invalid option|Unknown option", err):
         return None
     msg = "\n".join(errors(err))
+    missing = re.search(r"!!_\{([^}\s]+)\}_not_installed_!!", msg)
     if "does not resolve" in msg or "(~~~" in msg:
         why = "a package %requires_eq or %pkg_vcmp asks about"
+    elif missing:
+        why = "%s, which is not installed here" % missing.group(1)
     else:
         own = set(re.findall(r"^\s*%(?:define|global)\s+(\w+)", "\n".join(lines), re.M))
         names = [n for n in dict.fromkeys(re.findall(r"%\{?[?!]*([A-Za-z_]\w*)", msg))
