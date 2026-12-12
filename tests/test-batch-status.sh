@@ -274,7 +274,7 @@ run show --workdir "$O" --batch $A
 grep -q STALE "$out" && fail "a fresh agent shown STALE" || pass "a fresh agent is not STALE"
 python3 -I -c 'import json,sys; d=json.load(open(sys.argv[1])); d["items"][0]["event_time"]="2020-01-01T00:00:00Z"; json.dump(d, open(sys.argv[1],"w"))' "$FA"
 run show --workdir "$O" --batch $A; rc=$?
-[ $rc -eq 0 ] && head -1 "$out" | grep -q '1 in flight (1 STALE)' && grep -qE '^foo +gating +STALE ob-foo ' "$out" \
+[ $rc -eq 0 ] && head -1 "$out" | grep -q '1 in flight; 1 STALE;' && grep -qE '^foo +gating +STALE ob-foo ' "$out" \
   && grep -qE '^IN-FLIGHT ob-foo \[foo\] since .* STALE$' "$out" \
   && pass "show: STALE agent in the verdict, row and IN-FLIGHT line" || fail "show stale: rc=$rc $(cat "$out")"
 run open --workdir "$O"
@@ -287,6 +287,30 @@ run show --workdir "$O" --batch $A --stale-hours 1000000
 grep -qE '^foo +gating +STALE ob-foo ' "$out" && pass "an unreadable event_time counts as STALE" || fail "unreadable time: $(cat "$out")"
 run open --workdir "$O" --stale-hours 0; r1=$?; run show --workdir "$O" --batch $A --stale-hours x; r2=$?
 [ "$r1$r2" = 22 ] && pass "--stale-hours 0 or not a number: exit 2" || fail "--stale-hours bad: rc=$r1$r2"
+
+# 25b. an item nobody works on goes STALE too: no agent in queued, updating, gating,
+# reviewing, fixing or ready-to-file past --stale-hours; filed and waiting-user wait on others.
+Q="$W/q"; mkdir -p "$Q"; C=update-20261208T09; FC="$Q/status/$C.json"
+for it in q1 r1 g1 f1 w1 n1; do run event --workdir "$Q" --batch $C --item $it --phase queued --event q; done
+run event --workdir "$Q" --batch $C --item r1 --phase ready-to-file --event "review PASS"
+run event --workdir "$Q" --batch $C --item g1 --phase gating --event "build pending"
+run event --workdir "$Q" --batch $C --item f1 --phase filed --event "sr#3"
+run event --workdir "$Q" --batch $C --item w1 --phase waiting-user --event "x" --ask "go?"
+python3 -I -c 'import json,sys; d=json.load(open(sys.argv[1]))
+for i in d["items"]:
+    if i["id"] != "n1": i["event_time"] = "2020-01-01T00:00:00Z"
+json.dump(d, open(sys.argv[1], "w"))' "$FC"
+run open --workdir "$Q"; rc=$?
+[ $rc -eq 0 ] && head -1 "$out" | grep -q '; 3 STALE$' && grep -qE "^$C +q1 +queued +STALE - " "$out" \
+  && grep -qE "^$C +r1 +ready-to-file +STALE - " "$out" && grep -qE "^$C +g1 +gating +STALE - " "$out" \
+  && ! grep -qE " (f1|w1|n1) .*STALE" "$out" \
+  && pass "open: an idle queued, ready-to-file or gating item past the threshold is STALE; filed, waiting-user and fresh are not" \
+  || fail "open idle stale: rc=$rc $(cat "$out" "$err")"
+run show --workdir "$Q" --batch $C
+head -1 "$out" | grep -q '0 in flight; 3 STALE;' && grep -qE '^q1 +queued +STALE - ' "$out" \
+  && pass "show: idle STALE items counted and marked" || fail "show idle stale: $(cat "$out")"
+run open --workdir "$Q" --stale-hours 1000000
+grep -q 'STALE [-a-z]' "$out" && fail "--stale-hours not honoured for idle items" || pass "--stale-hours applies to idle items"
 
 # 26. open on a corrupt status file is exit 3, never a shorter list.
 printf '{' > "$O/status/update-20261209T09.json"

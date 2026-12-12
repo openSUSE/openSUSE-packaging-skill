@@ -57,14 +57,14 @@ ENABLE = (
 DRAIN = """HEARTBEAT (automated every {every}; the user's standing setup). Unattended: never use the question tool; a decision is recorded with batch-status.py event --ask and reported, and you go on with the other items. Do these steps in order, then reply with ONE line `HEARTBEAT <batch> <n in flight> <n blocked> <what you moved or started>`:
 1. Process the user's queued messages in this session first, if there are any.
 2. Collect the hand-backs of finished sub-agents and move each item on per references/batch-orchestration.md: gate, review, commit, file, forward when autoforward-gate.sh says ELIGIBLE; record every step with batch-status.py event.
-3. Run batch-status.py open --workdir {workdir}. For each item marked STALE, or with no sub-agent running, re-dispatch it or record with batch-status.py event why it is blocked.
+3. Run batch-status.py open --workdir {workdir} and read all of it; never cut it with head or tail. Each STALE item and each queued item with no agent: once any agent it names is confirmed gone, spawn a sub-agent for it, close it as superseded, or block it, with a batch-status.py event (superseded: phase blocked, --blocker 'superseded: <why>'). Any other item with no sub-agent running: re-dispatch it or record why it is blocked.
 4. Re-check the blocked items whose blocker may have cleared (a dependency landed, a build finished, a request was accepted or declined) and move them on.
-Never stop because a step waits: a busy session or a rate limit means retry at the next heartbeat. If nothing is in flight, nothing blocked can move and no sub-agent runs, reply instead with the single line `QUEUE-EMPTY <batch>`. Never accept, decline or comment on anyone else's item; no Bugzilla write."""
+Never stop because a step waits: a busy session or a rate limit means retry at the next heartbeat. Reply instead with the single line `QUEUE-EMPTY <batch>` only when open lists 0 items outside waiting-user and nothing is in flight, no sub-agent runs and nothing blocked can move. Never accept, decline or comment on anyone else's item; no Bugzilla write."""
 
 FINISH = """HEARTBEAT, FINISH (automated every {every}; this session is being retired). Unattended: never use the question tool; a decision is recorded with batch-status.py event --ask and reported. Start no new item and no new find. Do these steps in order, then reply with ONE line `HEARTBEAT <batch> <n in flight> <n blocked> <what you moved>`:
 1. Process the user's queued messages in this session first, if there are any.
 2. Collect the hand-backs of finished sub-agents and move each open item on to its end state or to a recorded blocker, recording every step with batch-status.py event.
-3. Run batch-status.py open --workdir {workdir}; for each item marked STALE, or with no sub-agent running, re-dispatch it once or record why it is blocked.
+3. Run batch-status.py open --workdir {workdir} and read all of it; never cut it with head or tail. Each STALE item and each queued item with no agent: once any agent it names is confirmed gone, spawn a sub-agent for it, close it as superseded, or block it, with a batch-status.py event (superseded: phase blocked, --blocker 'superseded: <why>'). Any other item with no sub-agent running: re-dispatch it once or record why it is blocked.
 When every item of the batch is landed, forwarded, filed or blocked with a recorded reason and no sub-agent runs, reply instead with the single line `DONE <batch>`. Never accept, decline or comment on anyone else's item; no Bugzilla write."""
 
 

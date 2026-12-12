@@ -89,6 +89,21 @@ p=$(body 'd["action"]["prompt"]')
 run create --session ses_main --mode drain --expires "in 2 hours"
 [ "$(body 'd["expires"]')" = "in 2 hours" ] && pass "--expires is passed through" || fail "--expires"
 
+# A heartbeat that read `open | head -3` answered QUEUE-EMPTY over 50 idle items:
+# both prompts read open whole and leave no STALE or agentless queued item untouched.
+for mode in drain finish; do
+  run create --session ses_main --mode $mode
+  p=$(body 'd["action"]["prompt"]')
+  grep -q 'read all of it; never cut it with head or tail' <<<"$p" && ! grep -qE '\| *(head|tail)' <<<"$p" \
+    && pass "$mode: open is read whole, never through head or tail" || fail "$mode reads open whole: $p"
+  grep -q 'Each STALE item and each queued item with no agent: .*spawn a sub-agent for it, close it as superseded, or block it' <<<"$p" \
+    && pass "$mode: every STALE or agentless queued item is restarted, closed or blocked" || fail "$mode stale: $p"
+done
+run create --session ses_main --mode drain
+p=$(body 'd["action"]["prompt"]')
+grep -q '.QUEUE-EMPTY <batch>. only when open lists 0 items outside waiting-user and nothing is in flight' <<<"$p" \
+  && pass "drain: QUEUE-EMPTY only when open lists nothing but waiting-user and nothing is in flight" || fail "drain QUEUE-EMPTY: $p"
+
 touch "$STUB/off"
 run create --session ses_main --mode drain; rc=$?
 [ "$rc" = 3 ] && grep -q '"automations": true at the top level' "$err" && grep -q 'opencode.json' "$err" \

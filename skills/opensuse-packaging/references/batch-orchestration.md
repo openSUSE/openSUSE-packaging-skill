@@ -46,6 +46,10 @@ A scheduled run opens its own batch, but earlier batches may still hold open ite
    included, is never added to the new one — `event` refuses it (exit 2) and names that
    batch — and every later event of it goes to that original batch. A new upstream
    version of such an item goes back to `queued` there.
+3. **The find is an item too, and it ends.** Record it as `sweep-find-<batch>` with its
+   agent; the moment it returns, end it (`landed`, `find done: <n> candidates`). End every
+   earlier sweep's still-open `sweep-find-*` item as superseded (`blocked`, `--blocker
+   'superseded by <batch>'`): an unclosed find stays open forever.
 
 A corrupt status file stops every new item (`event` exit 3, whatever the batch): report it
 at once.
@@ -133,9 +137,11 @@ puts reports) it keeps, per batch:
   recorded review decide, as for memory.
 - `batch-status.py show` prints a verdict line and one row per item; `--json` the
   document. The batch's final report is that table plus the ids.
-- **`STALE`** in `show` or `open`: an item claims an agent but has had no event for
-  `--stale-hours` (default 6). That alone is not proof the agent returned: check on it,
-  and re-dispatch only once it is confirmed gone.
+- **`STALE`** in `show` or `open`: an item has had no event for `--stale-hours`
+  (default 6) and either claims an agent or claims none in a phase that needs one
+  (`queued` to `ready-to-file`; not `filed` or `waiting-user`). A claimed agent's staleness
+  alone is not proof it returned: check on it, and re-dispatch only once it is confirmed
+  gone. An idle `STALE` item is started, closed as superseded, or blocked.
 
 ## Progress lines
 
