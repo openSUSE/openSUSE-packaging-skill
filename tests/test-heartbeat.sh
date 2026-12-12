@@ -94,15 +94,23 @@ run create --session ses_main --mode drain --expires "in 2 hours"
 for mode in drain finish; do
   run create --session ses_main --mode $mode
   p=$(body 'd["action"]["prompt"]')
-  grep -q 'read all of it; never cut it with head or tail' <<<"$p" && ! grep -qE '\| *(head|tail)' <<<"$p" \
-    && pass "$mode: open is read whole, never through head or tail" || fail "$mode reads open whole: $p"
-  grep -q 'Each STALE item and each queued item with no agent: .*spawn a sub-agent for it, close it as superseded, or block it' <<<"$p" \
-    && pass "$mode: every STALE or agentless queued item is restarted, closed or blocked" || fail "$mode stale: $p"
+  grep -q 'open --workdir [^ ]* --json and read all of it; never cut it with head or tail' <<<"$p" && ! grep -qE '\| *(head|tail)' <<<"$p" \
+    && pass "$mode: open is read whole as JSON (untruncated ids), never through head or tail" || fail "$mode reads open whole: $p"
+  grep -q 'Each other stale item and each queued item with no agent: .*spawn a sub-agent for it (or leave it queued while the work lane is full), close it as superseded, or block it' <<<"$p" \
+    && pass "$mode: every stale or agentless queued item is restarted, left for a full lane, closed or blocked" || fail "$mode stale: $p"
+  # A filed item waits weeks on a devel maintainer: checked, never re-dispatched or blocked.
+  grep -q 'A filed item: check its SR or PR .*; it stays filed with no event unless its state changed\.' <<<"$p" \
+    && grep -q 'Any other item outside filed and waiting-user with no sub-agent running' <<<"$p" \
+    && pass "$mode: a filed item is only checked, never re-dispatched or blocked" || fail "$mode filed: $p"
 done
 run create --session ses_main --mode drain
 p=$(body 'd["action"]["prompt"]')
-grep -q '.QUEUE-EMPTY <batch>. only when open lists 0 items outside waiting-user and nothing is in flight' <<<"$p" \
-  && pass "drain: QUEUE-EMPTY only when open lists nothing but waiting-user and nothing is in flight" || fail "drain QUEUE-EMPTY: $p"
+grep -q '.QUEUE-EMPTY <batch>. only when open lists no item outside waiting-user and filed, nothing is in flight' <<<"$p" \
+  && pass "drain: QUEUE-EMPTY with only waiting-user or filed items open and nothing in flight" || fail "drain QUEUE-EMPTY: $p"
+A0="$HERE/../contrib/container/automations/package-update-check.json"
+fa=$(jq -r '.action.prompt' "$A0" | grep -o "start ONE agent named '[^']*'" | cut -d"'" -f2)
+[ -n "$fa" ] && "$HERE/../skills/opensuse-packaging/scripts/batch-status.py" event --workdir "$W" --batch b --item sweep-find-b --phase queued --agent "$fa" --event q > /dev/null 2>&1 \
+  && pass "the update check's find agent name '$fa' is one batch-status.py accepts" || fail "find agent name '$fa' refused"
 
 touch "$STUB/off"
 run create --session ses_main --mode drain; rc=$?
