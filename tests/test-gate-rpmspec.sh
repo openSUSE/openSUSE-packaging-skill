@@ -104,12 +104,35 @@ t
 %prep
 %files
 EOF
+  # an %if on an interpreter only the build root has, as python-rpm-macros reports it
+  # (python-blake3: %if %{python_version_nodots} < 312 with python314 in %pythons)
+  ms rs-ok hostpy <<'EOF'
+BuildRequires:  gate-test-no-such-python
+%define gate_test_py_nodots %([ -x /usr/bin/gate-test-no-such-python ] && echo 314 || echo "!!_{/usr/bin/gate-test-no-such-python}_not_installed_!!")
+%if %{gate_test_py_nodots} < 312
+Requires:       gate-test-old
+%endif
+%description
+t
+%prep
+%files
+EOF
   # spec-cleaner's copy of a flavor-only spec is parsed as its flavor, not the default
   mkdir -p "$work/rs-sc"; cp "$work/rs-ok/_multibuild" "$work/rs-ok/noflavor.spec" "$work/rs-sc/"
 
   # What is wrong in the spec: red, each spec on its own line.
   mkdir -p "$work/rs-red"; printf '<multibuild>\n  <package>doc</package>\n</multibuild>\n' > "$work/rs-red/_multibuild"
   ms rs-red badtag <<<$'Bogus: tag\n%description\nt\n%files'
+  # the same %if with nothing BuildRequired that this host lacks: the build root fails it too
+  ms rs-red hostpyall <<'EOF'
+%define gate_test_py_nodots %([ -x /usr/bin/gate-test-no-such-python ] && echo 314 || echo "!!_{/usr/bin/gate-test-no-such-python}_not_installed_!!")
+%if %{gate_test_py_nodots} < 312
+Requires:       gate-test-old
+%endif
+%description
+t
+%files
+EOF
   ms rs-red sectcomment <<<$'# Unpacks into the crate dir in %prep.\n%description\nt\n%prep\n%files'
   ms rs-red multiline <<'EOF'
 %define two_lines \
@@ -259,6 +282,7 @@ PY
   has rs-ok rpmspec "note: sectnote.spec:6: %build in a comment" "a section name other than %prep in a comment is a note"
   has rs-ok rpmspec "note: noflavor.spec: the default build does not parse, and the spec builds only its flavors" "a flavor-only spec is judged by its flavors"
   has rs-ok rpmspec "UNKNOWN: hostmacro.spec: rpmspec -P stopped on what this host lacks: macro %gate_test_no_such_macro" "a macro of a missing BuildRequires is UNKNOWN"
+  has rs-ok rpmspec "UNKNOWN: hostpy.spec: rpmspec -P stopped on what this host lacks: /usr/bin/gate-test-no-such-python, which is not installed here" "an interpreter only the build root has is UNKNOWN"
   [ "$sbx" = 0 ] || has rs-ok prep "UNKNOWN: %prep of hostmacro.spec not run: rpmspec -P stopped on this host" "not run after an UNKNOWN parse"
   grep -qE '^VERDICT: .*not proven on this host.*gate_test_no_such_macro' <<<"$out" \
     && pass "rpmspec: an UNKNOWN parse is named on the verdict line" || { fail "rpmspec: UNKNOWN not on the verdict line"; grep VERDICT <<<"$out"; }
@@ -267,6 +291,7 @@ PY
   got rs-red
   sec rs-red rpmspec 1
   has rs-red rpmspec "badtag.spec: rpmspec -P fails: error: line 6: Unknown tag: Bogus: tag" "a parse error is red"
+  has rs-red rpmspec "hostpyall.spec: rpmspec -P fails" "a missing interpreter with every BuildRequires installed here is red"
   has rs-red rpmspec "sectcomment.spec:6: %prep in a comment" "%prep in a comment is red"
   has rs-red rpmspec "multiline.spec:13: the comment's macro expands to 3 lines" "a multi-line macro in a comment is red"
   hasnt rs-red rpmspec "multiline.spec:16:" "a one-line expansion in a comment is not"
