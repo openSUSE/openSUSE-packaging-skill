@@ -34,7 +34,9 @@ A scheduled run opens its own batch, but earlier batches may still hold open ite
    open item of every batch. For each: `gating` with no live agent → run `gate.sh
    --obs-build` now and record what it says; a `STALE` agent → check on it: re-dispatch
    only once it is confirmed gone (the run or session that started it has ended, or its
-   result is final), and record that result first; `waiting-user` → re-surface its
+   result is final), and record that result first; a `STALE` item with no agent → start
+   it, close it as superseded (`blocked`, `--blocker 'superseded by <batch>'` or
+   `'superseded: <why>'`), or block it; `waiting-user` → re-surface its
    decision; anything else idle → re-dispatch it, or report why it cannot move.
    A `filed` item → check its SR or PR:
    - still open, on `autoforward-gate.sh` ELIGIBLE → accept and forward it as "Item state
@@ -73,7 +75,7 @@ the moment its agent returns.
 
 | phase | meaning | leaves for |
 |---|---|---|
-| `queued` | candidate verified, no agent yet | `updating` |
+| `queued` | candidate verified, no agent yet | `updating`; a sweep's find item `landed` when it returns; `blocked` when superseded |
 | `updating` | update-build child running (its own gate and nested review included) | `gating`, `reviewing`, `fixing`, `ready-to-file`, `blocked`, `waiting-user` |
 | `gating` | committed in the home branch; OBS build watched, then `gate.sh --obs-build` | `ready-to-file`, `fixing`, `blocked` |
 | `reviewing` | a review the orchestrator started (`REVIEW-PENDING`, or the re-review after a fix) | `ready-to-file`, `fixing`, `blocked` |
@@ -141,7 +143,8 @@ puts reports) it keeps, per batch:
   (default 6) and either claims an agent or claims none in a phase that needs one
   (`queued` to `ready-to-file`; not `filed` or `waiting-user`). A claimed agent's staleness
   alone is not proof it returned: check on it, and re-dispatch only once it is confirmed
-  gone. An idle `STALE` item is started, closed as superseded, or blocked.
+  gone. An idle `STALE` item is started, closed as superseded, or blocked (the sweep,
+  "Each scheduled run").
 
 ## Progress lines
 
