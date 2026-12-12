@@ -17,7 +17,8 @@ output and reasoning apart.
 
 Attribution: a sub-agent session titled `<phase> <package>` (phase one of
 update-build, changes-review, submit-watch, triage, incoming-review) counts for
-that phase and package; any other sub-agent counts under its agent as the
+that phase and package, unless the second word is a bare version or a word
+like "my", "all" or "the"; any other sub-agent counts under its agent as the
 phase, package "unattributed"; a top-level session is phase and package
 "orchestration", and its tree is one row under its own title.
 
@@ -25,7 +26,10 @@ Breakdowns: total, by package, phase, top-level session, batch (the packages
 of the items in <workdir>/status/*.json, as batch-status.py writes them; a
 package in two batches counts in both), day (UTC) and model. The day is the
 session's creation day; --messages reads every message instead and splits by
-the message's day and model. --since keeps what falls on or after that day.
+the message's day and model. --since keeps what falls on or after that day:
+without --messages that is the session's creation day, so a session that
+started earlier and ran on is dropped whole; use --messages for per-day
+accuracy.
 
 The report goes to <workdir>/token-use.json and token-use.md (default
 workdir: DIR/reports), beside status/ and not in it, where batch-status.py
@@ -37,8 +41,8 @@ code, and nothing is written.
 
 Exit: 0 report written · 1 the server refused, no such session, or no session
 in the directory · 2 usage, the container or its server unreachable, or an
-answer not JSON or not the expected shape · 3 a batch status file unreadable or
-corrupt, or the report cannot be written
+answer not JSON or not the expected shape, or a listing that never settles ·
+3 a batch status file unreadable or corrupt, or the report cannot be written
 """
 
 import argparse
@@ -60,10 +64,25 @@ from _opencode import (  # noqa: E402
     api,
     children,
     pages,
+    settled,
 )
 
 PHASES = ("update-build", "changes-review", "submit-watch", "triage", "incoming-review")
 TITLE = re.compile(r"(" + "|".join(PHASES) + r") ([A-Za-z0-9][A-Za-z0-9._+-]*)(?:\s|$)")
+VERSION = re.compile(r"v?\d+(\.\d+)*")
+STOPWORDS = {
+    "a",
+    "all",
+    "an",
+    "any",
+    "each",
+    "every",
+    "my",
+    "new",
+    "our",
+    "the",
+    "this",
+}
 FIELDS = (
     "tokens_input",
     "tokens_cache_read",
@@ -89,23 +108,18 @@ def weight(t):
 
 def tokens(t, where):
     """The five counts of an opencode `tokens` object; Fail on a bad one."""
-    if t is None:
-        return zero()
     cache = t.get("cache") if isinstance(t, dict) else None
-    if not isinstance(t, dict) or not isinstance(cache or {}, dict):
-        raise Fail(2, f"{where}: tokens not an object: {str(t)[:200]}")
-    cache = cache or {}
+    if not isinstance(t, dict) or not isinstance(cache, dict):
+        raise Fail(2, f"{where}: no tokens object with a cache: {str(t)[:200]}")
     out = {
-        "tokens_input": t.get("input", 0),
-        "tokens_cache_read": cache.get("read", 0),
-        "tokens_cache_write": cache.get("write", 0),
-        "tokens_out": t.get("output", 0),
-        "tokens_reasoning": t.get("reasoning", 0),
+        "tokens_input": t.get("input"),
+        "tokens_cache_read": cache.get("read"),
+        "tokens_cache_write": cache.get("write"),
+        "tokens_out": t.get("output"),
+        "tokens_reasoning": t.get("reasoning"),
     }
     for k, v in out.items():
-        if v is None:
-            out[k] = 0
-        elif isinstance(v, bool) or not isinstance(v, int) or v < 0:
+        if isinstance(v, bool) or not isinstance(v, int) or v < 0:
             raise Fail(2, f"{where}: {k} is not a count: {v!r}")
     return out
 
@@ -128,7 +142,7 @@ def attribute(s):
     if not s.get("parentID"):
         return "orchestration", "orchestration"
     m = TITLE.match(str(s.get("title") or ""))
-    if m:
+    if m and not VERSION.fullmatch(m.group(2)) and m.group(2).lower() not in STOPWORDS:
         return m.group(1), m.group(2)
     return str(s.get("agent") or "unknown"), "unattributed"
 
@@ -142,12 +156,12 @@ def fetch(a):
             raise Fail(2, f"GET /api/session/{a.session}: not a session")
         found, todo = [root], [a.session]
         while todo:
-            kids = children(a.container, todo.pop(), a.server)
+            kids = children(a.container, todo.pop(), a.server, settle=True)
             found += kids
             todo += [k["id"] for k in kids]
     else:
         q = urllib.parse.quote(a.directory, safe="/")
-        found = pages(
+        found = settled(
             a.container,
             f"/api/session?location%5Bdirectory%5D={q}&limit=200",
             a.server,

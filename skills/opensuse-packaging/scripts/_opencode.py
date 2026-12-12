@@ -79,10 +79,23 @@ def pages(container, path, server=SERVER):
         seen.add(cursor)
 
 
-def children(container, sid, server=SERVER):
+def settled(container, path, server=SERVER, tries=5):
+    """A listing read until two reads in a row hold the same ids: the server
+    pages by last update, so a session updated mid-read can fall between pages."""
+    last = None
+    for _ in range(tries):
+        items = pages(container, path, server)
+        ids = {i.get("id") if isinstance(i, dict) else None for i in items}
+        if ids == last:
+            return items
+        last = ids
+    raise Fail(2, f"GET {path}: the listing did not settle in {tries} reads")
+
+
+def children(container, sid, server=SERVER, settle=False):
     """A session's child sessions, every page."""
-    return [
-        k
-        for k in pages(container, f"/api/session?parentID={sid}&limit=200", server)
-        if SID.fullmatch(str(k.get("id")))
-    ]
+    path = f"/api/session?parentID={sid}&limit=200"
+    kids = (settled if settle else pages)(container, path, server)
+    if not all(isinstance(k, dict) for k in kids):
+        raise Fail(2, f"GET {path}: a child entry is not an object")
+    return [k for k in kids if SID.fullmatch(str(k.get("id")))]
