@@ -8352,6 +8352,27 @@
     },
     "cwd": "@PLAIN@"
   },
+  "sr-obs-fscope-devel-geectl": {
+    "tool_name": "Bash",
+    "tool_input": {
+      "command": "geectl request file --source-project home:tester:spark --source-package obsfscope --target-project devel:tools --target-package obsfscope --description 'Update obsfscope to 1.1' --changes-entry 'Update obsfscope to 1.1' --live"
+    },
+    "cwd": "@PLAIN@"
+  },
+  "sr-obs-fscope-factory-devel-geectl": {
+    "tool_name": "Bash",
+    "tool_input": {
+      "command": "geectl request file --source-project devel:tools --source-package obsfscope --target-project openSUSE:Factory --target-package obsfscope --description 'Update obsfscope to 1.1' --changes-entry 'Update obsfscope to 1.1' --without-cleanup --live"
+    },
+    "cwd": "@PLAIN@"
+  },
+  "rfile-remote-no-target-obsfscope": {
+    "tool_name": "Bash",
+    "tool_input": {
+      "command": "geectl request file --source-project home:tester:spark --source-package obsfscope --description 'Update obsfscope to 1.1' --changes-entry 'Update obsfscope to 1.1' --live"
+    },
+    "cwd": "@PLAIN@"
+  },
   "sr-obs-added-factory-devel-geectl": {
     "tool_name": "Bash",
     "tool_input": {

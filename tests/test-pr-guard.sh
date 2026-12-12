@@ -206,7 +206,7 @@ os.makedirs(api, exist_ok=True)
 s = json.load(open(spec))
 def stub(path, text):
     open(os.path.join(api, path.translate(str.maketrans("/?&=", "____"))), "w").write(text)
-def stamp(prj, pkg, files, review=True, build=True, no_entry="", obs=None, pre=None, added=None, factory=True):
+def stamp(prj, pkg, files, review=True, build=True, no_entry="", obs=None, pre=None, added=None, factory=True, scope=None):
     d = os.path.join(home, s["state_dir"], "gate", "obs", pkg)
     os.makedirs(d, exist_ok=True)
     st = {"project": prj, "package": pkg, "verdict": "GREEN", "files": files, "tree": "0" * 64}
@@ -220,6 +220,8 @@ def stamp(prj, pkg, files, review=True, build=True, no_entry="", obs=None, pre=N
                        "factory": factory, "others": obs}
         if added is not None:
             st["build"]["added"] = added
+        if scope is not None:
+            st["build"]["scope"] = scope
         if pre is not None:
             st["build"]["repos"] = sorted(set(st["build"]["repos"]) | {p.split("/")[0] for p in pre})
             st["build"]["preexisting"] = pre
@@ -252,9 +254,11 @@ for prj, pkg in pairs("obs_sle"):
 for prj, pkg in pairs("obs_nofac"):
     stamp(prj, pkg, listing(prj, pkg), obs=["16.0"], added=[], factory=False,
           pre=["openSUSE_Tumbleweed/x86_64 failed", "openSUSE_Tumbleweed/aarch64 failed"])
-stub("/source/devel:tools", '<directory><entry name="obsnofac"/></directory>')
+stub("/source/devel:tools", '<directory><entry name="obsnofac"/><entry name="obsfscope"/></directory>')
 for prj, pkg in pairs("obs_added"):
     stamp(prj, pkg, listing(prj, pkg), obs=["15.7"], added=["15.7"], factory=False)
+for prj, pkg in pairs("obs_fscope"):
+    stamp(prj, pkg, listing(prj, pkg), obs=[], added=[], scope="factory")
 for prj, pkg in pairs("obs_pre"):
     stamp(prj, pkg, listing(prj, pkg), obs=[], pre=["16.1/x86_64 failed", "16.1/aarch64 unresolvable"])
 for prj, pkg in pairs("stale"):
@@ -2037,6 +2041,11 @@ rm "$work/meta/obsnofac.xml"
 # A green only --repos added for another product is no Factory evidence: the filing asks.
 case_ sr-obs-added-factory-geectl 2 devel-first "geectl request file from $h:tester:spark to openSUSE:Factory"
 ask_ sr-obs-added-factory-devel-geectl build-evidence "its OBS build judged no repo of openSUSE:Factory"
+# A build gate.sh judged in Factory's scope (--obs-build --target openSUSE:Factory: no
+# Leap 16) covers a request to Factory only: to devel, or to a target geectl resolves, it asks.
+case_ sr-obs-fscope-factory-devel-geectl 0 - ""
+ask_ sr-obs-fscope-devel-geectl build-evidence "its OBS build judged no repo of devel:tools"
+ask_ rfile-remote-no-target-obsfscope build-evidence "its OBS build judged no repo of the target"
 # The remote form names no target (geectl resolves the devel project): its source is
 # still judged, and a source the guard cannot name asks.
 ask_ rfile-remote-no-target-unstamped gate-stamp "geectl request file of $h:tester:spark/unstamped: no GREEN gate.sh run"

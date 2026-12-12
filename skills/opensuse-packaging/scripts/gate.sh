@@ -123,7 +123,8 @@
 #                package (a branch whose _link was removed); another
 #                project than the checkout's. openSUSE:Factory also judges
 #                Factory's scope, Tumbleweed without Leap 16, on a link too
-#                (the stamp's build "scope": factory)
+#                (the stamp's build "scope": factory), which pr-guard
+#                lets cover only a request to Factory
 # Parsing a spec runs its %(...), Lua and the files it includes as you, and %prep
 # runs the package's code. Both run in a sandbox of /usr/bin/bwrap: no network,
 # only /usr and /etc of the host, HOME=/tmp/home, the checkout read-only, a
@@ -927,9 +928,9 @@ def obsbuild(path, d, prj, pkg, tmp, outdir, summary, repos="", arches="", given
         srcmd5 = None
     # Leap 16 is judged unless the stamp's target or an explicit --target is
     # Factory: a link origin wins the stamp's target, never the user's --target
-    fac = [p for p in ((st.get("target") or "").split("/")[0], given.split("/")[0])
-           if p == "openSUSE:Factory" or p.startswith("openSUSE:Factory:")]
-    leap = not fac
+    factory_prjs = [p for p in ((st.get("target") or "").split("/")[0], given.split("/")[0])
+                    if p == "openSUSE:Factory" or p.startswith("openSUSE:Factory:")]
+    leap = not factory_prjs
     remote = listing(d, prj, pkg)
     if remote is None:
         print("VERDICT: UNKNOWN — cannot read the files OBS lists for %s" % who)
@@ -1005,7 +1006,7 @@ def obsbuild(path, d, prj, pkg, tmp, outdir, summary, repos="", arches="", given
             ref = (tp, tk or pkg)
     if given and ref:
         print("note: --target %s %s: the reds are compared with %s/%s, the %s"
-              % (given, "judges Factory's scope (no Leap 16)" if given.split("/")[0] in fac else "is not consulted",
+              % (given, "judges Factory's scope (no Leap 16)" if given.split("/")[0] in factory_prjs else "is not consulted",
                  ref[0], ref[1], "link origin" if origin else "stamp's target"))
     elif given:
         tp, _, tk = given.partition("/")

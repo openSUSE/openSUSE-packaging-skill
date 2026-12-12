@@ -41,7 +41,8 @@
     ["devel:tools", "obssle"],
     ["devel:tools", "obsbare"],
     ["devel:tools", "obspre"],
-    ["devel:tools", "obsnofac"]
+    ["devel:tools", "obsnofac"],
+    ["devel:tools", "obsfscope"]
   ],
   "obs_factory": [
     ["devel:tools", "obsfac"],
@@ -60,6 +61,10 @@
   "obs_added": [
     ["home:tester:spark", "obsadded"],
     ["devel:tools", "obsadded"]
+  ],
+  "obs_fscope": [
+    ["devel:tools", "obsfscope"],
+    ["home:tester:spark", "obsfscope"]
   ],
   "obs_pre": [
     ["devel:tools", "obspre"],
