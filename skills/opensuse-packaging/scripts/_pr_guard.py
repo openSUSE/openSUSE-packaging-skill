@@ -5574,9 +5574,14 @@ def covers(build, dst, target):
     green repo naming its version, any other target only through a green
     repo --repos added (before gate.sh recorded those: any green non-Factory
     repo) naming dst's version (SLE-15-SP7: 15_SP7, 15-SP7 or 15.7); a
-    product whose version it cannot read, never."""
+    product whose version it cannot read, never. A build gate.sh judged in
+    Factory's scope (Tumbleweed only) covers a request to Factory alone."""
     if build.get("kind") != "obs" or not isinstance(build.get("repos"), list):
         return True
+    if build.get("scope") == "factory" and not (
+        dst == "openSUSE:Factory" or (dst or "").startswith("openSUSE:Factory:")
+    ):
+        return False
     target = (target or "").split("/")[0]
     others = build.get("others") if isinstance(build.get("others"), list) else []
     if (
