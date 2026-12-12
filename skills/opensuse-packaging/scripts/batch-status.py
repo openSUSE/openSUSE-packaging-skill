@@ -34,8 +34,10 @@ an earlier event. show prints a verdict line, one row per item, the open
 decisions and the agents in flight; --json prints the document. open lists the
 open items (any phase but landed, forwarded and blocked) of every batch in the
 work directory, oldest batch first, with the open decision's ask; --json as a
-list. Both mark an agent STALE when its item has had no event for
---stale-hours (default 6), which alone does not prove the agent returned.
+list. Both mark an item STALE when it has had no event for --stale-hours
+(default 6) and either names an agent, which alone does not prove the agent
+returned, or names none in a phase that needs one (queued, updating, gating,
+reviewing, fixing, ready-to-file): nobody is moving it.
 A new item is checked against the other batches under the work directory's
 status/.new.lock, so two batches cannot start the same item at once.
 
@@ -80,6 +82,7 @@ OPEN_END = ("landed", "forwarded", "blocked")
 NAME = re.compile(r"[A-Za-z0-9][A-Za-z0-9._+:@#-]{0,127}")
 TEXT_MAX = 300
 STALE_HOURS = 6.0
+NEEDS_AGENT = ("queued", "updating", "gating", "reviewing", "fixing", "ready-to-file")
 
 
 class Refused(Exception):
@@ -134,8 +137,9 @@ def hours(value):
 
 
 def stale(item, limit):
-    """An agent claimed with no event for `limit` hours; an unreadable time counts."""
-    if not item.get("agent"):
+    """No event for `limit` hours on an agent, or on an idle item that needs one;
+    an unreadable time counts."""
+    if not item.get("agent") and item.get("phase") not in NEEDS_AGENT:
         return False
     try:
         t = datetime.datetime.strptime(
@@ -412,7 +416,7 @@ def render(doc, limit, markdown=False):
         f"BATCH {cell(doc['batch'], 60)} updated {cell(doc['updated'], 20)}: "
         f"{n} item{'s' if n != 1 else ''}{' (' + phases + ')' if phases else ''}; "
         f"{len(doc['in_flight'])} in flight"
-        f"{f' ({len(stale_ids)} STALE)' if stale_ids else ''}; "
+        f"{f'; {len(stale_ids)} STALE' if stale_ids else ''}; "
         f"{len(open_d)} open decision"
         f"{'s' if len(open_d) != 1 else ''}"
     ]
@@ -424,7 +428,7 @@ def render(doc, limit, markdown=False):
         event = f"{t} {safe(item.get('event')) or '-'}" if t else item.get("event")
         agent = item.get("agent")
         if item["id"] in stale_ids:
-            agent = f"STALE {safe(agent)}"
+            agent = f"STALE {safe(agent) or '-'}"
         row = (item["id"], item["phase"], agent, event)
         rows.append(row + (item.get("next"), item.get("blocker")))
     if markdown:
@@ -510,7 +514,7 @@ def cmd_open(a):
     cols += (("LAST EVENT", 20), ("BLOCKER / ASK", 60))
     print(" ".join(f"{h:<{w}}" for h, w in cols).rstrip())
     for r in rows:
-        agent = f"STALE {safe(r['agent'])}" if r["stale"] else r["agent"]
+        agent = f"STALE {safe(r['agent']) or '-'}" if r["stale"] else r["agent"]
         why = f"{r['decision']}: {safe(r['ask'])}" if r["decision"] else r["blocker"]
         row = (r["batch"], r["item"], r["phase"], agent, r["event_time"], why)
         print(" ".join(f"{cell(v, w):<{w}}" for v, (_, w) in zip(row, cols)).rstrip())
