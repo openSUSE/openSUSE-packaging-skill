@@ -103,7 +103,7 @@ Call these instead of hand-writing OBS-API / Repology / Gitea queries. **geectl 
 - `rdeps.sh` — reverse build-deps via `_builddepinfo`: who a soname bump touches (in Factory only a spec naming `lib<name><sover>` needs an edit).
 - `wiki-drift.sh` — pinned wiki revisions vs the live wiki, for human review; the only sanctioned wiki→`references/` bridge.
 - `factory-report.py` — contributor-activity report for a project, ranked by accepted SRs beside shape and rhythm.
-- `_anitya.py`, `_forges.py` — shared modules imported by `outdated.py` / `upstream-probe.py`; not directly runnable — **do not prune them**.
+- `_anitya.py`, `_forges.py`, `_opencode.py` — shared modules imported by `outdated.py` / `upstream-probe.py` / `heartbeat.py` / `token-use.py`; not directly runnable — **do not prune them**.
 
 ### Delegation playbooks (`agents/`)
 

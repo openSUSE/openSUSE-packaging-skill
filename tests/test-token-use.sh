@@ -2,12 +2,14 @@
 # test-token-use.sh — proves scripts/token-use.py sums the container's token use
 # honestly, against a stub podman: every page of the directory's sessions is
 # read; a top-level session's row is the sum of its tree; a `<phase> <package>`
-# title, the agent field and a top-level session each attribute as documented;
+# title (not a bare version or a word like "my"), the agent field and a
+# top-level session each attribute as documented;
 # packages join to the batches of status/*.json; --since drops earlier days;
 # --messages splits by the message's day; --session reads one tree; the five
 # token kinds stay apart; the report lands beside status/, where batch-status.py
 # open still reads its batches; and an HTTP error, bad JSON, a dead container,
-# an empty directory, a bad count or a corrupt status file is a non-zero exit
+# an empty directory, a missing or bad count, a listing that keeps changing
+# or a corrupt status file is a non-zero exit
 # with nothing written, never a zero.
 # Exit 0 = all assertions hold. Run from anywhere; paths are self-relative.
 # shellcheck disable=SC2015  # `cond && pass ... || fail ...` is this suite's assertion
@@ -62,7 +64,9 @@ printf '%s %s %s\n' "$method" "$path" "$6" >> "$STUB/calls"
 [ -f "$STUB/badjson" ] && { echo '<html>oops'; exit 0; }
 case "$method $path" in
 "GET /api/session?location%5Bdirectory%5D=/w&limit=200&cursor=pg2") cat "$STUB/page2" ;;
-"GET /api/session?location%5Bdirectory%5D=/w&limit=200") cat "$STUB/page1" ;;
+"GET /api/session?location%5Bdirectory%5D=/w&limit=200")
+  if [ -f "$STUB/drift" ]; then n=$(( $(cat "$STUB/n" 2>/dev/null || echo 0) + 1 )); echo "$n" > "$STUB/n"; sed "s/ses_top1/ses_d$n/g" "$STUB/page1"
+  else cat "$STUB/page1"; fi ;;
 "GET /api/session?location%5Bdirectory%5D=/empty&limit=200") echo '{"data":[]}' ;;
 "GET /api/session/ses_ub/message?limit=200") cat "$STUB/msgs_ub" ;;
 "GET /api/session/"*"/message?limit=200") echo '{"data":[]}' ;;
@@ -89,8 +93,8 @@ T() { printf "{'tokens_input': %s, 'tokens_cache_read': %s, 'tokens_cache_write'
 
 run --directory /w; rc=$?
 [ "$rc" = 0 ] && [ -f "$J" ] && [ -f "$W/wd/token-use.md" ] && pass "a run exits 0 and writes token-use.json and token-use.md" || fail "run: rc=$rc $(cat "$out" "$err")"
-[ "$(grep -c 'cursor=pg2' "$STUB/calls")" = 1 ] && [ "$(q "d['total']['sessions']")" = 6 ] \
-  && pass "every page of the directory's sessions is read" || fail "paging: $(cat "$STUB/calls") sessions=$(q "d['total']['sessions']")"
+[ "$(grep -c 'cursor=pg2' "$STUB/calls")" = 2 ] && [ "$(q "d['total']['sessions']")" = 6 ] \
+  && pass "every page of the directory's sessions is read, twice to see it settled" || fail "paging: $(cat "$STUB/calls") sessions=$(q "d['total']['sessions']")"
 grep -q ' http://127.0.0.1:4096$' "$STUB/calls" && pass "the default server goes to opencode api" || fail "server: $(cat "$STUB/calls")"
 [ "$(row by_top session ses_top1)" = "$(T 1234 7340 11 37 10)" ] && [ "$(row by_top session ses_top2)" = "$(T 50006 60 0 506 11)" ] \
   && pass "a top-level row is the sum of its whole tree, grandchildren included" || fail "tree: $(q "d['by_top']")"
@@ -144,6 +148,15 @@ run --directory /empty; rc=$?
 [ "$rc" = 1 ] && [ ! -f "$J" ] && grep -q 'no session in directory /empty' "$err" && pass "a directory with no session is exit 1, never a zero report" || fail "empty: rc=$rc $(cat "$out" "$err")"
 cp "$STUB/page2" "$STUB/page2.ok"; sed -i 's/"input":30,/"input":"30",/' "$STUB/page2"; run --directory /w; rc=$?; mv "$STUB/page2.ok" "$STUB/page2"
 [ "$rc" = 2 ] && [ ! -f "$J" ] && grep -q 'tokens_input is not a count' "$err" && pass "a count that is not a number is exit 2" || fail "bad count: rc=$rc $(cat "$err")"
+cp "$STUB/page2" "$STUB/page2.ok"; sed -i 's/"input":30,//' "$STUB/page2"; run --directory /w; rc=$?; mv "$STUB/page2.ok" "$STUB/page2"
+[ "$rc" = 2 ] && [ ! -f "$J" ] && grep -q 'tokens_input is not a count: None' "$err" && pass "a missing count is exit 2, never a zero" || fail "missing count: rc=$rc $(cat "$err")"
+cp "$STUB/page2" "$STUB/page2.ok"; sed -i 's/"tokens":{"input":4,/"tokenz":{"input":4,/' "$STUB/page2"; run --directory /w; rc=$?; mv "$STUB/page2.ok" "$STUB/page2"
+[ "$rc" = 2 ] && [ ! -f "$J" ] && grep -q 'session ses_gen: no tokens object' "$err" && pass "a session with no tokens object is exit 2" || fail "missing tokens: rc=$rc $(cat "$err")"
+touch "$STUB/drift"; run --directory /w; rc=$?; rm -f "$STUB/drift"
+[ "$rc" = 2 ] && [ ! -f "$J" ] && grep -q 'did not settle' "$err" && pass "a listing that changes on every read is exit 2" || fail "drift: rc=$rc $(cat "$err")"
+cp "$STUB/page2" "$STUB/page2.ok"; sed -i 's/"update-build zed 1.2"/"update-build 1.2"/; s/"look around"/"triage my packages"/' "$STUB/page2"; run --directory /w; rc=$?; mv "$STUB/page2.ok" "$STUB/page2"
+[ "$rc" = 0 ] && [ "$(q "[(r['phase'], r['package']) for r in d['sessions'] if r['session'] in ('ses_zed', 'ses_gen')]")" = "[('geectl-update-build', 'unattributed'), ('general', 'unattributed')]" ] \
+  && pass "a bare version or a word like 'my' is no package: the agent fallback applies" || fail "title words: rc=$rc $(q "d['sessions']")"
 echo '{"items": 3' > "$W/wd/status/b3.json"; run --directory /w; rc=$?; rm -f "$W/wd/status/b3.json"
 [ "$rc" = 3 ] && [ ! -f "$J" ] && grep -q 'b3.json' "$err" && pass "a corrupt batch status file is exit 3" || fail "corrupt status: rc=$rc $(cat "$err")"
 run --directory /w --since 2026-13-01; rc=$?
