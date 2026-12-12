@@ -1,7 +1,7 @@
 # Token baseline — 2026-09-13, before the diet
 
-Numbers to beat. Re-measure with `tests/measure-reads.sh` (main-thread transcripts) and, after a
-fan-out, on the agents' `.output` transcripts; tokens ≈ bytes/4.
+Numbers to beat. Re-measure the skill container's token use with
+`skills/opensuse-packaging/scripts/token-use.py`; tokens ≈ bytes/4.
 
 | Item | Baseline |
 |---|---|
@@ -15,7 +15,7 @@ fan-out, on the agents' `.output` transcripts; tokens ≈ bytes/4.
 Budgets: SKILL.md body ≤ 40,000 B; mandatory per-agent reading ≤ 48 KB (~12k tok); every reference
 `##`-sectioned with `## Contents` when > 300 lines; every `file.md "Section"` pointer resolves.
 
-## measure-reads.sh, 15 most recent main transcripts (2026-09-13)
+## Skill reads, 15 most recent main transcripts (2026-09-13)
 
 ```
 transcripts: 15   SKILL.md: 54,576 B ≈ 13,644 tok
