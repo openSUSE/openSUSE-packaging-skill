@@ -96,7 +96,11 @@ for mode in drain finish; do
   p=$(body 'd["action"]["prompt"]')
   grep -q 'open --workdir [^ ]* --json and read all of it; never cut it with head or tail' <<<"$p" && ! grep -qE '\| *(head|tail)' <<<"$p" \
     && pass "$mode: open is read whole as JSON (untruncated ids), never through head or tail" || fail "$mode reads open whole: $p"
-  grep -q 'Each other stale item and each queued item with no agent: .*spawn a sub-agent for it (or leave it queued while the work lane is full), close it as superseded, or block it' <<<"$p" \
+  # The prompt names the JSON field: STALE only appears in open's text table.
+  # shellcheck disable=SC2016  # the backticks are prompt text, not shell
+  grep -qF 'Each other stale item (`"stale": true`; the JSON has no STALE text) and each queued item with `"agent": null`:' <<<"$p" \
+    && pass "$mode: stale items are named by open --json's own field" || fail "$mode stale field: $p"
+  grep -q 'Each other stale item .* and each queued item with .*: .*spawn a sub-agent for it (or leave it queued while the work lane is full), close it as superseded, or block it' <<<"$p" \
     && pass "$mode: every stale or agentless queued item is restarted, left for a full lane, closed or blocked" || fail "$mode stale: $p"
   # A filed item waits weeks on a devel maintainer: checked, never re-dispatched or blocked.
   grep -q 'A filed item: check its SR or PR .*; it stays filed with no event unless its state changed\.' <<<"$p" \
