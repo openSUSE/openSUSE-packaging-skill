@@ -39,8 +39,6 @@ pw = any(k in os.environ for k in ("OPENCODE_PASSWORD", "OPENCODE_SERVER_PASSWOR
 with open(os.path.join(stub, "calls"), "a") as f:
     f.write(f"queue {name} {' '.join(sys.argv[1:])} password={pw}\n")
 out = os.path.join(stub, name + ".out")
-if os.environ.get("STUBWARN"):
-    print("WARNING: the PR leg failed", file=sys.stderr)
 if os.path.exists(out):
     sys.stdout.write(open(out).read())
 sys.exit(int(open(out + ".rc").read()) if os.path.exists(out + ".rc") else 0)
@@ -296,11 +294,12 @@ printf '{"checks": [{"session": "ses_main", "workdir": "%s"}, {"session": "ses_t
 (cd "$W/work" && "$HB" --container ctr check --config "$W/hc2.json") > "$out" 2>&1; rc=$?
 [ "$rc" = 1 ] && grep -q '^ses_main: FAILED ValueError' "$out" && grep -q '^ses_two: ' "$out" && pass "an entry that raises is a failure line, and the next entry still runs" || fail "per entry: rc=$rc $(cat "$out")"
 
-# Empty stdout with a warning on stderr is a failed read, not an empty queue.
-reset; : > "$STUB/incoming-requests.out"
-STUBWARN=1 check --workdir "$W/emptyboard" --queue incoming; rc=$?
-[ "$rc" = 1 ] && grep -q 'FAILED queue incoming: incoming-requests.py: nothing listed, but: WARNING: the PR leg' "$out" \
-  && pass "an empty list with a WARNING on stderr is a failed read" || fail "warn: rc=$rc $(cat "$out")"
+# A malformed entry is a failure line; the good one still runs.
+reset; kids "ses_k1 60 update-build x"
+printf '{"checks": [{"session": "ses_main", "workdir": "rel"}, {"session": "ses_main", "workdir": "%s", "Bad": 1}, {"session": "ses_main", "workdir": "%s", "dry-run": true}]}\n' "$WD" "$WD" > "$W/hc3.json"
+(cd "$W/work" && "$HB" --container ctr check --config "$W/hc3.json") > "$out" 2>&1; rc=$?
+[ "$rc" = 2 ] && grep -q 'entry 1 has no absolute workdir' "$out" && grep -q "entry 2: not an option: 'Bad'" "$out" && grep -q '^ses_main: dry run, would wake' "$out" \
+  && pass "a malformed config entry is a failure line and the others still run" || fail "malformed entry: rc=$rc $(cat "$out")"
 
 # --local: opencode api here, no podman
 reset; active ses_main; rm -f "$STUB/calls"; "$HB" --local check --session ses_main > "$out" 2>&1; rc=$?
@@ -363,6 +362,21 @@ chmod +x "$W/gi/geectl"
 reset; rm -f "$STUB/calls"; PATH="$W/gi:$PATH" "$REAL/heartbeat.py" --container ctr check --session ses_main --workdir "$W/emptyboard" --queue incoming > "$out" 2> "$err"; rc=$?
 [ "$rc" = 1 ] && grep -q 'FAILED queue incoming: incoming-requests.py: a row it cannot read: .src.opensuse.org PRs: UNKNOWN' "$out" && ! posted \
   && pass "the real incoming-requests.py with a failed PR leg and no row is a failed read" || fail "real incoming: rc=$rc $(cat "$out" "$err")"
+
+# ...and with a working PR leg an empty queue is empty, whatever it warns on stderr.
+cat > "$W/gi/geectl" <<'EOF'
+#!/bin/bash
+case "$*" in
+"remote search-projects-by-person me --format json") echo '{"login":"me","projects":[]}' ;;
+"remote search-packages-by-person me --format json") echo '{"packages":[]}' ;;
+"request search --state new --state review --format json") echo '{"requests":[]}' ;;
+"gitea whoami --format json") echo '{"login":"me"}' ;;
+"pull-request search "*) echo '{"pull_requests":[]}' ;;
+*) echo "fake geectl: unexpected $*" >&2; exit 99 ;;
+esac
+EOF
+reset; rm -f "$STUB/calls"; PATH="$W/gi:$PATH" "$REAL/heartbeat.py" --container ctr check --session ses_main --workdir "$W/emptyboard" --queue incoming > "$out" 2> "$err"; rc=$?
+[ "$rc" = 0 ] && grep -q 'nothing to do' "$out" && pass "the real incoming-requests.py on an empty queue reads as empty" || fail "real empty incoming: rc=$rc $(cat "$out" "$err")"
 
 "$HB" --help > "$out" 2>&1; rc=$?
 [ "$rc" = 0 ] && grep -q 'check --config FILE' "$out" && grep -q 'Exit codes:' "$out" && pass "--help names check and its exit codes" || fail "--help rc=$rc"
