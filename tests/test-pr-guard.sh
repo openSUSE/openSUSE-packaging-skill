@@ -2041,11 +2041,14 @@ rm "$work/meta/obsnofac.xml"
 # A green only --repos added for another product is no Factory evidence: the filing asks.
 case_ sr-obs-added-factory-geectl 2 devel-first "geectl request file from $h:tester:spark to openSUSE:Factory"
 ask_ sr-obs-added-factory-devel-geectl build-evidence "its OBS build judged no repo of openSUSE:Factory"
-# A build gate.sh judged in Factory's scope (--obs-build --target openSUSE:Factory: no
-# Leap 16) covers a request to Factory only: to devel, or to a target geectl resolves, it asks.
+# A build gate.sh judged in Factory's scope (Leap 16 a note: a devel or Factory target)
+# covers a request to Factory, to devel and to a target geectl resolves; to a Leap,
+# Backports, SLFO or Maintenance project it asks.
 case_ sr-obs-fscope-factory-devel-geectl 0 - ""
-ask_ sr-obs-fscope-devel-geectl build-evidence "its OBS build judged no repo of devel:tools"
-ask_ rfile-remote-no-target-obsfscope build-evidence "its OBS build judged no repo of the target"
+case_ sr-obs-fscope-devel-geectl 0 - ""
+case_ rfile-remote-no-target-obsfscope 0 - ""
+ask_ sr-obs-fscope-leap-geectl build-evidence "its OBS build judged no repo of openSUSE:Leap:16.0"
+ask_ sr-obs-fscope-backports15-geectl build-evidence "its OBS build judged no repo of openSUSE:Backports:SLE-15-SP7"
 # The remote form names no target (geectl resolves the devel project): its source is
 # still judged, and a source the guard cannot name asks.
 ask_ rfile-remote-no-target-unstamped gate-stamp "geectl request file of $h:tester:spark/unstamped: no GREEN gate.sh run"
