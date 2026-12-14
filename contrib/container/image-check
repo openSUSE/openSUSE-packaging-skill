@@ -37,6 +37,9 @@ cd "$scratch"
 [ "$(OPENCODE_PASSWORD=x bash -c 'echo "${OPENCODE_PASSWORD-unset}"')" = unset ] ||
 	fail "the shell of a command starts with the server password"
 
+[ "$(/usr/local/bin/agent-start echo started)" = started ] || fail "the entrypoint does not run its command"
+python3 -I "$skill/scripts/heartbeat.py" check --help >/dev/null || fail "the heartbeat check does not run"
+
 while read -r tool; do
 	HOME=$scratch bash -c "$tool" >/dev/null 2>&1 || fail "does not run: $tool"
 done <<'EOF'

@@ -196,6 +196,15 @@ settle, expiring after 24 hours. The batch ends with `heartbeat.py delete`.
 - **Automations live on the container's volume**: they survive a restart and
   resume the batch after it. There is no edit; a change is a new create and a
   delete of the old one.
+- **The check replaces the automation.** Each idle automation pass costs a
+  full model turn. `heartbeat.py check` costs none: the image's entrypoint
+  runs it every five minutes for the sessions the user lists in the
+  instance's `heartbeat-check.json`, and it prompts the session only when it
+  finds a reason: a hand-back nobody collected, a stalled item, a restart,
+  queue work while a slot is free, or hours of silence. Its prompt is the same
+  checklist plus the reasons. Disable the session's heartbeat automation
+  (`heartbeat.py delete`) before its check is enabled, and never run both:
+  neither knows of the other's prompts.
 
 The other scheduled checks (the update batch itself, request status, bugs,
 Leap, a watched project) ship as examples in the skill repository's

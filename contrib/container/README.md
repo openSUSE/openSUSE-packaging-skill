@@ -9,6 +9,7 @@ the host lends it a terminal. A draft, like the rest of `contrib/`.
 | `Dockerfile` | the image, built by OBS from this repository |
 | `opencode.json` | what the container adds to `../harness/opencode-v2/opencode.jsonc`: the MCP servers and the denies around opencode's own server and credentials |
 | `image-check` | the last build step: a failure leaves no image |
+| `agent-start` | the entrypoint: runs its command, and beside the server the heartbeat check |
 | `CONTAINER.md` | what the agent is told about the container: no local builds, what a refused command means, where reports go |
 | `ssh_config`, `ssh_known_hosts` | how ssh reaches src.opensuse.org: its git user, the container's key, the host key |
 | `skill-container` | the launcher you run on the host |
@@ -270,7 +271,7 @@ volumes `opensuse-packaging-<instance>-state`, `-memory`, `-toolstate` and
 stay one set per skill and are shared by its instances. `podman volume rm` and
 `podman secret rm` remove them. Your own opencode settings for the container (a default
 model, an `AGENTS.md`) go into `~/.config/skill-container/opensuse-packaging/`, mounted
-read-only. `SKILL_CONTAINER_NAME` (default `opensuse-packaging`) is the name all of these
+read-only; a `heartbeat-check.json` there is for "Heartbeat check". `SKILL_CONTAINER_NAME` (default `opensuse-packaging`) is the name all of these
 start with: the login secrets and the default image
 `localhost/NAME-agent:latest`; the instance selects the container, its server
 password and its volumes. Another name is another skill, with secrets of its
@@ -369,6 +370,8 @@ heartbeat.py --container opensuse-packaging-work-agent create --session <id> --m
 heartbeat.py --container opensuse-packaging-work-agent list
 ```
 
+"Heartbeat check" below does the same without a model turn on every pass: use it instead.
+
 **curl** reads the password from a file of yours, so it is in no command line, URL or
 environment. Make the file once, outside the work directory and outside
 `~/.config/skill-container/`, which the container mounts:
@@ -410,6 +413,47 @@ socket (`socat TCP-LISTEN:<port>,bind=<address>,fork UNIX-CONNECT:$XDG_RUNTIME_D
 puts the server behind its password alone, and HTTP sends that password with every request,
 readable by anyone on the path. Bind it to an address only trusted hosts reach, put TLS in
 front of it, and stop it when you are done.
+
+## Heartbeat check
+
+A heartbeat automation spends a model turn on every pass, idle or not. The image's
+entrypoint, `agent-start`, runs `heartbeat.py --local check --config
+/home/agent/.config/opencode/heartbeat-check.json` every five minutes beside the server
+instead: it needs no model and prompts a session only when it finds a reason (the
+skill's `scripts/README.md` "heartbeat.py" lists them). The entrypoint runs whatever
+command it is given, so the unit's `Exec=` is unchanged and the server stays the main
+process; the loop starts only beside `opencode serve` and ends with it.
+
+Write `~/.config/skill-container/opensuse-packaging/heartbeat-check.json` on the host:
+
+```json
+{"checks": [
+  {"session": "ses_…", "workdir": "/home/user/obs/reports", "queue": ["declines", "incoming"]},
+  {"session": "ses_…", "workdir": "/home/user/obs/reports", "slots": 2, "dry-run": true}
+]}
+```
+
+`workdir` is the `batch-status.py` work directory as the container sees it, the one
+that holds `status/`. The settings directory is mounted into every instance, so an
+instance runs only the entries whose `workdir` lies in its own work directory. An
+entry's other keys are the options of `heartbeat.py check` by name: `mode`, `queue`,
+`slots`, `stale`, `repeat`, `quiet`, `queue-every`, `state`; `dry-run` writes what the
+check would send and sends nothing. The file is read at every round, so a change needs
+no restart, and without it nothing is checked: an interactive instance is unaffected.
+Disable the session's heartbeat automation (`heartbeat.py delete`) before you list the
+session here, and never run both: neither knows of the other's prompts.
+
+Each round adds one timestamped line per entry to `reports/heartbeat-check.log` in the
+work directory, or to the server's journal when that file cannot be written. The state
+lies in the instance's tool state volume, `~/.local/state/heartbeat-check/`. The queue
+scripts run with the container's logins and without the server password.
+
+Known limits: the loop runs as the agent's user, so the agent can stop it, and nothing
+inside the container notices; a log with no new line for longer than five minutes plus
+the slowest queue read says it no longer runs. It starts again with the container. It
+holds the server password in its environment, as the server process does, which the
+agent's user can read already ("Limits"). Nothing inside notices that the container is
+down: watch the unit on the host.
 
 ## Upgrading from the osc image
 
