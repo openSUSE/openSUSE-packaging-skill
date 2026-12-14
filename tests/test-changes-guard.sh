@@ -272,6 +272,25 @@ mk reptrim; { old1; nosep; cet; echo; echo; } > "$work/reptrim/base/foo.changes"
 case_ header-repair-plus-eof-trim 0 "3 $TRIM" --base "$work/reptrim/base/foo.changes" "$work/reptrim/foo.changes"
 grep -qF "${REP}Mon Jan  2 10:00:00 CET 2006" <<<"$(bash "$GUARD" --base "$work/reptrim/base/foo.changes" "$work/reptrim/foo.changes" 2>&1)" \
   && pass "header-repair-plus-eof-trim: the repair is reported" || fail "header-repair-plus-eof-trim: no repair line"
+# A whitespace-only line between a separator and a well-formed header (OBS
+# source_validator: "'' is not a date") may be removed; nothing else may change.
+BLK="blank line(s) before the header removed: "
+H12="Fri Nov 30 10:45:57 UTC 2012 - $OTHER"
+gap() { printf '%s\n%b%s\n\n- Fix the build\n\n- Add a patch\n\n' "$SEP" "$1" "$2"; }   # gap <blank lines> <header>
+blk_() { local n=$1 rc=$2 msg=$3 b=$4; mk "$n"; { old1; gap "$b" "$H12"; old2; } > "$work/$n/base/foo.changes"
+  cat > "$work/$n/foo.changes"; case_ "$n" "$rc" "$msg" --base "$work/$n/base/foo.changes" "$work/$n/foo.changes"; }
+blk_ blank-after-separator-removed 0 "${BLK}$H12" '\n' < <({ new1; old1; gap '' "$H12"; old2; })
+blk_ blank-after-separator-removed-no-new-entry 0 "older entries changed only by repaired malformed headers" '\n' < <({ old1; gap '' "$H12"; old2; })
+blk_ two-blanks-after-separator-removed 0 "${BLK}$H12" ' \t\n\n' < <({ new1; old1; gap '' "$H12"; old2; })
+blk_ one-of-two-blanks-removed 1 "not an exact suffix" '\n\n' < <({ new1; old1; gap '\n' "$H12"; old2; })
+blk_ blank-removed-plus-header-changed 1 "not an exact suffix" '\n' < <({ new1; old1; gap '' "${H12/10:45:57/10:45:58}"; old2; })
+blk_ blank-removed-plus-body-edit 1 "not an exact suffix" '\n' < <({ new1; old1; gap '' "$H12" | sed 's/Fix the build/Fix it/'; old2; })
+blk_ blank-removed-plus-blank-between-bullets 1 "not an exact suffix" '\n' < <({ new1; old1; gap '' "$H12" | sed '5d'; old2; })
+blk_ blank-between-bullets-removed 1 "not an exact suffix" '' < <({ new1; old1; gap '' "$H12" | sed '5d'; old2; })
+blk_ blank-after-header-removed 1 "not an exact suffix" '' < <({ new1; old1; gap '' "$H12" | sed '3d'; old2; })
+mk blkbad; { old1; gap '\n' "Fri 30.11.2012 - $OTHER"; old2; } > "$work/blkbad/base/foo.changes"
+{ new1; old1; gap '' "Fri 30.11.2012 - $OTHER"; old2; } > "$work/blkbad/foo.changes"
+case_ blank-before-unparsable-header-removed 1 "not an exact suffix" --base "$work/blkbad/base/foo.changes" "$work/blkbad/foo.changes"
 mk trimamend; mkdir -p "$work/trimamend/factory"; old2 > "$work/trimamend/factory/foo.changes"
 { mine "Sat Oct 17 08:00:00 UTC 2026" "- Update to 2.3"; old1; old2; echo; } > "$work/trimamend/base/foo.changes"
 { mine "Sun Oct 18 10:00:00 UTC 2026" "- Update to 2.3; fix the build"; old1; old2 | sed '$d'; } > "$work/trimamend/foo.changes"

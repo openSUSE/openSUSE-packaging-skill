@@ -77,6 +77,9 @@
 # when it wrote none; a zone name becomes UTC, the instant is not converted).
 # The entry's separator and body, and every other entry, stay byte-identical;
 # a well-formed header that changed, or a repair with any other change, fails.
+# Whitespace-only lines between an older entry's separator and its header may
+# be removed when that header meets the rule unchanged (OBS source_validator:
+# "'' is not a date"); a blank line anywhere else stays content.
 #
 # Under --rewrap-mine, a format-only rewrap of your own older entry the SR
 # target (openSUSE:Factory, or --released DIR) does not hold yet passes and is
@@ -321,6 +324,10 @@ if not work or not base or len(work) < len(base): sys.exit(1)
 fixed = []
 for b, w in zip(base, work[len(work) - len(base):]):
     if b == w: continue
+    gap = next((i for i, line in enumerate(b[1:], 1) if line.strip(" \t\r\f\v")), len(b)) - 1
+    if gap and len(w) > 1 and b[:1] + b[1 + gap:] == w and parse(w[1]):   # only blank lines above a good header
+        fixed.append(f"{gap} blank line(s) before the header removed: {w[1]}")
+        continue
     if len(b) < 2 or len(w) < 2 or b[:1] + b[2:] != w[:1] + w[2:]: sys.exit(1)
     if parse(b[1]) or not parse(w[1]) or not same(b[1], parse(w[1])): sys.exit(1)
     fixed.append(f"{b[1]} -> {w[1]}")
