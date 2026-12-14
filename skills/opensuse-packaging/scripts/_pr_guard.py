@@ -5561,6 +5561,8 @@ def gate_writers(ctx):
 
 PRODUCT = Rx(r"^(openSUSE:(Leap|Backports|Step)|SUSE:)")
 LEAP16 = Rx(r"^openSUSE:(Leap:16\.|Backports:SLE-16\.)")
+# _obs_scope.LEAP_TARGET: a request here needs the Leap 16 build judged
+LEAP_TARGET = Rx(r"^(openSUSE:(Leap|Backports|Step|Maintenance)(:|$)|SUSE:)")
 LEAP16_REPO = Rx(r"^(openSUSE_Leap_)?16\.\d+$")
 VERSION = Rx(r"\d+(\.\d+)+")
 SLE_SP = Rx(r"SLE-(\d+)-SP(\d+)")
@@ -5575,12 +5577,11 @@ def covers(build, dst, target):
     repo --repos added (before gate.sh recorded those: any green non-Factory
     repo) naming dst's version (SLE-15-SP7: 15_SP7, 15-SP7 or 15.7); a
     product whose version it cannot read, never. A build gate.sh judged in
-    Factory's scope (Tumbleweed only) covers a request to Factory alone."""
+    Factory's scope (Tumbleweed only, Leap a note) covers no request to a
+    Leap, Backports, SLFO/SUSE or Maintenance project."""
     if build.get("kind") != "obs" or not isinstance(build.get("repos"), list):
         return True
-    if build.get("scope") == "factory" and not (
-        dst == "openSUSE:Factory" or (dst or "").startswith("openSUSE:Factory:")
-    ):
+    if build.get("scope") == "factory" and LEAP_TARGET.search(dst or ""):
         return False
     target = (target or "").split("/")[0]
     others = build.get("others") if isinstance(build.get("others"), list) else []

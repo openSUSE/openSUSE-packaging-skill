@@ -85,8 +85,8 @@ The build is shown, never required: `--show` and `--record` print it under
 `build (shown to the user, not required):`, the stamp keeps it (`build.green`,
 `build.results`, `build.notes`) and pr-guard's accept ask repeats it. For a request it is
 green when the source package's sources are still the request's and succeeded in the source
-project on the repositories and arches `gate.sh --obs-build` judges (Tumbleweed and Leap 16,
-x86_64 and aarch64, those the target builds), each with a path to the target project; every
+project on Tumbleweed and Leap 16 (no Leap 16 for a request to Factory), x86_64 and
+aarch64, those the target builds, each with a path to the target project; every
 gap is a note. A PR is built only when the devel project builds PRs. A failed build lookup
 is still exit 5.
 

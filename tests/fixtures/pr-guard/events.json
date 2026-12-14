@@ -8366,6 +8366,20 @@
     },
     "cwd": "@PLAIN@"
   },
+  "sr-obs-fscope-leap-geectl": {
+    "tool_name": "Bash",
+    "tool_input": {
+      "command": "geectl request file --source-project home:tester:spark --source-package obsfscope --target-project openSUSE:Leap:16.0 --target-package obsfscope --description 'Update obsfscope to 1.1' --changes-entry 'Update obsfscope to 1.1' --live"
+    },
+    "cwd": "@PLAIN@"
+  },
+  "sr-obs-fscope-backports15-geectl": {
+    "tool_name": "Bash",
+    "tool_input": {
+      "command": "geectl request file --source-project home:tester:spark --source-package obsfscope --target-project openSUSE:Backports:SLE-15-SP7 --target-package obsfscope --description 'Update obsfscope to 1.1' --changes-entry 'Update obsfscope to 1.1' --live"
+    },
+    "cwd": "@PLAIN@"
+  },
   "rfile-remote-no-target-obsfscope": {
     "tool_name": "Bash",
     "tool_input": {

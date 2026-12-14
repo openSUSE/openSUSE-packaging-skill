@@ -88,8 +88,9 @@
 #                geectl working copy's git rev-parse HEAD^{tree} too); needs that GREEN run
 #   --obs-build  record OBS's build of the committed tree instead (gate 1 in
 #                OBS-ONLY mode): `geectl build verdict` judges it — the judged
-#                repo/arch/flavor (Tumbleweed and Leap 16 on x86_64 and aarch64;
-#                any other repo/arch a note, never red or pending), a red the
+#                repo/arch/flavor (Tumbleweed on x86_64 and aarch64, Leap 16 too
+#                only for a Leap target, see --target; any other repo/arch a
+#                note, never red or pending), a red the
 #                link origin has too (the same code; unresolvable: the same
 #                missing capabilities) PRE-EXISTING, one still building, scheduled
 #                or built from older sources PENDING (beside a green one too) —
@@ -121,10 +122,13 @@
 #   --target PRJ[/PKG]  with --obs-build: the package a red is compared with when
 #                the checkout has no link and its stamp names no other
 #                package (a branch whose _link was removed); another
-#                project than the checkout's. openSUSE:Factory also judges
-#                Factory's scope, Tumbleweed without Leap 16, on a link too
-#                (the stamp's build "scope": factory), which pr-guard
-#                lets cover only a request to Factory
+#                project than the checkout's. Leap 16 is judged only
+#                when it or the stamp's target is a Leap, Backports, SLFO/SUSE
+#                or Maintenance project (the stamp's build "scope":
+#                factory+leap16); for any other target, devel or Factory, a
+#                Leap red is a note kept in the stamp's leap_notes (scope:
+#                factory), which pr-guard lets cover any request but one to
+#                such a project
 # Parsing a spec runs its %(...), Lua and the files it includes as you, and %prep
 # runs the package's code. Both run in a sandbox of /usr/bin/bwrap: no network,
 # only /usr and /etc of the host, HOME=/tmp/home, the checkout read-only, a
@@ -926,11 +930,11 @@ def obsbuild(path, d, prj, pkg, tmp, outdir, summary, repos="", arches="", given
     linked = bool(origin)
     if linked:
         srcmd5 = None
-    # Leap 16 is judged unless the stamp's target or an explicit --target is
-    # Factory: a link origin wins the stamp's target, never the user's --target
-    factory_prjs = [p for p in ((st.get("target") or "").split("/")[0], given.split("/")[0])
-                    if p == "openSUSE:Factory" or p.startswith("openSUSE:Factory:")]
-    leap = not factory_prjs
+    # Leap 16 is judged only when the stamp's target or --target is a Leap
+    # target; for devel or Factory a Leap red is a note. A link origin wins the
+    # stamp's target as the reference, never the user's --target
+    gp = given.split("/")[0]
+    leap = scope.leap_target((st.get("target") or "").split("/")[0]) or scope.leap_target(gp)
     remote = listing(d, prj, pkg)
     if remote is None:
         print("VERDICT: UNKNOWN — cannot read the files OBS lists for %s" % who)
@@ -1006,7 +1010,8 @@ def obsbuild(path, d, prj, pkg, tmp, outdir, summary, repos="", arches="", given
             ref = (tp, tk or pkg)
     if given and ref:
         print("note: --target %s %s: the reds are compared with %s/%s, the %s"
-              % (given, "judges Factory's scope (no Leap 16)" if given.split("/")[0] in factory_prjs else "is not consulted",
+              % (given, "judges Leap 16 too" if scope.leap_target(gp) else "judges Factory's scope (no Leap 16)"
+                 if gp == "openSUSE:Factory" or gp.startswith("openSUSE:Factory:") else "is not consulted",
                  ref[0], ref[1], "link origin" if origin else "stamp's target"))
     elif given:
         tp, _, tk = given.partition("/")
@@ -1083,7 +1088,15 @@ def obsbuild(path, d, prj, pkg, tmp, outdir, summary, repos="", arches="", given
             if src_of[e][1]:
                 print("note: PRE-EXISTING, never built in %s on %s" % src_of[e])
 
-    def record(done, judged, factory, others, added, pre, built_srcmd5):
+    def leap_notes(notes):
+        """The Leap entries of notes, printed as not blocking, and the rest."""
+        lp = [n for n in notes if not leap and scope.LEAP_REPO.fullmatch(n.partition("/")[0])]
+        if lp:
+            print("note: Leap, not judged for this target (never red or pending): %s" % ", ".join(lp[:8])
+                  + (" +%d more" % (len(lp) - 8) if len(lp) > 8 else ""))
+        return lp, [n for n in notes if n not in lp]
+
+    def record(done, judged, factory, others, added, pre, built_srcmd5, lp):
         cur = load(path)  # as it is now: a review recorded meanwhile stays
         if not cur or cur.get("verdict") != "GREEN" or cur.get("tree") != t:
             print("VERDICT: UNKNOWN — the stamp of %s changed during the run: rerun --obs-build" % who)
@@ -1091,7 +1104,7 @@ def obsbuild(path, d, prj, pkg, tmp, outdir, summary, repos="", arches="", given
         cur["build"] = {"verdict": "GREEN", "kind": "obs", "srcmd5": srcmd5 or built_srcmd5, "builds": done,
                         "repos": sorted(judged), "factory": factory, "others": sorted(others),
                         "added": sorted(added), "preexisting": pre,
-                        "scope": "factory+leap16" if leap else "factory", "time": now()}
+                        "scope": "factory+leap16" if leap else "factory", "leap_notes": lp, "time": now()}
         save(path, cur)
         shown = ", ".join(done[:6]) + (" +%d more" % (len(done) - 6) if len(done) > 6 else "")
         pe = "; PRE-EXISTING: %s" % ", ".join(pre) if pre else ""
@@ -1195,6 +1208,7 @@ def obsbuild(path, d, prj, pkg, tmp, outdir, summary, repos="", arches="", given
                 bad.append("%s %s" % (label, code))
             else:
                 odd.append("%s %s" % (label, state))
+        lp, notes = leap_notes(notes)
         if notes:
             print("note: not judged (--repos/--arches REGEX judges one): %s"
                   % (", ".join(notes[:8]) + (" +%d more" % (len(notes) - 8) if len(notes) > 8 else "")))
@@ -1249,7 +1263,7 @@ def obsbuild(path, d, prj, pkg, tmp, outdir, summary, repos="", arches="", given
             return pending("; ".join(why))
         if not done:
             return unknown("no judged build succeeded, only reds %s has too" % ref[0])
-        return record(done, judged, factory, others, added, pre, built_srcmd5)
+        return record(done, judged, factory, others, added, pre, built_srcmd5, lp)
 
     try:
         if verdict == "FAILED":
@@ -1355,11 +1369,11 @@ def obsbuild(path, d, prj, pkg, tmp, outdir, summary, repos="", arches="", given
         for e in payload.get(kind) or []:
             if isinstance(e, dict) and e.get("label"):
                 judged.add(e["label"].partition("/")[0])
-    not_judged = ["%s %s" % (e.get("label"), e.get("code"))
-                  for e in payload.get("not_judged") or [] if isinstance(e, dict)]
+    lp, not_judged = leap_notes(["%s %s" % (e.get("label"), e.get("code"))
+                                 for e in payload.get("not_judged") or [] if isinstance(e, dict)])
     if not_judged:
         print("note: not judged: %s" % ", ".join(not_judged[:8]))
-    return record(done, judged, factory, others, added, pre, built_srcmd5)
+    return record(done, judged, factory, others, added, pre, built_srcmd5, lp)
 
 
 COPY = re.compile(r"^#\s*Copyright\b(.*)$", re.I)

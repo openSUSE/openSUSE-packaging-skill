@@ -300,24 +300,24 @@ vd GREEN "$(gl openSUSE_Tumbleweed/x86_64)" "" "$(pe openSUSE_Tumbleweed/aarch64
 vd GREEN "$(gl openSUSE_Tumbleweed/x86_64)$(gl openSUSE_Tumbleweed/aarch64)" "" "" "" "$(ej 15.7/x86_64 building)"; ob
 [ "$rc" = 0 ] && grep -qF "15.7/x86_64 building" <<<"$out" \
   && pass "--obs-build: a 15.7 repo still building is a note, not pending" || { fail "--obs-build 15.7 building: rc=$rc"; printf '%s\n' "$out" | sed 's/^/    /'; }
-vd GREEN "$(gl openSUSE_Tumbleweed/x86_64)$(gl openSUSE_Tumbleweed/aarch64)" "" "$(pe 16.1/x86_64 building)"; ob
+vd GREEN "$(gl openSUSE_Tumbleweed/x86_64)$(gl openSUSE_Tumbleweed/aarch64)" "" "$(pe 16.1/x86_64 building)"; ob --target openSUSE:Leap:16.1
 [ "$rc" = 4 ] && grep -qF "VERDICT: PENDING" <<<"$out" && grep -qF "16.1/x86_64 building" <<<"$out" \
-  && pass "--obs-build: Leap 16.1 still building beside green Tumbleweed is PENDING (rc=4)" || { fail "--obs-build 16.1 building: rc=$rc"; printf '%s\n' "$out" | sed 's/^/    /'; }
-vd FAILED "" "$(ej 16.1/x86_64 failed)"; ob
+  && pass "--obs-build --target openSUSE:Leap:16.1: Leap 16.1 still building beside green Tumbleweed is PENDING (rc=4)" || { fail "--obs-build 16.1 building: rc=$rc"; printf '%s\n' "$out" | sed 's/^/    /'; }
+vd FAILED "" "$(ej 16.1/x86_64 failed)"; ob --target openSUSE:Leap:16.1
 [ "$rc" = 1 ] && grep -qF "VERDICT: RED" <<<"$out" && grep -qF "16.1/x86_64" <<<"$out" \
-  && pass "--obs-build: a red 16.1 is red" || { fail "--obs-build 16.1 red: rc=$rc"; printf '%s\n' "$out" | sed 's/^/    /'; }
+  && pass "--obs-build --target openSUSE:Leap:16.1: a red 16.1 is red" || { fail "--obs-build 16.1 red: rc=$rc"; printf '%s\n' "$out" | sed 's/^/    /'; }
 vd FAILED "" "$(ej 15.7/x86_64 failed)"; ob --repos '15\.7'
 [ "$rc" = 1 ] && grep -qF "VERDICT: RED" <<<"$out" && grep -qF "15.7/x86_64" <<<"$out" \
   && pass "--obs-build --repos '15\\.7': a red 15.7 is red" || { fail "--obs-build --repos 15.7: rc=$rc"; printf '%s\n' "$out" | sed 's/^/    /'; }
 blogr 15.7 x86_64 finished; blogr 16.1 x86_64 finished
-vd GREEN "$(gl openSUSE_Tumbleweed/x86_64)$(gl openSUSE_Tumbleweed/aarch64)$(gl 16.1/x86_64)$(gl 15.7/x86_64)"; ob --repos '15\.7'
+vd GREEN "$(gl openSUSE_Tumbleweed/x86_64)$(gl openSUSE_Tumbleweed/aarch64)$(gl 16.1/x86_64)$(gl 15.7/x86_64)"; ob --repos '15\.7' --target openSUSE:Leap:16.1
 [ "$rc" = 0 ] && [ "$(sv "$SO" build.others)" = "['15.7', '16.1']" ] && [ "$(sv "$SO" build.added)" = "['15.7']" ] \
   && pass "--obs-build --repos: a green 15.7 is recorded among the judged repos, beside 16.1, as one --repos added" || { fail "--obs-build --repos green: rc=$rc"; printf '%s\n' "$out" | sed 's/^/    /'; }
 stt() { python3 -I -c 'import json, sys
 st = json.load(open(sys.argv[1])); st["target"] = sys.argv[2]; json.dump(st, open(sys.argv[1], "w"))' "$SO" "$1"; }
 stt openSUSE:Factory
 vd GREEN "$(gl openSUSE_Tumbleweed/x86_64)$(gl openSUSE_Tumbleweed/aarch64)" "" "" "" "$(ej 16.1/x86_64 failed)"; ob
-[ "$rc" = 0 ] && grep -qF "note: not judged" <<<"$out" && grep -qF "16.1/x86_64 failed" <<<"$out" && [ "$(sv "$SO" build.others)" = "[]" ] \
+[ "$rc" = 0 ] && grep -qF "note: Leap, not judged for this target (never red or pending): 16.1/x86_64 failed" <<<"$out" && [ "$(sv "$SO" build.others)" = "[]" ] \
   && grep -qF -- "--target openSUSE:Factory" "$work/ob/verdict-argv" \
   && pass "--obs-build: a gate run targeting openSUSE:Factory judges no Leap 16 repo" || { fail "--obs-build Factory target: rc=$rc"; printf '%s\n' "$out" | sed 's/^/    /'; }
 vd PENDING "" "" "$(pe openSUSE_Tumbleweed/x86_64 building)$(pe openSUSE_Tumbleweed/aarch64 building)"; ob --repos '15\.7' --arches s390x
@@ -332,10 +332,10 @@ NP="nothing provides python3-foo"
 blog x86_64 "$SRC" finished; blog aarch64 "$SRC" finished
 vd FAILED "" "$(ej 16.1/x86_64 unresolvable)"
 rx "$(st_ x86_64 succeeded)$(st_ aarch64 succeeded)$(lpd unresolvable "$NP")"
-tgr "$(st_ x86_64 succeeded)$(lpd unresolvable "$NP")"; ob
+tgr "$(st_ x86_64 succeeded)$(lpd unresolvable "$NP")"; ob --target openSUSE:Leap:16.1
 [ "$rc" = 0 ] && grep -qF "VERDICT: GREEN" <<<"$out" && grep -qF "PRE-EXISTING, red in devel:example too (reported, not red): 16.1/x86_64 unresolvable" <<<"$out" \
   && [ "$(sv "$SO" build.preexisting)" = "['16.1/x86_64 unresolvable']" ] \
-  && pass "--obs-build without a link: a 16.1 unresolvable the target has, same detail, is PRE-EXISTING" \
+  && pass "--obs-build --target openSUSE:Leap:16.1 without a link: a 16.1 unresolvable the target has, same detail, is PRE-EXISTING" \
   || { fail "--obs-build target pre-existing: rc=$rc"; printf '%s\n' "$out" | sed 's/^/    /'; }
 rx "$(st_ x86_64 succeeded)$(st_ aarch64 building)$(lpd unresolvable "$NP")"; ob
 [ "$rc" = 4 ] && grep -qF "VERDICT: PENDING" <<<"$out" && grep -qF "openSUSE_Tumbleweed/aarch64 building" <<<"$out" \
@@ -369,9 +369,9 @@ stt "$P/foo"; tgr "$(st_ x86_64 succeeded)$(lpd unresolvable "$NP")"; ob
   && pass "--obs-build without a link, the stamp's target the package itself: a red has no reference, red" \
   || { fail "--obs-build no reference: rc=$rc"; printf '%s\n' "$out" | sed 's/^/    /'; }
 for tg in devel:example/foo devel:example; do
-  ob --target "$tg"
+  ob --target "$tg" --repos '16\.1'
   [ "$rc" = 0 ] && grep -qF "VERDICT: GREEN" <<<"$out" && grep -qF "PRE-EXISTING, red in devel:example too (reported, not red): 16.1/x86_64 unresolvable" <<<"$out" \
-    && pass "--obs-build --target $tg, no link and no stamp target: a 16.1 unresolvable it has, same detail, is PRE-EXISTING" \
+    && pass "--obs-build --target $tg --repos 16.1, no link and no stamp target: a 16.1 unresolvable it has, same detail, is PRE-EXISTING" \
     || { fail "--obs-build --target $tg pre-existing: rc=$rc"; printf '%s\n' "$out" | sed 's/^/    /'; }
 done
 tgr "$(st_ x86_64 succeeded)$(lpd unresolvable "nothing provides python3-bar")"; ob --target devel:example/foo
@@ -389,7 +389,7 @@ rm -f "$work/ob/origin.json"; ob --target devel:example/foo
 ob --target "$P/foo"
 [ "$rc" = 2 ] && grep -qF -- "--obs-build --target names the project being judged" <<<"$out" \
   && pass "--obs-build --target the checkout's own project: usage" || { fail "--obs-build --target own project: rc=$rc"; printf '%s\n' "$out" | sed 's/^/    /'; }
-stt devel:example/foo; tgr "$(st_ x86_64 succeeded)$(lpd unresolvable "$NP")"; ob --target other:example/foo
+stt devel:example/foo; tgr "$(st_ x86_64 succeeded)$(lpd unresolvable "$NP")"; ob --target other:example/foo --repos '16\.1'
 [ "$rc" = 0 ] && grep -qF "note: --target other:example/foo is not consulted: the reds are compared with devel:example/foo, the stamp's target" <<<"$out" \
   && grep -qF "PRE-EXISTING, red in devel:example too" <<<"$out" \
   && pass "--obs-build --target beside a stamp target: the stamp's is the reference, the option named as unused" \
@@ -397,9 +397,9 @@ stt devel:example/foo; tgr "$(st_ x86_64 succeeded)$(lpd unresolvable "$NP")"; o
 # A red on a repo/arch the reference never built on is PRE-EXISTING; a green
 # there, a failed history read or a repo the user named is red.
 NV="$work/ob/never-devel:example-16.1-x86_64"
-tgr "$(st_ x86_64 succeeded)$(lpd unresolvable "nothing provides python3-bar")"; : > "$NV"; ob
+tgr "$(st_ x86_64 succeeded)$(lpd unresolvable "nothing provides python3-bar")"; : > "$NV"; ob --target openSUSE:Leap:16.1
 [ "$rc" = 0 ] && grep -qF "VERDICT: GREEN" <<<"$out" && grep -qF "PRE-EXISTING, never built in devel:example on 16.1/x86_64" <<<"$out" \
-  && pass "--obs-build: a repo/arch the reference never built on is PRE-EXISTING, whatever its detail" \
+  && pass "--obs-build --target openSUSE:Leap:16.1: a repo/arch the reference never built on is PRE-EXISTING, whatever its detail" \
   || { fail "--obs-build never built: rc=$rc"; printf '%s\n' "$out" | sed 's/^/    /'; }
 ob --repos '16\.1'
 [ "$rc" = 1 ] && grep -qF "VERDICT: RED" <<<"$out" && grep -qF "16.1/x86_64 unresolvable" <<<"$out" \
@@ -493,9 +493,9 @@ stt other:devel/foo
 orx "$(st_ x86_64 succeeded)"
 rx "$(st_ x86_64 succeeded)$(st_ aarch64 succeeded)$(lpd unresolvable "$V2")"
 dvr() { local d; d="$(lpd "$@")"; printf '{"results": [%s]}\n' "${d%,}" > "$work/ob/devel.json"; }
-vd FAILED "" "$(ej 16.1/x86_64 unresolvable)"; dvr unresolvable "$V1"; ob
+vd FAILED "" "$(ej 16.1/x86_64 unresolvable)"; dvr unresolvable "$V1"; ob --target openSUSE:Leap:16.1
 [ "$rc" = 0 ] && grep -qF "VERDICT: GREEN" <<<"$out" && grep -qF "PRE-EXISTING, red in other:devel too (reported, not red): 16.1/x86_64 unresolvable" <<<"$out" \
-  && pass "--obs-build: a red on a repo the reference lacks is judged against the stamp's devel project" \
+  && pass "--obs-build --target openSUSE:Leap:16.1: a red on a repo the reference lacks is judged against the stamp's devel project" \
   || { fail "--obs-build devel project: rc=$rc"; printf '%s\n' "$out" | sed 's/^/    /'; }
 dvr unresolvable "$V1, nothing provides python3dist(old) >= 1"; ob
 [ "$rc" = 1 ] && grep -qF "VERDICT: RED" <<<"$out" && grep -qF "16.1/x86_64 unresolvable" <<<"$out" \
@@ -636,9 +636,23 @@ vd FAILED "" "$(ej openSUSE_Tumbleweed/aarch64 unresolvable)"; ob --target openS
   && pass "--obs-build --target openSUSE:Factory: a Leap 16 red is not judged when the results are judged whole" \
   || { fail "--obs-build --target openSUSE:Factory rejudge: rc=$rc"; printf '%s\n' "$out" | sed 's/^/    /'; }
 vd FAILED "" "$(ej openSUSE_Tumbleweed/aarch64 unresolvable)"; ob
-[ "$rc" = 1 ] && grep -qF "VERDICT: RED" <<<"$out" && grep -qF "16.1/x86_64" <<<"$out" \
-  && pass "--obs-build without --target: the stamp's devel target judges Leap 16, a red there stays red" \
+[ "$rc" = 0 ] && grep -qF "VERDICT: GREEN" <<<"$out" && [ "$(sv "$SO" build.scope)" = factory ] \
+  && grep -qF "note: Leap, not judged for this target (never red or pending): 16.1/x86_64 failed" <<<"$out" \
+  && [ "$(sv "$SO" build.leap_notes)" = "['16.1/x86_64 failed']" ] \
+  && pass "--obs-build without --target: the stamp's devel target judges no Leap 16, a red there is a note" \
   || { fail "--obs-build devel scope: rc=$rc"; printf '%s\n' "$out" | sed 's/^/    /'; }
+for lt in openSUSE:Leap:16.1 openSUSE:Backports:SLE-16.1; do
+  vd FAILED "" "$(ej openSUSE_Tumbleweed/aarch64 unresolvable)"; ob --target "$lt"
+  [ "$rc" = 1 ] && grep -qF "VERDICT: RED" <<<"$out" && grep -qF "16.1/x86_64" <<<"$out" && [ -z "$(sv "$SO" build)" ] \
+    && pass "--obs-build --target $lt: a Leap target judges Leap 16, a red there is red" \
+    || { fail "--obs-build --target $lt scope: rc=$rc"; printf '%s\n' "$out" | sed 's/^/    /'; }
+done
+vd GREEN "$(gl openSUSE_Tumbleweed/x86_64)$(gl openSUSE_Tumbleweed/aarch64)" "" "" "" "$(ej 16.1/x86_64 failed)$(ej 15.7/x86_64 failed)"; ob
+[ "$rc" = 0 ] && grep -qF "VERDICT: GREEN" <<<"$out" && grep -qF -- "--target openSUSE:Factory" "$work/ob/verdict-argv" \
+  && grep -qF "note: Leap, not judged for this target (never red or pending): 16.1/x86_64 failed, 15.7/x86_64 failed" <<<"$out" \
+  && [ "$(sv "$SO" build.scope)" = factory ] && [ "$(sv "$SO" build.leap_notes)" = "['16.1/x86_64 failed', '15.7/x86_64 failed']" ] \
+  && pass "--obs-build: a devel target asks geectl for Factory's scope, the Leap reds it leaves unjudged a note in the stamp" \
+  || { fail "--obs-build devel scope, geectl's not_judged: rc=$rc"; printf '%s\n' "$out" | sed 's/^/    /'; }
 orx "$(st_ x86_64 succeeded)$(st_ aarch64 succeeded)$(lpd succeeded "")"
 vd GREEN "$(gl openSUSE_Tumbleweed/x86_64)$(gl openSUSE_Tumbleweed/aarch64)" "" "" "" "$(ej openSUSE_Factory_zSystems/s390x building)"; ob --arches s390x
 [ "$rc" = 0 ] && grep -qF "openSUSE_Factory_zSystems/s390x building" <<<"$out" \
@@ -657,9 +671,9 @@ vd FAILED "" "$(ej openSUSE_Tumbleweed/aarch64 failed)"; blog aarch64 "$SRC" fai
 blog aarch64 "$SRC" finished
 blogr 16.0 x86_64 finished
 orx "$(st_ x86_64 failed)$(st_ aarch64 unresolvable)"; rx "$(st_ x86_64 failed)$(st_ aarch64 unresolvable)"
-vd GREEN "$(gl 16.0/x86_64)" "" "" "$(pj openSUSE_Tumbleweed/x86_64 failed)$(pj openSUSE_Tumbleweed/aarch64 unresolvable)"; ob
+vd GREEN "$(gl 16.0/x86_64)" "" "" "$(pj openSUSE_Tumbleweed/x86_64 failed)$(pj openSUSE_Tumbleweed/aarch64 unresolvable)"; ob --target openSUSE:Leap:16.0
 [ "$rc" = 0 ] && [ "$(sv "$SO" build.factory)" = False ] && [ "$(sv "$SO" build.others)" = "['16.0']" ] && [ "$(sv "$SO" build.added)" = "[]" ] \
-  && pass "--obs-build: Tumbleweed only PRE-EXISTING, 16.0 green: GREEN, but no Tumbleweed build recorded for Factory" \
+  && pass "--obs-build --target openSUSE:Leap:16.0: Tumbleweed only PRE-EXISTING, 16.0 green: GREEN, but no Tumbleweed build recorded for Factory" \
   || { fail "--obs-build Tumbleweed pre-existing, 16.0 green: rc=$rc"; printf '%s\n' "$out" | sed 's/^/    /'; }
 printf 'garbage\n' > "$work/ob/link-target.json"; ob
 [ "$rc" = 1 ] && grep -qF "VERDICT: UNKNOWN" <<<"$out" && grep -qF "cannot read the link of" <<<"$out" \

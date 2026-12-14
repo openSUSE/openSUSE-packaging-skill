@@ -1,12 +1,17 @@
 """Which repo/arch of an OBS build counts, shared by gate.sh --obs-build and
 `geectl build verdict` so the gate and the leaf judge the same set (parallel implementations, kept in agreement by tests): Tumbleweed/Factory
-and Leap 16 on x86_64 and aarch64 unless widened, and how the package's link
-origin builds each of them. Imported, not run."""
+on x86_64 and aarch64, Leap 16 too for a submission to a Leap target, unless
+widened, and how the package's link origin builds each of them. Imported, not
+run."""
 
 import re
 
 FACTORY_REPO = re.compile(r"openSUSE_(Factory(_\w+)?|Tumbleweed)")
 LEAP16_REPO = re.compile(r"(openSUSE_Leap_)?16\.\d+")
+LEAP_REPO = re.compile(r"(openSUSE_Leap_)?\d+\.\d+")
+# a submission to one of these judges Leap 16; to devel or Factory a Leap red
+# is a note, never red or pending
+LEAP_TARGET = re.compile(r"openSUSE:(Leap|Backports|Step|Maintenance)(:|$)|SUSE:")
 ARCHES = {"x86_64", "aarch64"}
 # the origin's code for a repo/arch it does not build: disabled only, since
 # excluded follows the spec, whose ExclusiveArch the change may edit
@@ -19,6 +24,11 @@ def factory(prj, repo):
         repo == "standard"
         and (prj == "openSUSE:Factory" or prj.startswith("openSUSE:Factory:"))
     )
+
+
+def leap_target(prj):
+    """Whether a submission to project prj judges Leap 16."""
+    return bool(LEAP_TARGET.match(prj or ""))
 
 
 def judged(prj, repo, arch, leap=True, repos=None, arches=None):
