@@ -313,9 +313,6 @@ def read_queue(name):
     rc, out, err = run_script(script, *args)
     if rc != 0:
         return None, why_failed(script, rc, err)
-    warned = [ln for ln in err.splitlines() if re.search(r"UNKNOWN|WARNING", ln)]
-    if not out.strip() and warned:
-        return None, f"{script}: nothing listed, but: {one_line(warned[-1])}"
     try:
         return (parse_declines if name == "declines" else parse_incoming)(out), None
     except ValueError as e:
@@ -679,33 +676,37 @@ def check_parser(sub):
 
 
 def entries(path):
-    """The argv of each check in the config file whose workdir lies here."""
+    """(argv, None) for each check in the config file whose workdir lies
+    here, (None, why) for each entry it cannot use."""
     try:
         with open(path, encoding="utf-8") as f:
             conf = json.load(f)
     except (OSError, ValueError) as e:
         raise Fail(2, f"{path}: not readable ({e})") from None
     checks = conf.get("checks") if isinstance(conf, dict) else None
-    if not isinstance(checks, list) or not all(isinstance(e, dict) for e in checks):
+    if not isinstance(checks, list):
         raise Fail(2, f'{path}: no {{"checks": [{{...}}]}} list')
     here = os.path.abspath(os.getcwd())
     out = []
-    for e in checks:
-        wd = e.get("workdir")
+    for n, e in enumerate(checks, 1):
+        wd = e.get("workdir") if isinstance(e, dict) else None
         if not isinstance(wd, str) or not os.path.isabs(wd):
-            raise Fail(2, f"{path}: an entry without an absolute workdir")
+            out.append((None, f"{path}: entry {n} has no absolute workdir"))
+            continue
         if os.path.commonpath([here, os.path.abspath(wd)]) != here:
+            continue
+        bad = [k for k in e if k == "config" or not re.fullmatch(r"[a-z][a-z-]*", k)]
+        if bad:
+            out.append((None, f"{path}: entry {n}: not an option: {bad[0]!r}"))
             continue
         argv = []
         for k, v in e.items():
-            if k == "config" or not re.fullmatch(r"[a-z][a-z-]*", k):
-                raise Fail(2, f"{path}: not an option: {k!r}")
             for x in v if isinstance(v, list) else [v]:
                 if x is True:
                     argv.append(f"--{k}")
                 elif x is not False:
                     argv += [f"--{k}", str(x)]
-        out.append(argv)
+        out.append((argv, None))
     return out
 
 
@@ -719,7 +720,11 @@ def cmd_check(a):
     p = argparse.ArgumentParser(prog="heartbeat.py", allow_abbrev=False)
     one = check_parser(p.add_subparsers(dest="cmd"))
     worst = 0
-    for argv in entries(a.config):
+    for argv, why in entries(a.config):
+        if why:
+            print(why)
+            worst = 2
+            continue
         try:
             c = one.parse_args(argv)
         except SystemExit:
