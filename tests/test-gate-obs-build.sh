@@ -285,7 +285,7 @@ vd FAILED "" "$(ej openSUSE_Tumbleweed/aarch64 unresolvable)"; ob
 [ "$rc" = 1 ] && grep -qF "VERDICT: RED" <<<"$out" && [ -z "$(sv "$SO" build)" ] && [ "$(sv "$SO" review.verdict)" = PASS ] \
   && pass "--obs-build: unresolvable is red and drops the recorded build, not the review" \
   || { fail "--obs-build unresolvable: rc=$rc"; printf '%s\n' "$out" | sed 's/^/    /'; }
-# Judged: Tumbleweed and Leap 16 on x86_64 and aarch64; any other repo or arch is a note, never red or pending.
+# Judged for a devel or Factory target: Tumbleweed on x86_64 and aarch64; Leap is a note; any other repo or arch is a note, never red or pending.
 vd GREEN "$(gl openSUSE_Tumbleweed/x86_64)$(gl openSUSE_Tumbleweed/aarch64)" "" "" "" "$(ej 15.7/x86_64 failed)$(ej SLE_15_SP7/x86_64 unresolvable)$(ej openSUSE_Tumbleweed/i586 failed)"; ob
 [ "$rc" = 0 ] && grep -qF "note: not judged" <<<"$out" && grep -qF "15.7/x86_64 failed" <<<"$out" && grep -qF "openSUSE_Tumbleweed/i586 failed" <<<"$out" \
   && [ "$(sv "$SO" build.repos)" = "['openSUSE_Tumbleweed']" ] && [ "$(sv "$SO" build.factory)" = True ] && [ "$(sv "$SO" build.others)" = "[]" ] \
