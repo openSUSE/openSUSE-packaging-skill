@@ -254,6 +254,12 @@ case "$1 $2" in
     # With $FIX/keeps the server answers and removes nothing.
     [ -e "$FIX/keeps" ] || { jq -c --arg id "$id" '.data |= map(select(.id != $id))' "$FIX/saved" \
       > "$FIX/saved.new" && mv "$FIX/saved.new" "$FIX/saved"; } ;;
+  # The sessions with a turn in flight. Without $FIX/active the server has no
+  # such route, as before it had one: 404.
+  *"api GET /api/session/active "*)
+    busy active
+    if [ -e "$FIX/active" ]; then cat "$FIX/active"
+    else echo "404 Not Found"; echo "HTTP 404 Not Found" >&2; exit 1; fi ;;
   # The session list, two to a page whatever the limit; the cursor is the offset
   # and never null. What is no list is answered as it is.
   *"api GET /api/session?limit=1000"*)
@@ -2229,6 +2235,28 @@ sessions '[{"id":"ses_b","permissions":null,"time":{"busy":5,"idle":2}}]'
 out="$(sc idle nol 2>&1)"; rc=$?
 [ "$rc" != 0 ] && grep -qF ses_b <<<"$out" \
   && pass "idle names a busy session" || fail "idle with a busy session: rc=$rc $out"
+# The server's list of running sessions decides when it has one: a session
+# killed mid-turn has no idle stamp, yet runs no more.
+printf '%s\n' '{"data":{}}' > "$FIX/active"
+out="$(sc idle nol 2>&1)"; rc=$?
+[ "$rc" = 0 ] && grep -qxF "nol is idle" <<<"$out" \
+  && pass "idle trusts the server's running list over a stale busy stamp" || fail "idle with a stale busy stamp: rc=$rc $out"
+printf '%s\n' '{"data":{"ses_r":{"type":"running"}}}' > "$FIX/active"
+out="$(sc idle nol 2>&1)"; rc=$?
+[ "$rc" != 0 ] && grep -qxF ses_r <<<"$out" \
+  && pass "idle names a session the server runs" || fail "idle with a running session: rc=$rc $out"
+for bad in '{"data":[]}' '{"data":{"":{"type":"running"}}}' '{"data":{"ses_\u001b[2J":{"type":"running"}}}' 'nonsense' \
+    '' ' ' $'\n' '{"data":{}} {"data":{}}'; do
+  printf '%s' "$bad" > "$FIX/active"
+  out="$(sc idle nol 2>&1)"; rc=$?
+  [ "$rc" != 0 ] && grep -qF "cannot list the sessions of $N-nol-agent" <<<"$out" && ! grep -q $'\033' <<<"$out" \
+    && pass "idle refuses a running list it cannot read: $bad" || fail "idle with running list $bad: rc=$rc $out"
+done
+printf '%s\n' '{"data":{}}' > "$FIX/active"; echo e500 > "$FIX/active-script"; : > "$FIX/active-asked"
+out="$(sc idle nol 2>&1)"; rc=$?
+rm -f "$FIX/active" "$FIX/active-script" "$FIX/active-asked"
+[ "$rc" != 0 ] && grep -qF "cannot list the sessions of $N-nol-agent" <<<"$out" \
+  && pass "idle does not fall back when the running list fails" || fail "idle with a failing running list: rc=$rc $out"
 # The state volume is the agent's: an id that is more than an id is not printed.
 sessions '[{"id":"ses_\u001b]52;c;eA==\u0007\u001b[2J","permissions":null,"time":{"busy":5,"idle":2}}]'
 out="$(sc idle nol 2>&1)"; rc=$?
