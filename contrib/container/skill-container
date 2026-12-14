@@ -1098,9 +1098,20 @@ cmd_password() {
 	connect
 	secret "$inst-server-password"
 }
-# The ids of the sessions with a turn in flight: busy past idle.
+# The ids of the sessions with a turn in flight, by the server's own list: a
+# session killed mid-turn keeps busy past idle for good. A server without that
+# route (404): busy past idle.
 busy_sessions() {
-	local page n cursor=''
+	local page n rc code cursor=''
+	page=$(api GET /api/session/active; printf '\001%s %s' "$?" "$apicode")
+	read -r rc code <<<"${page##*$'\001'}"
+	page=${page%$'\001'*}
+	if [ "$rc" = 0 ]; then
+		jq -nr '[inputs] | if length != 1 then error("not one value") else .[0] end | .data | if type == "object" then to_entries[] | select(.value.type != "idle") | .key |
+			if length > 0 and (test("[^A-Za-z0-9_]") | not) then . else error("id") end else error("no map") end' <<<"$page" 2>/dev/null
+		return
+	fi
+	[ "$code" = 404 ] || return 1
 	for _ in $(seq 100); do
 		page=$(api GET "/api/session?limit=1000${cursor:+&cursor=$cursor}") || return 1
 		n=$(jq -r 'if (.data | type) == "array" then .data | length else error("no list") end' <<<"$page") || return 1

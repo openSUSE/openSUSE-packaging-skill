@@ -312,8 +312,8 @@ those of opencode 2.3.2, the version in the image, checked against the server's 
 
 | route | what it does |
 |---|---|
-| `GET /api/session` | the sessions, newest first, paged (`limit`, `cursor` from `.cursor.next`; also `search`, `parentID`, `directory`); a session is busy while its `time.busy` is past its `time.idle`, which is what `idle` reads |
-| `GET /api/session/active` | the sessions running a turn now; one not listed is idle |
+| `GET /api/session` | the sessions, newest first, paged (`limit`, `cursor` from `.cursor.next`; also `search`, `parentID`, `directory`); a session is busy while its `time.busy` is past its `time.idle` (one killed mid-turn stays so) |
+| `GET /api/session/active` | the sessions running a turn now; one not listed is idle. `idle` reads this, and the timestamps only where it answers 404 |
 | `GET /api/session/{id}/message` | a session's messages, newest first (`limit`, `cursor`, `type`, e.g. `type=assistant`); an answer is `{"data": [...]}`, each message's `content[]` parts of type `text`, `tool`, `reasoning` |
 | `POST /api/session/{id}/prompt` | send a message, body `{"text": "..."}`; the agent starts on it unless the body says `"resume": false` |
 | `POST /api/session/{id}/interrupt` | abort the turn that runs; `?resume=true` goes on with queued steering input |
