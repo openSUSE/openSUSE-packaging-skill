@@ -1,15 +1,21 @@
 #!/usr/bin/env python3
-"""heartbeat.py — keep an unattended container session moving: a scheduled prompt.
+"""heartbeat.py — keep an unattended container session moving.
 
-Runs on the HOST, never in the container (the image denies the agent
-`opencode api`). It drives the opencode server inside the skill container
-through `podman exec <container> opencode api`, which has the server password
-already (references/batch-orchestration.md "Heartbeat"):
+Run by the user, never by an agent (the image denies the agent `opencode api`).
+It drives the opencode server inside the skill container through `podman exec
+<container> opencode api`, which has the server password already, or with
+--local through `opencode api` itself, inside the container, where the image's
+entrypoint runs `check` (references/batch-orchestration.md "Heartbeat"):
 
-  heartbeat.py [--container NAME] create --session ID --mode drain|finish
+  heartbeat.py [--container NAME | --local] create --session ID --mode drain|finish
                [--every INTERVAL] [--expires WHEN] [--workdir DIR]
-  heartbeat.py [--container NAME] list [--json]
-  heartbeat.py [--container NAME] delete --id ID
+  heartbeat.py [--container NAME | --local] list [--json]
+  heartbeat.py [--container NAME | --local] delete --id ID
+  heartbeat.py [--container NAME | --local] check --session ID [--workdir DIR]
+               [--mode drain|finish] [--queue declines|incoming] [--slots N]
+               [--stale MIN] [--repeat MIN] [--quiet MIN] [--queue-every MIN]
+               [--state FILE] [--dry-run]
+  heartbeat.py [--container NAME | --local] check --config FILE
 
 create adds an automation that prompts the session every INTERVAL (default
 "15 minutes") with the heartbeat checklist: collect finished sub-agents'
@@ -30,22 +36,52 @@ a heartbeat queues behind it and cannot unblock it; answer it through the
 API). delete removes one; there is no edit, so a change is a new create and
 a delete of the old one.
 
-Exit codes: 0 done; 1 the server refused or the session or automation does
-not exist; 2 usage, or the container or its server cannot be reached;
-3 automations are switched off in the instance's settings file (the message
-names the line to add).
+check needs no model and no automation: it looks, and prompts the idle
+session (the drain or finish checklist and every reason in one text) only
+for a reason: the container restarted since the last check (the host's boot
+id and the start of PID 1 inside it, podman's start time from the host); a
+sub-agent went idle after the session did (a hand-back nobody collected); an
+item of `batch-status.py open --workdir DIR` (default: the session's
+directory plus /reports) has had no event for --stale minutes (45) and no
+running sub-agent's title names its package as a whole word (waiting-user and
+filed items aside); in drain mode while fewer than --slots (4) sub-agents
+run, the board's queued items with no agent and what a --queue source lists
+that was not offered before (declines: the declined requests and closed
+PRs of sr-status.py's brief list, whose first read only records what is
+there; incoming: incoming-requests.py's plain list), read first and at most
+every --queue-every minutes (30);
+--quiet minutes (240) without a turn. A busy session is left alone, and a
+reason is not sent again for --repeat minutes (120). A missing status/
+directory or a row it cannot read is a failed read, never an empty one. The
+scripts it starts get no opencode server credential. Its state is
+~/.local/state/heartbeat-check/<session>.json (--state); one it cannot write
+sends nothing, and --dry-run prints what it would send and keeps a state of
+its own. Each check prints one line. --config FILE runs the entries of
+{"checks": [{"session": ..., "workdir": ..., ...}]} whose workdir lies in
+the current directory; an entry's keys are check's long options.
+
+Exit codes: 0 done (check: looked, prompted or had no reason to); 1 the
+server refused or the session or automation does not exist, or check: a
+lookup, its state or the prompt failed (what the others found is still
+sent); 2 usage or a bad --config, or the container or its server cannot be
+reached; 3 automations are switched off in the instance's settings file
+(the message names the line to add).
 """
 
 import argparse
+import calendar
 import json
 import os
 import re
+import subprocess
 import sys
+import time
 import urllib.parse
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import _opencode  # noqa: E402
 from _opencode import DEFAULT_CONTAINER, SID, Fail, children  # noqa: E402
+from _sanitize import sanitize  # noqa: E402
 
 ENABLE = (
     'automations are off: set "automations": true at the top level (opencode 2.4 '
@@ -199,6 +235,432 @@ def cmd_delete(a):
     return 0
 
 
+SCRIPTS = os.path.dirname(os.path.abspath(__file__))
+QUEUES = {
+    "declines": ["sr-status.py", "--brief", "--state", "declined"],
+    "incoming": ["incoming-requests.py", "--format", "plain"],
+}
+CREDENTIAL = re.compile(r"OPENCODE_\w*(PASSWORD|USERNAME|TOKEN|SECRET|AUTH)\w*", re.I)
+NOT_STALLED = ("waiting-user", "filed")
+NAME_CHARS = "A-Za-z0-9._+-"
+BRIEF_ROW = re.compile(r"  (SR|PR) (\S+)  \[(.*)\]\s+(?:\S+ -> )?(\S+)(?:  @\S+)?")
+INCOMING_ID = re.compile(r"\d+|[\w.+-]+/[\w.+-]+#\d+")
+CHECK_EVERY = "few minutes, sent only when the heartbeat check finds work"
+
+
+def one_line(text, limit=200):
+    return " ".join(sanitize(str(text)).split())[:limit]
+
+
+def run_script(name, *args, timeout=600):
+    """(exit code, stdout, stderr) of one of the skill's scripts, started
+    without the server's credentials; exit None when it did not run."""
+    env = {k: v for k, v in os.environ.items() if not CREDENTIAL.fullmatch(k)}
+    cmd = [sys.executable, os.path.join(SCRIPTS, name), *args]
+    try:
+        r = subprocess.run(
+            cmd,
+            capture_output=True,
+            text=True,
+            timeout=timeout,
+            env=env,
+            stdin=subprocess.DEVNULL,
+        )
+    except (OSError, subprocess.SubprocessError) as e:
+        return None, "", str(e)
+    return r.returncode, r.stdout, r.stderr
+
+
+def why_failed(name, rc, err):
+    last = (err.strip().splitlines() or ["no message"])[-1]
+    return f"{name} exit {rc}: {one_line(last)}"
+
+
+def parse_declines(out):
+    items = {}
+    for line in out.splitlines():
+        if not line.strip() or line.startswith("### Submissions for "):
+            if "UNKNOWN" in line:
+                raise ValueError(f"part of it UNKNOWN: {one_line(line)}")
+            continue
+        m = BRIEF_ROW.fullmatch(line)
+        if not m or not re.fullmatch(r"\d+" if m[1] == "SR" else r"#\d+", m[2]):
+            raise ValueError(f"a row it cannot read: {one_line(line, 120)!r}")
+        kind, rid, st, target = m.groups()
+        key = f"SR {rid}" if kind == "SR" else f"PR {target}{rid}"
+        to = f" -> {target}" if kind == "SR" else ""
+        items[key] = one_line(f"{key} {st.strip()}{to}")
+    return items
+
+
+def parse_incoming(out):
+    items = {}
+    for line in out.splitlines():
+        f = line.split("\t", 6)
+        if len(f) != 7 or not INCOMING_ID.fullmatch(f[0]):
+            raise ValueError(f"a row it cannot read: {one_line(line, 120)!r}")
+        items[f"incoming {f[0]}"] = one_line(f"{f[0]} {f[1]} -> {f[2]} ({f[3]})")
+    return items
+
+
+def read_queue(name):
+    """({key: text}, None), or (None, why the read failed)."""
+    script, *args = QUEUES[name]
+    rc, out, err = run_script(script, *args)
+    if rc != 0:
+        return None, why_failed(script, rc, err)
+    try:
+        return (parse_declines if name == "declines" else parse_incoming)(out), None
+    except ValueError as e:
+        return None, f"{script}: {e}"
+
+
+def read_board(workdir):
+    """The open items of every batch in workdir; Fail when they were not read."""
+    if not os.path.isdir(os.path.join(workdir, "status")):
+        raise Fail(1, f"no {workdir}/status directory")
+    rc, out, err = run_script(
+        "batch-status.py", "open", "--workdir", workdir, "--json", timeout=120
+    )
+    if rc != 0:
+        raise Fail(1, why_failed("batch-status.py open", rc, err))
+    try:
+        rows = json.loads(out)
+    except ValueError:
+        rows = None
+    if not isinstance(rows, list) or not all(isinstance(r, dict) for r in rows):
+        raise Fail(1, "batch-status.py open: not a JSON list of items")
+    return rows
+
+
+def started(container):
+    """What changes when the container starts again: inside it the host's
+    boot id and PID 1's start time, from the host podman's start time."""
+    if container is None:
+        with open("/proc/sys/kernel/random/boot_id", encoding="ascii") as f:
+            boot = f.read().strip()
+        with open("/proc/1/stat", encoding="ascii") as f:
+            since = f.read().rsplit(")", 1)[1].split()[19]
+        return f"{boot}/{since}"
+    cmd = ["podman", "inspect", container, "--format", "{{.State.StartedAt}}"]
+    try:
+        r = subprocess.run(cmd, capture_output=True, text=True, timeout=60)
+    except (OSError, subprocess.SubprocessError) as e:
+        raise Fail(1, f"podman inspect {container}: {e}") from None
+    if r.returncode != 0 or not r.stdout.strip():
+        raise Fail(1, f"podman inspect {container}: {one_line(r.stderr)}")
+    return r.stdout.strip()
+
+
+def idle_at(s):
+    """When the session last went idle, in epoch seconds; 0 when it never ran."""
+    t = s.get("time") if isinstance(s.get("time"), dict) else {}
+    return float(t.get("idle") or 0) / 1000
+
+
+def sessions(container, sid):
+    """The ids running a turn, the session and its sub-agents."""
+    active = _opencode.api(container, "GET", "/api/session/active").get("data")
+    if isinstance(active, dict):
+        ids = set(active)
+    elif isinstance(active, list):
+        ids = {x.get("id") if isinstance(x, dict) else x for x in active}
+    else:
+        raise Fail(2, "GET /api/session/active: no list of sessions")
+    s = _opencode.api(container, "GET", f"/api/session/{sid}").get("data")
+    if not isinstance(s, dict):
+        raise Fail(2, f"GET /api/session/{sid}: no session")
+    return ids, s, children(container, sid)
+
+
+def named(name, titles):
+    word = re.compile(rf"(?<![{NAME_CHARS}]){re.escape(name)}(?![{NAME_CHARS}])")
+    return any(word.search(t) for t in titles)
+
+
+def event_age(row, now):
+    try:
+        t = time.strptime(row.get("event_time") or "", "%Y-%m-%dT%H:%M:%SZ")
+    except (TypeError, ValueError):
+        return None
+    return now - calendar.timegm(t)
+
+
+def state_path(c):
+    path = c.state or os.path.join(
+        os.environ.get("XDG_STATE_HOME") or os.path.expanduser("~/.local/state"),
+        "heartbeat-check",
+        f"{c.session}.json",
+    )
+    return path + ".dry-run" if c.dry_run else path
+
+
+def save(path, state):
+    os.makedirs(os.path.dirname(path) or ".", exist_ok=True)
+    with open(path + ".tmp", "w", encoding="utf-8") as f:
+        json.dump(state, f)
+    os.replace(path + ".tmp", path)
+
+
+def board_reasons(rows, titles, now, c):
+    """(stalled reasons, queued items) of the board's open items."""
+    out, queued = [], []
+    for r in rows:
+        item, phase = f"{r.get('batch')}/{r.get('item')}", r.get("phase")
+        if phase in NOT_STALLED or named(
+            str(r.get("package") or r.get("item")), titles
+        ):
+            continue
+        if phase == "queued" and not r.get("agent"):
+            queued.append(one_line(item))
+            continue
+        age = event_age(r, now)
+        if age is not None and age < c.stale * 60:
+            continue
+        since = one_line(r.get("event_time") or "ever")
+        out.append(
+            (
+                f"stalled:{item}:{r.get('event_time')}",
+                f"{one_line(item)} is {one_line(phase)}, no event since {since}"
+                " and no running sub-agent names it",
+            )
+        )
+    return out, queued
+
+
+def check(c, container):
+    """(exit code, one line) for one session."""
+    sid = c.session
+    if not SID.fullmatch(sid):
+        return 2, f"not a session id: {sid!r}"
+    path = state_path(c)
+    try:
+        with open(path, encoding="utf-8") as f:
+            state = json.load(f)
+    except FileNotFoundError:
+        state = {}
+    except (OSError, ValueError) as e:
+        return 1, f"{sid}: state {path} unreadable ({e}); nothing sent"
+    if not isinstance(state, dict):
+        return 1, f"{sid}: state {path} is no JSON object; nothing sent"
+    # A state it cannot write would send the same prompt at every run.
+    try:
+        save(path, state)
+    except OSError as e:
+        return 1, f"{sid}: state {path} not writable ({e}); nothing sent"
+    now = time.time()
+    try:
+        active, s, kids = sessions(container, sid)
+    except Fail as e:
+        return e.code, f"{sid}: {e}"
+    if sid in active:
+        return 0, f"{sid}: busy, left alone"
+    failed = []
+    looked = state.get("looked") or 0
+    found = {}
+    running = sum(k.get("id") in active for k in kids)
+    # The slow read first: what it takes minutes for must not age the others.
+    if c.queue and c.mode == "drain" and running < c.slots:
+        if now - looked >= c.queue_every * 60:
+            for q in dict.fromkeys(c.queue):
+                items, why = read_queue(q)
+                if why:
+                    failed.append(f"queue {q}: {why}")
+                else:
+                    found[q] = items
+            looked = now
+    workdir = c.workdir
+    if not workdir:
+        directory = (s.get("location") or {}).get("directory")
+        workdir = directory.rstrip("/") + "/reports" if directory else None
+    rows = None
+    try:
+        if not workdir:
+            raise Fail(1, "the session names no directory: give --workdir")
+        rows = read_board(workdir)
+    except Fail as e:
+        failed.append(f"board: {e}")
+    start = state.get("started")
+    try:
+        start = started(container)
+    except (Fail, OSError, IndexError) as e:
+        failed.append(f"start time: {e}")
+    try:
+        active, s, kids = sessions(container, sid)
+    except Fail as e:
+        return e.code, f"{sid}: {e}"
+    if sid in active:
+        try:
+            save(path, state | {"looked": looked})
+        except OSError as e:
+            failed.append(f"state {path} not written ({e})")
+        if failed:
+            return 1, f"{sid}: busy, left alone | FAILED " + "; ".join(failed)
+        return 0, f"{sid}: busy, left alone"
+
+    titles = [one_line(k.get("title") or "") for k in kids if k.get("id") in active]
+    idle = idle_at(s)
+    reasons = []
+    if state.get("started") not in (None, start):
+        reasons.append(
+            (f"restart:{start}", "the container restarted since the last check")
+        )
+    for k in kids:
+        if k.get("id") not in active and idle_at(k) > idle:
+            reasons.append(
+                (
+                    f"handback:{k.get('id')}:{idle_at(k)}",
+                    f"sub-agent {one_line(k.get('id'))} "
+                    f"({one_line(k.get('title') or '', 60)})"
+                    " ended after the session did and was not collected",
+                )
+            )
+    stalled, queued = board_reasons(rows or [], titles, now, c)
+    reasons += stalled
+    offered = state.get("offered") or {}
+    new = []
+    for q, items in found.items():
+        if q not in offered and q == "declines":
+            offered[q] = sorted(items)
+            continue
+        seen = set(offered.get(q) or ())
+        offered[q] = sorted(seen & set(items))
+        new += [(q, k, t) for k, t in items.items() if k not in seen]
+    work = None
+    if c.mode == "drain" and (queued or new):
+        if len(titles) < c.slots:
+            text = f"a sub-agent slot is free ({len(titles)} of {c.slots} run)"
+            if queued:
+                text += "; queued on the board: " + ", ".join(queued[:10])
+            if new:
+                text += "; new: " + "; ".join(t for _, _, t in new[:10])
+            if len(queued) > 10 or len(new) > 10:
+                text += "; and more"
+            keys = sorted([f"queued:{i}" for i in queued] + [k for _, k, _ in new])
+            work = ("work:" + ",".join(keys), text)
+            reasons.append(work)
+        elif new:
+            looked = state.get("looked") or 0
+    if idle and now - idle >= c.quiet * 60:
+        reasons.append(("quiet", f"no turn for {int((now - idle) / 60)} minutes"))
+
+    sent = {
+        k: t
+        for k, t in (state.get("sent") or {}).items()
+        if isinstance(t, (int, float)) and now - t < c.repeat * 60
+    }
+    due = [(k, t) for k, t in reasons if k not in sent]
+    told = "; ".join(t for _, t in due)
+    if due and not c.dry_run:
+        checklist = (DRAIN if c.mode == "drain" else FINISH).format(
+            every=CHECK_EVERY, workdir=workdir or "<work dir>/reports"
+        )
+        text = checklist + "\n\nWhat the heartbeat check found:\n"
+        text += "\n".join(f"- {t}" for _, t in due)
+        try:
+            _opencode.api(
+                container, "POST", f"/api/session/{sid}/prompt", {"text": text}
+            )
+        except Fail as e:
+            failed.append(f"prompt: {e}")
+            due = []
+    if due:
+        sent |= {k: now for k, _ in due}
+        if work in due:
+            for q, k, _ in new:
+                offered.setdefault(q, []).append(k)
+        line = f"{sid}: {'dry run, would wake' if c.dry_run else 'woke'}: {told}"
+    elif told:
+        line = f"{sid}: not woken: {told}"
+    else:
+        line = f"{sid}: {'no reason in what was read' if failed else 'nothing to do'}"
+    state = {"started": start, "looked": looked, "sent": sent, "offered": offered}
+    try:
+        save(path, state)
+    except OSError as e:
+        failed.append(f"state {path} not written ({e})")
+    if failed:
+        return 1, line + " | FAILED " + "; ".join(one_line(f, 300) for f in failed)
+    return 0, line
+
+
+def check_parser(sub):
+    p = sub.add_parser("check", allow_abbrev=False)
+    p.add_argument("--config")
+    p.add_argument("--session")
+    p.add_argument("--workdir")
+    p.add_argument("--mode", default="drain", choices=("drain", "finish"))
+    p.add_argument("--queue", action="append", choices=sorted(QUEUES))
+    p.add_argument("--slots", type=int, default=4)
+    p.add_argument("--stale", type=int, default=45, metavar="MIN")
+    p.add_argument("--repeat", type=int, default=120, metavar="MIN")
+    p.add_argument("--quiet", type=int, default=240, metavar="MIN")
+    p.add_argument("--queue-every", type=int, default=30, metavar="MIN")
+    p.add_argument("--state")
+    p.add_argument("--dry-run", action="store_true")
+    return p
+
+
+def entries(path):
+    """The argv of each check in the config file whose workdir lies here."""
+    try:
+        with open(path, encoding="utf-8") as f:
+            conf = json.load(f)
+    except (OSError, ValueError) as e:
+        raise Fail(2, f"{path}: not readable ({e})") from None
+    checks = conf.get("checks") if isinstance(conf, dict) else None
+    if not isinstance(checks, list) or not all(isinstance(e, dict) for e in checks):
+        raise Fail(2, f'{path}: no {{"checks": [{{...}}]}} list')
+    here = os.path.abspath(os.getcwd())
+    out = []
+    for e in checks:
+        wd = e.get("workdir")
+        if not isinstance(wd, str) or not os.path.isabs(wd):
+            raise Fail(2, f"{path}: an entry without an absolute workdir")
+        if os.path.commonpath([here, os.path.abspath(wd)]) != here:
+            continue
+        argv = []
+        for k, v in e.items():
+            if k == "config" or not re.fullmatch(r"[a-z][a-z-]*", k):
+                raise Fail(2, f"{path}: not an option: {k!r}")
+            for x in v if isinstance(v, list) else [v]:
+                if x is True:
+                    argv.append(f"--{k}")
+                elif x is not False:
+                    argv += [f"--{k}", str(x)]
+        out.append(argv)
+    if not out:
+        raise Fail(2, f"{path}: no entry has its workdir in {here}")
+    return out
+
+
+def cmd_check(a):
+    if (a.config is None) == (a.session is None):
+        raise Fail(2, "check takes --session or --config")
+    if a.config is None:
+        code, line = check(a, a.container)
+        print(line)
+        return code
+    p = argparse.ArgumentParser(prog="heartbeat.py", allow_abbrev=False)
+    one = check_parser(p.add_subparsers(dest="cmd"))
+    worst = 0
+    for argv in entries(a.config):
+        try:
+            c = one.parse_args(argv)
+        except SystemExit:
+            print(f"{a.config}: an entry it refuses: {' '.join(argv)}")
+            worst = 2
+            continue
+        if c.session is None:
+            print(f"{a.config}: an entry without a session")
+            worst = 2
+            continue
+        code, line = check(c, a.container)
+        print(line)
+        worst = max(worst, code)
+    return worst
+
+
 def main(argv=None):
     ap = argparse.ArgumentParser(
         prog="heartbeat.py",
@@ -206,7 +668,9 @@ def main(argv=None):
         formatter_class=argparse.RawDescriptionHelpFormatter,
         allow_abbrev=False,
     )
-    ap.add_argument("--container", default=DEFAULT_CONTAINER)
+    g = ap.add_mutually_exclusive_group()
+    g.add_argument("--container", default=DEFAULT_CONTAINER)
+    g.add_argument("--local", action="store_true")
     sub = ap.add_subparsers(dest="cmd", required=True)
     p = sub.add_parser("create", allow_abbrev=False)
     p.add_argument("--session", required=True)
@@ -218,9 +682,17 @@ def main(argv=None):
     p.add_argument("--json", action="store_true")
     p = sub.add_parser("delete", allow_abbrev=False)
     p.add_argument("--id", required=True)
+    check_parser(sub)
     a = ap.parse_args(argv)
+    if a.local:
+        a.container = None
     try:
-        return {"create": cmd_create, "list": cmd_list, "delete": cmd_delete}[a.cmd](a)
+        return {
+            "create": cmd_create,
+            "list": cmd_list,
+            "delete": cmd_delete,
+            "check": cmd_check,
+        }[a.cmd](a)
     except Fail as e:
         print(f"heartbeat.py: {e}", file=sys.stderr)
         return e.code

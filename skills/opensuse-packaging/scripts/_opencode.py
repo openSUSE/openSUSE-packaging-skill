@@ -1,7 +1,8 @@
-"""The skill container's opencode server, reached from the host.
+"""The skill container's opencode server, from the host or from inside.
 
 Shared by heartbeat.py and token-use.py: one API call through
 `podman exec <container> opencode api`, which has the server password already,
+or, with no container, through `opencode api` itself, inside the container;
 and the child sessions of a session. Not directly runnable.
 """
 
@@ -25,13 +26,18 @@ class Fail(Exception):
 
 def api(container, method, path, body=None, server=SERVER):
     """The server's JSON answer to one API call; Fail on an HTTP error (exit 1),
-    no answer or an answer that is not JSON (exit 2)."""
-    cmd = ["podman", "exec"]
+    no answer or an answer that is not JSON (exit 2). A container of None
+    runs opencode api here."""
     script = f'opencode api {method} "$0" --server "$1"'
     if body is not None:
-        cmd.append("-i")
         script += ' -d "$(cat)"'
-    cmd += [container, "sh", "-c", script, path, server]
+    cmd = ["sh", "-c", script, path, server]
+    if container is not None:
+        cmd = (
+            ["podman", "exec"]
+            + (["-i"] if body is not None else [])
+            + [container, *cmd]
+        )
     try:
         r = subprocess.run(
             cmd,
@@ -41,7 +47,7 @@ def api(container, method, path, body=None, server=SERVER):
             timeout=120,
         )
     except (OSError, subprocess.SubprocessError) as e:
-        raise Fail(2, f"cannot run podman: {e}") from None
+        raise Fail(2, f"cannot run {cmd[0]}: {e}") from None
     # opencode api prints the body on stdout and "HTTP <code> ..." on stderr.
     text = r.stdout.strip()
     m = re.search(r"^HTTP (\d{3})\b", r.stderr or "", re.M)
@@ -49,7 +55,7 @@ def api(container, method, path, body=None, server=SERVER):
     if status is None:
         raise Fail(
             2,
-            f"no answer from the server in {container}: "
+            f"no answer from the server in {container or 'this container'}: "
             f"{(r.stderr or text).strip()[:300]}",
         )
     if status >= 400:

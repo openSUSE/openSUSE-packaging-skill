@@ -1,0 +1,34 @@
+#!/bin/sh
+# The image's entrypoint: runs the command it is given, the unit's Exec too.
+# Beside `opencode serve` it runs `heartbeat.py --local check` every five
+# minutes while heartbeat-check.json exists (README "Heartbeat check"), one
+# timestamped line per result in reports/heartbeat-check.log of the work
+# directory. A failing check stops neither the server nor the loop.
+config=${HEARTBEAT_CHECK_CONFIG:-/home/agent/.config/opencode/heartbeat-check.json}
+check=${HEARTBEAT_CHECK_SCRIPT:-/etc/opencode/skills/opensuse-packaging/scripts/heartbeat.py}
+every=${HEARTBEAT_CHECK_EVERY:-300}
+
+stamp() {
+	while IFS= read -r line; do
+		printf '%s %s\n' "$(date -u +%Y-%m-%dT%H:%M:%SZ)" "$line"
+	done
+}
+
+if [ "${1:-} ${2:-}" = "opencode serve" ]; then
+	# After the exec below this is the server's pid: the loop ends with it.
+	server=$$
+	(
+		log=$PWD/reports/heartbeat-check.log
+		while sleep "$every" || sleep 60; kill -0 "$server" 2>/dev/null; do
+			[ -e "$config" ] || continue
+			mkdir -p "${log%/*}" 2>/dev/null
+			# Without a writable log the lines go to the server's journal.
+			if { : >>"$log"; } 2>/dev/null; then
+				python3 -I "$check" --local check --config "$config" 2>&1 | stamp >>"$log"
+			else
+				python3 -I "$check" --local check --config "$config" 2>&1 | stamp
+			fi
+		done
+	) </dev/null &
+fi
+exec "$@"
