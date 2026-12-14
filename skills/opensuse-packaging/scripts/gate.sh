@@ -126,9 +126,8 @@
 #                when it or the stamp's target is a Leap, Backports, SLFO/SUSE
 #                or Maintenance project (the stamp's build "scope":
 #                factory+leap16); for any other target, devel or Factory, a
-#                Leap red is a note kept in the stamp's leap_notes (scope:
-#                factory), which pr-guard lets cover any request but one to
-#                such a project
+#                Leap red is a note: every Leap entry left unjudged, any
+#                state, is kept in the stamp's leap_notes (scope: factory)
 # Parsing a spec runs its %(...), Lua and the files it includes as you, and %prep
 # runs the package's code. Both run in a sandbox of /usr/bin/bwrap: no network,
 # only /usr and /etc of the host, HOME=/tmp/home, the checkout read-only, a
@@ -1011,7 +1010,7 @@ def obsbuild(path, d, prj, pkg, tmp, outdir, summary, repos="", arches="", given
     if given and ref:
         print("note: --target %s %s: the reds are compared with %s/%s, the %s"
               % (given, "judges Leap 16 too" if scope.leap_target(gp) else "judges Factory's scope (no Leap 16)"
-                 if gp == "openSUSE:Factory" or gp.startswith("openSUSE:Factory:") else "is not consulted",
+                 if not leap and (gp == "openSUSE:Factory" or gp.startswith("openSUSE:Factory:")) else "is not consulted",
                  ref[0], ref[1], "link origin" if origin else "stamp's target"))
     elif given:
         tp, _, tk = given.partition("/")
