@@ -132,6 +132,8 @@ case_ hang-pr-search-no-srs 0 "src.opensuse.org PRs UNKNOWN" \
    put \$B/$PRS @HANG"
 ! grep -qF "no requests or PRs need" <<<"$LAST" && pass "hang-pr-search-no-srs: no all-clear" \
   || fail "hang-pr-search-no-srs: claims nothing is pending: $LAST"
+grep -qxF "src.opensuse.org PRs: UNKNOWN (see stderr)" <<<"$LAST" \
+  && pass "hang-pr-search-no-srs: stdout says the PRs are unknown, even with no row" || fail "hang-pr-search-no-srs: no UNKNOWN line: $LAST"
 python3 -c 'import importlib.util, sys
 spec = importlib.util.spec_from_file_location("m", sys.argv[1]); m = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(m); sys.exit(0 if m.TIMEOUT < 120 else 1)' "$IR" \

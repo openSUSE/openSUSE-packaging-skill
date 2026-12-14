@@ -533,6 +533,8 @@ def main():
                 f"no OBS requests need '{user}' personally; src.opensuse.org PRs "
                 "UNKNOWN (the PR leg failed, see above)\n"
             )
+            # A reader of stdout alone must not take this for an empty list.
+            print("src.opensuse.org PRs: UNKNOWN (see stderr)")
         else:
             sys.stderr.write(f"no requests or PRs need '{user}' personally right now\n")
         return

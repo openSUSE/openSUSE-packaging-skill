@@ -39,6 +39,8 @@ pw = any(k in os.environ for k in ("OPENCODE_PASSWORD", "OPENCODE_SERVER_PASSWOR
 with open(os.path.join(stub, "calls"), "a") as f:
     f.write(f"queue {name} {' '.join(sys.argv[1:])} password={pw}\n")
 out = os.path.join(stub, name + ".out")
+if os.environ.get("STUBWARN"):
+    print("WARNING: the PR leg failed", file=sys.stderr)
 if os.path.exists(out):
     sys.stdout.write(open(out).read())
 sys.exit(int(open(out + ".rc").read()) if os.path.exists(out + ".rc") else 0)
@@ -48,7 +50,8 @@ HB="$W/scripts/heartbeat.py"
 
 # `podman exec [-i] CTR sh -c 'opencode api M "$0" ...' PATH` answers from
 # $STUB: active.json (active-N.json for the Nth read when there is one),
-# session.json, children.json; a prompt's body lands in prompt.json.
+# session.json, children.json, sess-<id>.json for any other session,
+# forms.json and perms.json; a prompt's body lands in prompt.json.
 cat > "$W/bin/podman" <<'EOF'
 #!/bin/bash
 case $1 in
@@ -70,6 +73,10 @@ case "$1 $2" in
   if [ -f "$STUB/active-$n.json" ]; then cat "$STUB/active-$n.json"; else cat "$STUB/active.json"; fi ;;
 "GET /api/session/ses_main") cat "$STUB/session.json" ;;
 "GET /api/session?parentID=ses_main&"*) cat "$STUB/children.json" ;;
+"GET /api/session?parentID="*) echo '{"data":[]}' ;;
+"GET /api/form?location[directory]="*) if [ -f "$STUB/forms.json" ]; then cat "$STUB/forms.json"; else echo '{"data":[]}'; fi ;;
+"GET /api/permission/request?location[directory]="*) if [ -f "$STUB/perms.json" ]; then cat "$STUB/perms.json"; else echo '{"data":[]}'; fi ;;
+"GET /api/session/ses_"*) f="$STUB/sess-${2#/api/session/}.json"; if [ -f "$f" ]; then cat "$f"; else echo '{"_tag":"SessionNotFoundError"}'; echo "HTTP 404 Not Found" >&2; exit 1; fi ;;
 "POST /api/session/ses_main/prompt")
   [ -f "$STUB/prompt-fails" ] && { echo '{"_tag":"Boom"}'; echo "HTTP 500 Internal Server Error" >&2; exit 1; }
   cat > "$STUB/prompt.json"; echo '{"data":true}' ;;
@@ -129,6 +136,8 @@ reset; active ses_main; check --queue incoming; rc=$?
 reset; printf '{"data":{"ses_main":{}}}\n' > "$STUB/active-2.json"; check --queue incoming; rc=$?
 [ "$rc" = 0 ] && grep -q 'busy, left alone' "$out" && ! posted && grep -q '^queue incoming' "$STUB/calls" \
   && pass "a session that turned busy during the queue read is left alone" || fail "busy after queue: rc=$rc $(cat "$out" "$err")"
+rm -f "$STUB/active-2.json"; check --queue incoming
+grep -q '^queue incoming' "$STUB/calls" && pass "a queue read thrown away for a busy session is not counted: the next check reads again" || fail "looked advanced: $(cat "$STUB/calls")"
 
 # the order: the queue first, then the sessions and the board again
 reset; check --queue incoming
@@ -247,6 +256,52 @@ reset; check --mode finish
 p=$(prompt)
 grep -q 'HEARTBEAT, FINISH' <<<"$p" && ! grep -q 'idle1' <<<"$p" && pass "finish: the finish checklist, and no queued work" || fail "finish: $p"
 
+# A sub-agent whose own sub-agent runs is running: no hand-back, not stalled, a slot taken.
+reset; kids "ses_k7 60 update-build foo"; active ses_g1 ses_x1
+echo '{"data":{"id":"ses_g1","parentID":"ses_k7","title":"changes-review foo"}}' > "$STUB/sess-ses_g1.json"
+echo '{"data":{"id":"ses_x1","title":"another tree"}}' > "$STUB/sess-ses_x1.json"
+check --slots 1; rc=$?
+[ "$rc" = 0 ] && ! grep -q 'ses_k7' "$out" && ! grep -q 'b1/foo' "$out" && ! grep -q 'idle1' "$out" && grep -q 'b1/gdal' "$out" \
+  && pass "a grandchild that runs keeps its sub-agent running: no hand-back, its package not stalled, the slot full" || fail "grandchild: rc=$rc $(cat "$out" "$err")"
+echo '{"data":{"id":"ses_g1","parentID":"ses_g0"}}' > "$STUB/sess-ses_g1.json"
+echo '{"data":{"id":"ses_g0","parentID":"ses_k7"}}' > "$STUB/sess-ses_g0.json"
+check --slots 1
+! grep -q 'ses_k7\|b1/foo' "$out" && pass "a running great-grandchild counts too" || fail "great-grandchild: $(cat "$out")"
+
+# A question form or permission request holds it: a failure, not "busy" forever.
+reset; printf '{"data":[{"id":"frm_1","sessionID":"ses_main"}]}\n' > "$STUB/forms.json"; check; rc=$?
+[ "$rc" = 1 ] && grep -q 'FAILED a question form holds ses_main' "$out" && ! posted && pass "a form holding the session is a failure line" || fail "form: rc=$rc $(cat "$out")"
+reset; kids "ses_k8 60 update-build y"; active ses_k8
+printf '{"data":[{"id":"per_1","sessionID":"ses_k8"}]}\n' > "$STUB/perms.json"; check; rc=$?
+[ "$rc" = 1 ] && grep -q 'FAILED a permission request holds ses_k8' "$out" && pass "a permission request holding a running sub-agent is a failure line" || fail "perm: rc=$rc $(cat "$out")"
+
+# Each queued or new item is its own key: a new one does not resend the others.
+reset; check --workdir "$WD"
+grep -q 'idle1' <<<"$(prompt)" || fail "idle1 not offered first"
+printf '5\tsubmit\tdevel:x/new\tnew\t2026-12-01\tmaintainer\td\n' > "$STUB/incoming-requests.out"
+check --queue incoming
+p=$(prompt 2>/dev/null)
+posted && grep -q 'new: 5 submit' <<<"$p" && ! grep -q 'idle1' <<<"$p" && pass "a new queue item is sent without the queued item already sent" || fail "per-item keys: $(cat "$out")"
+
+# A state the agent's user wrote: values of a wrong type or from the future are dropped.
+reset; session 20000; mkdir -p "$HOME/.local/state/heartbeat-check"
+printf '{"looked":"x","sent":{"quiet":%s,"bad":"y"},"offered":{"incoming":"z"},"started":5}\n' "$((NOW + 99999))" > "$HOME/.local/state/heartbeat-check/ses_main.json"
+check; rc=$?
+[ "$rc" = 0 ] && posted && grep -q 'no turn for' <<<"$(prompt)" && pass "a sent time in the future does not suppress, bad values are dropped" || fail "sane state: rc=$rc $(cat "$out" "$err")"
+
+# One entry that breaks does not stop the others.
+reset; printf '{"data":[{"id":"ses_k9","title":"x","time":{"idle":"abc"}}]}\n' > "$STUB/children.json"
+echo '{"data":{"id":"ses_two","time":{"idle":1},"location":{"directory":"/x"}}}' > "$STUB/sess-ses_two.json"
+printf '{"checks": [{"session": "ses_main", "workdir": "%s"}, {"session": "ses_two", "workdir": "%s", "dry-run": true}]}\n' "$WD" "$WD" > "$W/hc2.json"
+(cd "$W/work" && "$HB" --container ctr check --config "$W/hc2.json") > "$out" 2>&1; rc=$?
+[ "$rc" = 1 ] && grep -q '^ses_main: FAILED ValueError' "$out" && grep -q '^ses_two: ' "$out" && pass "an entry that raises is a failure line, and the next entry still runs" || fail "per entry: rc=$rc $(cat "$out")"
+
+# Empty stdout with a warning on stderr is a failed read, not an empty queue.
+reset; : > "$STUB/incoming-requests.out"
+STUBWARN=1 check --workdir "$W/emptyboard" --queue incoming; rc=$?
+[ "$rc" = 1 ] && grep -q 'FAILED queue incoming: incoming-requests.py: nothing listed, but: WARNING: the PR leg' "$out" \
+  && pass "an empty list with a WARNING on stderr is a failed read" || fail "warn: rc=$rc $(cat "$out")"
+
 # --local: opencode api here, no podman
 reset; active ses_main; rm -f "$STUB/calls"; "$HB" --local check --session ses_main > "$out" 2>&1; rc=$?
 [ "$rc" = 0 ] && grep -q 'busy, left alone' "$out" && grep -q '^GET /api/session/active$' "$STUB/calls" \
@@ -261,7 +316,7 @@ rm -f "$STUB/calls"; (cd "$W/work" && "$HB" --container ctr check --config "$W/h
 [ "$rc" = 0 ] && [ "$(wc -l < "$out")" = 1 ] && grep -q '^ses_main: dry run, would wake' "$out" && ! grep -q ses_other "$STUB/calls" \
   && pass "--config runs the entries whose workdir lies here, one line each" || fail "config: rc=$rc $(cat "$out")"
 (cd "$W" && mkdir -p other && cd other && "$HB" --container ctr check --config "$W/hc.json") > "$out" 2>&1; rc=$?
-[ "$rc" = 2 ] && grep -q 'no entry has its workdir in' "$out" && pass "--config with no entry for this work directory says so, exit 2" || fail "config none: rc=$rc $(cat "$out")"
+[ "$rc" = 0 ] && [ ! -s "$out" ] && pass "--config with no entry for this work directory checks nothing, silently" || fail "config none: rc=$rc $(cat "$out")"
 printf '{"checks": [{"session": "ses_main", "workdir": "%s", "bogus": 1}]}\n' "$WD" > "$W/hc.json"
 (cd "$W/work" && "$HB" --container ctr check --config "$W/hc.json") > "$out" 2>&1; rc=$?
 [ "$rc" = 2 ] && grep -q 'an entry it refuses' "$out" && pass "an entry with an unknown option is refused" || fail "config bogus: rc=$rc $(cat "$out")"
@@ -291,6 +346,23 @@ rm -f "$STUB/calls"; "$REAL/heartbeat.py" --container ctr check --session ses_ma
 p=$(prompt 2>/dev/null)
 [ "$rc" = 0 ] && grep -q 'new: SR 2002 declined -> devel:x/bar' <<<"$p" && ! grep -q 'SR 2001\|pool/foo' <<<"$p" \
   && pass "a new decline in the real sr-status.py output is offered" || fail "real decline: rc=$rc $(cat "$out" "$err")"
+
+# The real incoming-requests.py with no OBS request and a failing PR leg: a failed read.
+mkdir -p "$W/gi"
+cat > "$W/gi/geectl" <<'EOF'
+#!/bin/bash
+case "$*" in
+"remote search-projects-by-person me --format json") echo '{"login":"me","projects":[]}' ;;
+"remote search-packages-by-person me --format json") echo '{"packages":[]}' ;;
+"request search --state new --state review --format json") echo '{"requests":[]}' ;;
+"gitea whoami --format json") echo "error: no token" >&2; exit 1 ;;
+*) echo "fake geectl: unexpected $*" >&2; exit 99 ;;
+esac
+EOF
+chmod +x "$W/gi/geectl"
+reset; rm -f "$STUB/calls"; PATH="$W/gi:$PATH" "$REAL/heartbeat.py" --container ctr check --session ses_main --workdir "$W/emptyboard" --queue incoming > "$out" 2> "$err"; rc=$?
+[ "$rc" = 1 ] && grep -q 'FAILED queue incoming: incoming-requests.py: a row it cannot read: .src.opensuse.org PRs: UNKNOWN' "$out" && ! posted \
+  && pass "the real incoming-requests.py with a failed PR leg and no row is a failed read" || fail "real incoming: rc=$rc $(cat "$out" "$err")"
 
 "$HB" --help > "$out" 2>&1; rc=$?
 [ "$rc" = 0 ] && grep -q 'check --config FILE' "$out" && grep -q 'Exit codes:' "$out" && pass "--help names check and its exit codes" || fail "--help rc=$rc"
