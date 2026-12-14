@@ -1248,8 +1248,9 @@ ASKS = {
     "call, and file once gate.sh --review recorded the change review's PASS.",
     "build-evidence": "{0}. Record its build first: {s}/gate.sh with --build-log LOG "
     "(a local build of this tree), or gate.sh DIR --obs-build once OBS built the "
-    "commit (it judges Tumbleweed and Leap 16 on x86_64 and aarch64; --repos and "
-    "--arches REGEX add the target's); then file.",
+    "commit (for a Leap, Backports, SLFO or Maintenance target: gate.sh DIR "
+    "--obs-build --target <that project>; --repos and --arches REGEX add the "
+    "target's); then file.",
     "gate-args": "{0}, so the guard cannot see whether --review is among them. "
     "Write {s}/gate.sh's arguments out literally (no --review is involved).",
     "others-request": "{0}: closing, superseding, reopening or wiping a request or PR "
@@ -5561,8 +5562,6 @@ def gate_writers(ctx):
 
 PRODUCT = Rx(r"^(openSUSE:(Leap|Backports|Step)|SUSE:)")
 LEAP16 = Rx(r"^openSUSE:(Leap:16\.|Backports:SLE-16\.)")
-# _obs_scope.LEAP_TARGET: a request here needs the Leap 16 build judged
-LEAP_TARGET = Rx(r"^(openSUSE:(Leap|Backports|Step|Maintenance)(:|$)|SUSE:)")
 LEAP16_REPO = Rx(r"^(openSUSE_Leap_)?16\.\d+$")
 VERSION = Rx(r"\d+(\.\d+)+")
 SLE_SP = Rx(r"SLE-(\d+)-SP(\d+)")
@@ -5577,12 +5576,10 @@ def covers(build, dst, target):
     repo --repos added (before gate.sh recorded those: any green non-Factory
     repo) naming dst's version (SLE-15-SP7: 15_SP7, 15-SP7 or 15.7); a
     product whose version it cannot read, never. A build gate.sh judged in
-    Factory's scope (Tumbleweed only, Leap a note) covers no request to a
-    Leap, Backports, SLFO/SUSE or Maintenance project."""
+    Factory's scope (Tumbleweed only, Leap a note) holds no Leap 16 repo
+    unless --repos added it, so the version check above decides."""
     if build.get("kind") != "obs" or not isinstance(build.get("repos"), list):
         return True
-    if build.get("scope") == "factory" and LEAP_TARGET.search(dst or ""):
-        return False
     target = (target or "").split("/")[0]
     others = build.get("others") if isinstance(build.get("others"), list) else []
     if (

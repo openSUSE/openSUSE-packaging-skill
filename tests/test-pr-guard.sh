@@ -259,6 +259,10 @@ for prj, pkg in pairs("obs_added"):
     stamp(prj, pkg, listing(prj, pkg), obs=["15.7"], added=["15.7"], factory=False)
 for prj, pkg in pairs("obs_fscope"):
     stamp(prj, pkg, listing(prj, pkg), obs=[], added=[], scope="factory")
+for prj, pkg in pairs("obs_fscope157"):
+    stamp(prj, pkg, listing(prj, pkg), obs=["15.7"], added=["15.7"], scope="factory")
+for prj, pkg in pairs("obs_fscope160"):
+    stamp(prj, pkg, listing(prj, pkg), obs=["16.0"], added=["16.0"], scope="factory")
 for prj, pkg in pairs("obs_pre"):
     stamp(prj, pkg, listing(prj, pkg), obs=[], pre=["16.1/x86_64 failed", "16.1/aarch64 unresolvable"])
 for prj, pkg in pairs("stale"):
@@ -2042,13 +2046,16 @@ rm "$work/meta/obsnofac.xml"
 case_ sr-obs-added-factory-geectl 2 devel-first "geectl request file from $h:tester:spark to openSUSE:Factory"
 ask_ sr-obs-added-factory-devel-geectl build-evidence "its OBS build judged no repo of openSUSE:Factory"
 # A build gate.sh judged in Factory's scope (Leap 16 a note: a devel or Factory target)
-# covers a request to Factory, to devel and to a target geectl resolves; to a Leap,
-# Backports, SLFO or Maintenance project it asks.
+# covers a request to Factory, to devel and to a target geectl resolves; to a Leap or
+# Backports project only through a green repo --repos added naming its version.
 case_ sr-obs-fscope-factory-devel-geectl 0 - ""
 case_ sr-obs-fscope-devel-geectl 0 - ""
 case_ rfile-remote-no-target-obsfscope 0 - ""
 ask_ sr-obs-fscope-leap-geectl build-evidence "its OBS build judged no repo of openSUSE:Leap:16.0"
 ask_ sr-obs-fscope-backports15-geectl build-evidence "its OBS build judged no repo of openSUSE:Backports:SLE-15-SP7"
+case_ sr-obs-fscope157-backports15-geectl 0 - ""
+case_ sr-obs-fscope160-leap-geectl 0 - ""
+ask_ sr-obs-fscope157-leap-geectl build-evidence "its OBS build judged no repo of openSUSE:Leap:16.0"
 # The remote form names no target (geectl resolves the devel project): its source is
 # still judged, and a source the guard cannot name asks.
 ask_ rfile-remote-no-target-unstamped gate-stamp "geectl request file of $h:tester:spark/unstamped: no GREEN gate.sh run"

@@ -1714,7 +1714,8 @@ def derive_obs(rid, tmp):
     key.update(source={"srcmd5": ssrc, "files": smap}, target={"exists": tl is not None, "files": tmap})
     f.key = digest(key)
     analyze(f, src, base, tl is not None, tmp, lfs=False)
-    # a request to Factory itself is judged without Leap 16, as gate.sh judges it
+    # a request to Factory itself is judged without Leap 16; unlike gate.sh,
+    # a devel target is judged with it (shown, never required)
     leap = not (tprj == "openSUSE:Factory" or tprj.startswith("openSUSE:Factory:"))
     build_obs(f, sprj, spkg, ssrc, tprj, tpkg, tl is not None, leap)
     f.part = {"obs": {

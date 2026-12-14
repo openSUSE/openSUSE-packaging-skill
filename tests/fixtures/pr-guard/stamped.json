@@ -66,6 +66,12 @@
     ["devel:tools", "obsfscope"],
     ["home:tester:spark", "obsfscope"]
   ],
+  "obs_fscope157": [
+    ["home:tester:spark", "obsfscope157"]
+  ],
+  "obs_fscope160": [
+    ["home:tester:spark", "obsfscope160"]
+  ],
   "obs_pre": [
     ["devel:tools", "obspre"],
     ["home:tester:spark", "obspre"]
