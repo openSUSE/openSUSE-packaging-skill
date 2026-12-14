@@ -2197,6 +2197,27 @@ npl "$NPD" '["other"]'
 npr '[{"id": 1, "actions": [{"type": "submit", "source_project": "someone:else:x", "source_package": "npkg", "target_project": "science:machinelearning", "target_package": "npkg"}]}]'
 case_ rfile-new-package 2 request-target-unknown "whether npkg is new to $NPD" "${npenv[@]}"
 npr '[]'
+# Refiling a new package over our own open request from the same source is still new.
+own="\"type\": \"submit\", \"source_project\": \"$NPP\", \"source_package\": \"npkg\", \"target_project\": \"science:machinelearning\", \"target_package\": \"npkg\""
+npr "[{\"id\": 2, \"creator\": \"tester\", \"actions\": [{$own}]}]"
+case_ rfile-new-package 0 - - "${npenv[@]}"
+npr "[{\"id\": 2, \"creator\": \"someone\", \"actions\": [{$own}]}]"
+case_ rfile-new-package 2 request-target-unknown "whether npkg is new to $NPD" "${npenv[@]}"
+npr "[{\"id\": 2, \"actions\": [{$own}]}]"
+case_ rfile-new-package 2 request-target-unknown "whether npkg is new to $NPD" "${npenv[@]}"
+npr "[{\"id\": 2, \"creator\": \"tester\", \"actions\": [{${own/$NPP/$h:tester:other}}]}]"
+case_ rfile-new-package 2 request-target-unknown "whether npkg is new to $NPD" "${npenv[@]}"
+npr "[{\"id\": 2, \"creator\": \"tester\", \"actions\": [{${own/\"source_package\": \"npkg\"/\"source_package\": \"npkg2\"}}]}]"
+case_ rfile-new-package 2 request-target-unknown "whether npkg is new to $NPD" "${npenv[@]}"
+npr "[{\"id\": 2, \"creator\": \"tester\", \"actions\": [{$own}]}, {\"id\": 3, \"creator\": \"someone\", \"actions\": [{$own}]}]"
+case_ rfile-new-package 2 request-target-unknown "whether npkg is new to $NPD" "${npenv[@]}"
+npr "[{\"id\": 2, \"creator\": \"tester\", \"actions\": [{$own}]}]"
+case_ rfile-new-package 2 request-target-unknown "whether npkg is new to $NPD" "${npenv[@]}" PR_GUARD_OBS_USER=someone
+npr "[{\"id\": 2, \"creator\": \"tester\", \"actions\": [{$own}, {${own/$NPP/someone:else:x}}]}]"
+case_ rfile-new-package 2 request-target-unknown "whether npkg is new to $NPD" "${npenv[@]}"
+npr "[{\"id\": 2, \"creator\": \"tester\", \"actions\": [{${own/science:machinelearning/openSUSE:Factory}}]}]"
+case_ rfile-new-package 2 request-target-unknown "whether npkg is new to $NPD" "${npenv[@]}"
+npr '[]'
 # Listed under another spelling is never new, in Factory or in the target.
 npl "$NPD" '["NPkg"]'
 case_ rfile-new-package 2 request-target-unknown "whether npkg is new to $NPD" "${npenv[@]}"
