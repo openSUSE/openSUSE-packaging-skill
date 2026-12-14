@@ -219,7 +219,10 @@ name becomes `UTC`, the instant is not converted). The separator, the body and e
 stay byte-identical: a well-formed header that changed, a repair with any other change, or one
 that changes the author, the date or the time is red. `gate.sh` excuses validate's "an older entry
 differs from the target" on this proof, run over the target's copy (`references/changelog-rules.md`
-"Sanctioned exception 2"). Every red guard is a real defect.
+"Sanctioned exception 2"). So are whitespace-only lines removed between an older entry's
+separator and its header, when that header is well-formed and unchanged (`header repaired: N blank
+line(s) before the header removed: <header>`); OBS's source_validator rejects them (`'' is not a
+date`). Every red guard is a real defect.
 
 ## `changes-range.py`
 
