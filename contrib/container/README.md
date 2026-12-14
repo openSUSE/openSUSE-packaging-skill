@@ -435,7 +435,8 @@ Write `~/.config/skill-container/opensuse-packaging/heartbeat-check.json` on the
 
 `workdir` is the `batch-status.py` work directory as the container sees it, the one
 that holds `status/`. The settings directory is mounted into every instance, so an
-instance runs only the entries whose `workdir` lies in its own work directory. An
+instance runs only the entries whose `workdir` lies in its own work directory, and one
+with no such entry checks nothing and logs nothing. An
 entry's other keys are the options of `heartbeat.py check` by name: `mode`, `queue`,
 `slots`, `stale`, `repeat`, `quiet`, `queue-every`, `state`; `dry-run` writes what the
 check would send and sends nothing. The file is read at every round, so a change needs

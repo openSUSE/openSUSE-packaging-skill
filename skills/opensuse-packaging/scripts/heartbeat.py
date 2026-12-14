@@ -40,7 +40,8 @@ check needs no model and no automation: it looks, and prompts the idle
 session (the drain or finish checklist and every reason in one text) only
 for a reason: the container restarted since the last check (the host's boot
 id and the start of PID 1 inside it, podman's start time from the host); a
-sub-agent went idle after the session did (a hand-back nobody collected); an
+sub-agent went idle after the session did and none of its own sub-agents
+(to three levels) runs (a hand-back nobody collected); an
 item of `batch-status.py open --workdir DIR` (default: the session's
 directory plus /reports) has had no event for --stale minutes (45) and no
 running sub-agent's title names its package as a whole word (waiting-user and
@@ -50,15 +51,18 @@ that was not offered before (declines: the declined requests and closed
 PRs of sr-status.py's brief list, whose first read only records what is
 there; incoming: incoming-requests.py's plain list), read first and at most
 every --queue-every minutes (30);
---quiet minutes (240) without a turn. A busy session is left alone, and a
-reason is not sent again for --repeat minutes (120). A missing status/
+--quiet minutes (240) without a turn. A busy session is left alone; one
+that a question form or permission request holds, or whose running sub-agent
+it holds, is a failure, since a prompt cannot answer it. A reason, or one
+queued or new item, is not sent again for --repeat minutes (120). A missing status/
 directory or a row it cannot read is a failed read, never an empty one. The
 scripts it starts get no opencode server credential. Its state is
 ~/.local/state/heartbeat-check/<session>.json (--state); one it cannot write
 sends nothing, and --dry-run prints what it would send and keeps a state of
 its own. Each check prints one line. --config FILE runs the entries of
 {"checks": [{"session": ..., "workdir": ..., ...}]} whose workdir lies in
-the current directory; an entry's keys are check's long options.
+the current directory, and nothing when none does; an entry's keys are
+check's long options.
 
 Exit codes: 0 done (check: looked, prompted or had no reason to); 1 the
 server refused or the session or automation does not exist, or check: a
@@ -309,6 +313,9 @@ def read_queue(name):
     rc, out, err = run_script(script, *args)
     if rc != 0:
         return None, why_failed(script, rc, err)
+    warned = [ln for ln in err.splitlines() if re.search(r"UNKNOWN|WARNING", ln)]
+    if not out.strip() and warned:
+        return None, f"{script}: nothing listed, but: {one_line(warned[-1])}"
     try:
         return (parse_declines if name == "declines" else parse_incoming)(out), None
     except ValueError as e:
@@ -358,8 +365,17 @@ def idle_at(s):
     return float(t.get("idle") or 0) / 1000
 
 
+def get_session(container, sid):
+    s = _opencode.api(container, "GET", f"/api/session/{sid}").get("data")
+    if not isinstance(s, dict):
+        raise Fail(2, f"GET /api/session/{sid}: no session")
+    return s
+
+
 def sessions(container, sid):
-    """The ids running a turn, the session and its sub-agents."""
+    """The session, its sub-agents, and the ids that run a turn: the
+    running sessions of its tree, each sub-agent with a running descendant
+    (to DEPTH levels) counted as running too."""
     active = _opencode.api(container, "GET", "/api/session/active").get("data")
     if isinstance(active, dict):
         ids = set(active)
@@ -367,10 +383,39 @@ def sessions(container, sid):
         ids = {x.get("id") if isinstance(x, dict) else x for x in active}
     else:
         raise Fail(2, "GET /api/session/active: no list of sessions")
-    s = _opencode.api(container, "GET", f"/api/session/{sid}").get("data")
-    if not isinstance(s, dict):
-        raise Fail(2, f"GET /api/session/{sid}: no session")
-    return ids, s, children(container, sid)
+    s = get_session(container, sid)
+    kids = children(container, sid)
+    tops = {k.get("id") for k in kids}
+    running = ids & (tops | {sid})
+    # Up from each other running session: cheaper than walking every idle
+    # sub-agent down, and a session of another tree ends at its own root.
+    for a in ids - tops - {sid}:
+        chain, cur = [a], a
+        for _ in range(DEPTH):
+            cur = get_session(container, cur).get("parentID")
+            if not cur or cur in tops or cur == sid:
+                break
+            chain.append(cur)
+        if cur in tops:
+            running |= {cur, *chain}
+    return running, s, kids
+
+
+def held(container, s, ids):
+    """Why a question form or permission request holds one of ids, if one does."""
+    d = (s.get("location") or {}).get("directory")
+    if not d:
+        return None
+    loc = "location[directory]=" + urllib.parse.quote(d, safe="/")
+    for what, path in (
+        ("question form", "/api/form"),
+        ("permission request", "/api/permission/request"),
+    ):
+        waiting = _opencode.api(container, "GET", f"{path}?{loc}").get("data") or []
+        for w in waiting if isinstance(waiting, list) else []:
+            if isinstance(w, dict) and w.get("sessionID") in ids:
+                return f"a {what} holds {one_line(w.get('sessionID'))}: answer it, a prompt cannot"
+    return None
 
 
 def named(name, titles):
@@ -428,6 +473,33 @@ def board_reasons(rows, titles, now, c):
     return out, queued
 
 
+def sane(state, now):
+    """The state with every value of a wrong type, or from the future, dropped:
+    the agent's user can write the file."""
+    looked = state.get("looked")
+    if not isinstance(looked, (int, float)) or not 0 <= looked <= now:
+        looked = 0
+    sent = state.get("sent") if isinstance(state.get("sent"), dict) else {}
+    sent = {
+        k: t
+        for k, t in sent.items()
+        if isinstance(t, (int, float)) and not isinstance(t, bool) and t <= now
+    }
+    offered = state.get("offered") if isinstance(state.get("offered"), dict) else {}
+    offered = {
+        q: [k for k in v if isinstance(k, str)]
+        for q, v in offered.items()
+        if q in QUEUES and isinstance(v, list)
+    }
+    started = state.get("started")
+    return {
+        "started": started if isinstance(started, str) else None,
+        "looked": looked,
+        "sent": sent,
+        "offered": offered,
+    }
+
+
 def check(c, container):
     """(exit code, one line) for one session."""
     sid = c.session
@@ -443,20 +515,30 @@ def check(c, container):
         return 1, f"{sid}: state {path} unreadable ({e}); nothing sent"
     if not isinstance(state, dict):
         return 1, f"{sid}: state {path} is no JSON object; nothing sent"
+    now = time.time()
+    state = sane(state, now)
     # A state it cannot write would send the same prompt at every run.
     try:
         save(path, state)
     except OSError as e:
         return 1, f"{sid}: state {path} not writable ({e}); nothing sent"
-    now = time.time()
     try:
         active, s, kids = sessions(container, sid)
     except Fail as e:
         return e.code, f"{sid}: {e}"
-    if sid in active:
-        return 0, f"{sid}: busy, left alone"
     failed = []
-    looked = state.get("looked") or 0
+    try:
+        hold = held(container, s, active | {sid})
+    except Fail as e:
+        hold = None
+        failed.append(f"forms: {e}")
+    if hold:
+        return 1, f"{sid}: FAILED {hold}"
+    if sid in active:
+        if failed:
+            return 1, f"{sid}: busy, left alone | FAILED " + "; ".join(failed)
+        return 0, f"{sid}: busy, left alone"
+    looked = state["looked"]
     found = {}
     running = sum(k.get("id") in active for k in kids)
     # The slow read first: what it takes minutes for must not age the others.
@@ -490,10 +572,6 @@ def check(c, container):
     except Fail as e:
         return e.code, f"{sid}: {e}"
     if sid in active:
-        try:
-            save(path, state | {"looked": looked})
-        except OSError as e:
-            failed.append(f"state {path} not written ({e})")
         if failed:
             return 1, f"{sid}: busy, left alone | FAILED " + "; ".join(failed)
         return 0, f"{sid}: busy, left alone"
@@ -517,7 +595,8 @@ def check(c, container):
             )
     stalled, queued = board_reasons(rows or [], titles, now, c)
     reasons += stalled
-    offered = state.get("offered") or {}
+    offered = state["offered"]
+    sent = {k: t for k, t in state["sent"].items() if now - t < c.repeat * 60}
     new = []
     for q, items in found.items():
         if q not in offered and q == "declines":
@@ -526,7 +605,9 @@ def check(c, container):
         seen = set(offered.get(q) or ())
         offered[q] = sorted(seen & set(items))
         new += [(q, k, t) for k, t in items.items() if k not in seen]
-    work = None
+    # Each item is its own key: a new one does not resend the others.
+    queued = [i for i in queued if f"queued:{i}" not in sent]
+    new = [(q, k, t) for q, k, t in new if f"new:{q}:{k}" not in sent]
     if c.mode == "drain" and (queued or new):
         if len(titles) < c.slots:
             text = f"a sub-agent slot is free ({len(titles)} of {c.slots} run)"
@@ -536,20 +617,15 @@ def check(c, container):
                 text += "; new: " + "; ".join(t for _, _, t in new[:10])
             if len(queued) > 10 or len(new) > 10:
                 text += "; and more"
-            keys = sorted([f"queued:{i}" for i in queued] + [k for _, k, _ in new])
-            work = ("work:" + ",".join(keys), text)
-            reasons.append(work)
+            keys = [f"queued:{i}" for i in queued]
+            keys += [f"new:{q}:{k}" for q, k, _ in new]
+            reasons.append((keys, text))
         elif new:
-            looked = state.get("looked") or 0
+            looked = state["looked"]
     if idle and now - idle >= c.quiet * 60:
         reasons.append(("quiet", f"no turn for {int((now - idle) / 60)} minutes"))
 
-    sent = {
-        k: t
-        for k, t in (state.get("sent") or {}).items()
-        if isinstance(t, (int, float)) and now - t < c.repeat * 60
-    }
-    due = [(k, t) for k, t in reasons if k not in sent]
+    due = [(k, t) for k, t in reasons if isinstance(k, list) or k not in sent]
     told = "; ".join(t for _, t in due)
     if due and not c.dry_run:
         checklist = (DRAIN if c.mode == "drain" else FINISH).format(
@@ -565,8 +641,9 @@ def check(c, container):
             failed.append(f"prompt: {e}")
             due = []
     if due:
-        sent |= {k: now for k, _ in due}
-        if work in due:
+        for k, _ in due:
+            sent |= dict.fromkeys(k if isinstance(k, list) else [k], now)
+        if any(isinstance(k, list) for k, _ in due):
             for q, k, _ in new:
                 offered.setdefault(q, []).append(k)
         line = f"{sid}: {'dry run, would wake' if c.dry_run else 'woke'}: {told}"
@@ -629,8 +706,6 @@ def entries(path):
                 elif x is not False:
                     argv += [f"--{k}", str(x)]
         out.append(argv)
-    if not out:
-        raise Fail(2, f"{path}: no entry has its workdir in {here}")
     return out
 
 
@@ -655,7 +730,11 @@ def cmd_check(a):
             print(f"{a.config}: an entry without a session")
             worst = 2
             continue
-        code, line = check(c, a.container)
+        try:
+            code, line = check(c, a.container)
+        except Exception as e:  # one entry must not stop the others
+            code = 1
+            line = f"{c.session}: FAILED {type(e).__name__}: {one_line(e)}"
         print(line)
         worst = max(worst, code)
     return worst
