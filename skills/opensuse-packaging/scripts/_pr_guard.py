@@ -2342,7 +2342,9 @@ def geectl_target(run, ctx, cwd):
             pkgs = [words[1]] if len(words) == 2 else [checkout_package(ctx, cwd)]
         else:
             continue  # geectl picks the link's or devel project's target itself
-        target_rules(geectl_sub(run)[0], dsts, pkgs, ctx, cwd)
+        target_rules(
+            geectl_sub(run)[0], dsts, pkgs, ctx, cwd, geectl_sources(words, ctx, cwd)
+        )
 
 
 def geectl_link(run, ctx, cwd):
@@ -2401,11 +2403,13 @@ def listed(root, pkg):
     )
 
 
-def new_package(dst, pkg, ctx):
+def new_package(dst, pkg, ctx, srcs=()):
     """Whether pkg is a new package for the project dst: in neither dst nor
     openSUSE:Factory by their authenticated listings (a package-meta read keeps
     answering 404 for minutes after a create) and in no open submit request
-    that targets either. A listing or search that cannot be read says no."""
+    that targets either, but this account's own for the same hop (a source in
+    srcs to dst/pkg), which geectl request file supersedes. A listing or search
+    that cannot be read says no."""
     if OWN_RULES.match(dst):
         return False
     prjs = (dst, "openSUSE:Factory")
@@ -2419,14 +2423,27 @@ def new_package(dst, pkg, ctx):
     root = xml_root(text) if ok and text else None
     if root is None:
         return False
-    return not any(
-        t.get("package") == pkg and t.get("project") in prjs
-        for t in root.findall("request/action[@type='submit']/target")
-    )
+    for req in root.findall("request"):
+        for a in req.findall("action[@type='submit']"):
+            t, src = a.find("target"), a.find("source")
+            if t is None or t.get("package") != pkg or t.get("project") not in prjs:
+                continue
+            same_hop = (
+                t.get("project") == dst
+                and src is not None
+                and (src.get("project"), src.get("package")) in srcs
+            )
+            if (
+                not same_hop
+                or not req.get("creator")
+                or req.get("creator") != obs_user(ctx)
+            ):
+                return False
+    return True
 
 
-def target_rules(sub, dsts, pkgs, ctx, cwd):
-    """request_target's rules on one submit's targets."""
+def target_rules(sub, dsts, pkgs, ctx, cwd, srcs=()):
+    """request_target's rules on one submit's targets, filed from srcs."""
     for dst in (d for w in dsts for d in spellings(w, ctx, cwd)):
         if not dst or OWN_RULES.match(dst):
             continue
@@ -2443,7 +2460,7 @@ def target_rules(sub, dsts, pkgs, ctx, cwd):
                 if (
                     e.rule != "request-target-unknown"
                     or ctx.devel.get(("listed", pkg))
-                    or not new_package(dst, pkg, ctx)
+                    or not new_package(dst, pkg, ctx, srcs)
                 ):
                     raise
                 devel = ""
@@ -2453,7 +2470,7 @@ def target_rules(sub, dsts, pkgs, ctx, cwd):
                 if root is None:
                     block("request-target-unknown", f"{dst}'s package list")
                 held = pkg in {e.get("name") for e in root.findall("entry")}
-                if not held and not new_package(dst, pkg, ctx):
+                if not held and not new_package(dst, pkg, ctx, srcs):
                     if ctx.devel.get(("infactory", pkg)):
                         block(
                             "request-target",
