@@ -13,6 +13,8 @@ You run in the openSUSE packaging container. What differs from a workstation:
   judged as a command, so a report that mentions one of the above is refused.
 - **Pushes to src.opensuse.org** use the container's own SSH key. ssh is set up for
   it: pass no `-i` and no known-hosts option.
+- **GitHub:** `gh` is logged in as the user's own account. Open upstream PRs for
+  patches from it (`references/git-workflow.md` "Upstreaming patches (foreign forges)").
 - **Reports go under `reports/` in the work directory.** The user cannot open
   `/var/tmp` or `/tmp` of the container; `/var/tmp` survives a restart, `/tmp` does not.
 - **Sub-agents:** start an update with `geectl-update-build`, a review with
