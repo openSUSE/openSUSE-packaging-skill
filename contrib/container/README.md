@@ -25,8 +25,9 @@ the host lends it a terminal. A draft, like the rest of `contrib/`.
   only the pinned `target-gate.sh` and `pool-pr.sh` record a review or open a Leap pool
   PR, and without that the container could do neither.
 - geectl, freshcrab (its report-only feed for the heartbeat check), gh, spec-cleaner,
-  rpmlint, rpmcrab, rpmdevtools, git, git-lfs, ssh, jq, curl, wget and the source
-  services `source_validator`, `download_files`, `obs_scm`, `tar`,
+  rpmlint, rpmcrab, rpmdevtools, git, git-lfs, ssh, jq, curl, wget, ocr
+  (open-code-review) and the source services `source_validator`, `download_files`,
+  `obs_scm`, `tar`,
   `recompress`, `set_version`, `format_spec_file`, `node_modules`, `cargo_vendor`,
   `go_modules`, with the cargo and go those two call, and `obs_scm_bridge`, which the
   `obs_scm` service uses for a package kept in git. No osc, no git-obs and no tea.

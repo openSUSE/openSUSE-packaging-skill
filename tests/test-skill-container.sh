@@ -1167,6 +1167,9 @@ for tool in geectl freshcrab; do
   [ -n "$v" ] && [ "$n" = 2 ] && pass "the README's $tool services fetch the Dockerfile's $v" \
     || fail "the README's $tool services and the Dockerfile's version ${v:-none} differ"
 done
+# ocr comes from the distribution, and image-check runs it.
+grep -qE '^ +.* open-code-review( |$)' "$df" && grep -qx 'ocr version' "$HERE/../contrib/container/image-check" \
+  && pass "the image installs open-code-review and image-check runs ocr" || fail "ocr is not in the image or not checked"
 # /etc/opencode outranks the user's settings file, and opencode reads the whole
 # experimental object from the highest layer that has one: the image sets neither
 # experimental nor compaction, so the settings file decides both.
