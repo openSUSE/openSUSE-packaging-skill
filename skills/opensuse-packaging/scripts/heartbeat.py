@@ -625,7 +625,7 @@ def check(c, container):
         active, s, kids = sessions(container, sid)
     except Fail as e:
         return e.code, f"{sid}: {e}"
-    failed, notes = [], []
+    failed = []
     try:
         hold = held(container, s, active | {sid})
     except Fail as e:
@@ -651,7 +651,7 @@ def check(c, container):
     looked, fc_looked = state["looked"], state["freshcrab_looked"]
     found = {}
     running = sum(k.get("id") in active for k in kids)
-    # The slow read first: what it takes minutes for must not age the others.
+    # The slow reads before the session is read again: they must not age it.
     if c.queue and c.mode == "drain" and running < c.slots:
         if now - looked >= c.queue_every * 60:
             for q in dict.fromkeys(c.queue):
@@ -683,8 +683,7 @@ def check(c, container):
         start = started(container)
     except (Fail, OSError, IndexError) as e:
         failed.append(f"start time: {e}")
-    tail = " | " + "; ".join(notes) if notes else ""
-    tail += " | FAILED " + "; ".join(failed) if failed else ""
+    tail = " | FAILED " + "; ".join(failed) if failed else ""
     try:
         active, s, kids = sessions(container, sid)
     except Fail as e:
@@ -762,7 +761,7 @@ def check(c, container):
             keys += [f"new:{q}:{k}" for q, k, _ in new]
             reasons.append((keys, text))
         elif new:
-            looked, fc_looked = state["looked"], state["freshcrab_looked"]
+            looked = state["looked"]
     if idle and now - idle >= c.quiet * 60:
         reasons.append(("quiet", f"no turn for {int((now - idle) / 60)} minutes"))
 
@@ -792,8 +791,6 @@ def check(c, container):
         line = f"{sid}: not woken: {told}"
     else:
         line = f"{sid}: {'no reason in what was read' if failed else 'nothing to do'}"
-    if notes:
-        line += " | " + "; ".join(notes)
     state = {
         "started": start,
         "looked": looked,
