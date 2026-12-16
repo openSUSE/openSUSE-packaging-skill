@@ -216,20 +216,22 @@ freshcrab is scan-only here: the check runs its report-only feed and wakes the
 session with new candidates; there is no freshcrab daemon, no handover, and
 freshcrab files nothing. With `--queue freshcrab --freshcrab-config FILE` the
 check runs `freshcrab --config FILE --queue <state dir>/freshcrab-queue.json
---dry-run` at most every `--freshcrab-every` minutes (360) and offers each
-candidate once per upstream version (`freshcrab: N new candidates: pkg
-old→new`, a `security` or `hotfix` kind named after it); one an open item
-names is not offered, then or later. The feed is freshcrab's schema-1
-envelope; a non-zero exit, another `schema_version`, `paused: true` (the kill
-switch), an entry it cannot read, or a coverage verdict other than
-`complete` (a lost source, an undetermined package) is
-`freshcrab: UNKNOWN (…)`, never "none"; with no `freshcrab` binary the queue
-is skipped with a note.
+--dry-run` at most every `--freshcrab-every` minutes (360), only once the
+board was read, and offers each candidate once per upstream version
+(`freshcrab: N new candidates: pkg old→new`, a `security` or `hotfix` kind
+named after it); one an open item names is held back while that item is
+open and offered once it closes, if freshcrab still lists it. The feed is
+freshcrab's schema-1 envelope; a non-zero exit, another `schema_version`,
+`paused: true` (the kill switch), a sweep that checked nothing, an entry it
+cannot read or not for `factory`, a coverage verdict other than `complete` (a
+lost source, an undetermined package), no `freshcrab` binary or a board it
+cannot read is `freshcrab: UNKNOWN (…)`, never "none".
 
 freshcrab reads OBS through geectl, which wants a login even for reads: the
 check passes it `GEECTL_OBS_USERNAME`, `GEECTL_OBS_PASSWORD_FILE` and
 `GEECTL_OBS_URL` and no other credential (no password or API key by value, no
-Gitea token, nothing of opencode's). Its config keeps `report_only: true` and
+Gitea token, nothing of opencode's, no proxy variable whose URL carries a
+login). Its config keeps `report_only: true` and
 `dry_run: true` and lists its packages explicitly: in 0.1.3 an empty
 `packages:` list means every Factory package, a meaning later releases
 change.

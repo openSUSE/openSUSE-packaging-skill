@@ -6,10 +6,12 @@
 # 0.1.3 binary printed, the others follow the documented shape): a new
 # candidate wakes the session, a security one says so, one open on the board
 # is skipped and stays skipped, one already announced is not announced again,
-# a newer version is; bad JSON, another schema version, a non-zero exit, a
-# paused run or a partial sweep is UNKNOWN, never "none"; a missing binary is
-# skipped with a note; --freshcrab-every holds; only the OBS login's user
-# name, password file and URL reach it, no other credential variable.
+# a newer version is, and one held back for an open item comes once it
+# closes; bad JSON, another schema version, a non-zero exit, a paused run, a
+# sweep that checked nothing or a partial one, a missing binary or a board it
+# cannot read is UNKNOWN, never "none"; --freshcrab-every holds, also when
+# the session turns busy; only the OBS login's user name, password file and
+# URL reach it, no other credential variable and no proxy URL with a login.
 # Exit 0 = all assertions hold. Run from anywhere; paths are self-relative.
 # shellcheck disable=SC2015  # `cond && pass ... || fail ...` is this suite's assertion
 # idiom: pass and fail both return 0, so exactly one verdict is ever printed.
@@ -56,6 +58,8 @@ cat > "$W/fc/freshcrab" <<'EOF'
 #!/bin/bash
 echo "freshcrab $*" >> "$STUB/calls"
 env | cut -d= -f1 > "$STUB/fc.env"
+# The session turns busy while the sweep runs.
+[ -f "$STUB/fc.busy" ] && echo '{"data":{"ses_main":{"type":"busy"}}}' > "$STUB/active.json"
 [ -f "$STUB/fc.out" ] && cat "$STUB/fc.out"
 [ -f "$STUB/fc.err" ] && cat "$STUB/fc.err" >&2
 exit "$(cat "$STUB/fc.rc" 2>/dev/null || echo 0)"
@@ -108,9 +112,13 @@ grep -qx "freshcrab --config $CONF --queue $HOME/.local/state/heartbeat-check/fr
   && pass "freshcrab runs report-only with a queue file beside the state" || fail "argv: $(grep freshcrab "$STUB/calls")"
 check --workdir "$EB" "${FC[@]}"
 grep -q '^freshcrab ' "$STUB/calls" && fail "--freshcrab-every not honoured" || pass "the feed is read at most every --freshcrab-every minutes"
+check --workdir "$EB" "${FC[@]}" --freshcrab-every 0; rc=$?
+p=$(prompt)
+[ "$rc" = 0 ] && grep -q 'freshcrab: 1 new candidate: gdal 3.11.4→3.12.0' <<<"$p" && ! grep -q 'python-fastmcp' <<<"$p" \
+  && pass "a candidate held back for an open item is offered once the item closes; an announced one is not announced again" || fail "board closed: rc=$rc $(cat "$out") $p"
 check --workdir "$EB" "${FC[@]}" --freshcrab-every 0 --repeat 0; rc=$?
 [ "$rc" = 0 ] && grep -q '^freshcrab ' "$STUB/calls" && ! posted \
-  && pass "an announced candidate is not announced again, and one skipped for the board stays skipped once it leaves it" || fail "repeat: rc=$rc $(cat "$out") $(prompt)"
+  && pass "once offered, neither is offered again" || fail "repeat: rc=$rc $(cat "$out") $(prompt)"
 setfeed 'd["entries"][1]["upstream_version"] = "3.12.1"'
 check --workdir "$EB" "${FC[@]}" --freshcrab-every 0
 p=$(prompt)
@@ -134,6 +142,12 @@ unknown() { # NAME WANT: the feed already in $STUB
 reset; feed partial; unknown "a partial sweep (exit 0, no entries)" "coverage partial, lost repology, anitya, 2 undetermined)"
 reset; feed paused; echo 'kill switch is on: pipeline paused, nothing queued.' >> "$STUB/fc.err"; unknown "a paused run (complete, nothing checked)" "paused)"
 reset; setfeed 'd["schema_version"] = 2'; unknown "another schema_version" "schema_version 2)"
+reset; setfeed 'd["schema_version"] = True'; unknown "schema_version true" "schema_version True)"
+reset; setfeed 'd["schema_version"] = 1.0'; unknown "schema_version 1.0" "schema_version 1.0)"
+reset; setfeed 'd["entries"] = []; d["coverage"]["checked"] = 0'; unknown "a complete sweep that checked nothing" "nothing checked (0))"
+reset; setfeed 'del d["coverage"]["checked"]'; unknown "a coverage with no checked count" "nothing checked (None))"
+reset; setfeed 'd["entries"][0]["target"] = "leap-16.0"'; unknown "an entry for another target" "an entry it cannot read"
+reset; setfeed 'del d["entries"][0]["target"]'; unknown "an entry with no target" "an entry it cannot read"
 reset; setfeed 'del d["schema_version"]'; unknown "no schema_version" "schema_version None)"
 reset; setfeed 'del d["paused"]'; unknown "an envelope with no paused flag" "paused)"
 reset; setfeed 'd["coverage"]["verdict"] = "Complete"'; unknown "a verdict other than complete" "coverage Complete)"
@@ -152,26 +166,35 @@ unknown "a run that exits non-zero" "exit 1: cannot build the OBS client"
 reset; feed; echo 1 > "$STUB/fc.rc"; unknown "a valid envelope with a non-zero exit (a failed save)" "exit 1:"
 
 reset; feed; PATH="$BASEPATH" "$HB" --container ctr check --session ses_main --workdir "$EB" "${FC[@]}" > "$out" 2>&1; rc=$?
-[ "$rc" = 0 ] && grep -q 'freshcrab: not installed, its queue skipped' "$out" && [ "$(wc -l < "$out")" = 1 ] \
-  && pass "a missing freshcrab binary is skipped with a note on the line" || fail "missing: rc=$rc $(cat "$out")"
+[ "$rc" = 1 ] && grep -q 'FAILED freshcrab: UNKNOWN (not installed)' "$out" && [ "$(wc -l < "$out")" = 1 ] && ! grep -q 'nothing to do' "$out" \
+  && pass "a missing freshcrab binary is UNKNOWN" || fail "missing: rc=$rc $(cat "$out")"
 reset; check --workdir "$EB" --queue freshcrab; rc=$?
 [ "$rc" = 2 ] && grep -q 'needs --freshcrab-config' "$out" && pass "--queue freshcrab without its config is a usage error" || fail "no config: rc=$rc $(cat "$out")"
-reset; feed; check --workdir "$W/nowhere" "${FC[@]}"; check --workdir "$EB" "${FC[@]}"
+reset; feed; check --workdir "$W/nowhere" "${FC[@]}"; rc=$?
+[ "$rc" = 1 ] && ! grep -q '^freshcrab ' "$STUB/calls" && grep -q 'FAILED .*freshcrab: UNKNOWN (no board read, sweep skipped)' "$out" \
+  && pass "with no board read, freshcrab does not run and the feed is UNKNOWN" || fail "no board: rc=$rc $(cat "$out")"
+check --workdir "$EB" "${FC[@]}"
 grep -q '^freshcrab ' "$STUB/calls" && posted && grep -q 'python-fastmcp 2.12.4→2.13.0' <<<"$(prompt)" \
-  && pass "with no board to check against, the feed is read again next time" || fail "no board: $(cat "$out")"
+  && pass "with no board read, the sweep runs next time" || fail "no board, next: $(cat "$out")"
+reset; feed; : > "$STUB/fc.busy"; check --workdir "$EB" "${FC[@]}"; rc=$?
+[ "$rc" = 0 ] && grep -q '^freshcrab ' "$STUB/calls" && grep -q 'busy, left alone' "$out" && ! posted || fail "busy after the sweep: rc=$rc $(cat "$out")"
+rm -f "$STUB/fc.busy"; kids; check --workdir "$EB" "${FC[@]}"
+! grep -q '^freshcrab ' "$STUB/calls" && pass "a session that turned busy during the sweep keeps the --freshcrab-every throttle" || fail "busy throttle: $(cat "$STUB/calls")"
 reset; feed; kids "ses_a update-build a" "ses_b update-build b"; check --workdir "$EB" "${FC[@]}" --slots 2
 ! grep -q '^freshcrab ' "$STUB/calls" && pass "no slot free: the feed is not read" || fail "slots: $(cat "$STUB/calls")"
 
 # The environment: geectl's OBS login by user name, password file and URL, and
-# nothing else of a login. Names only: no value is ever printed.
+# nothing else of a login, a proxy URL with one included. Names only: no value
+# is ever printed.
 reset; feed
-OPENCODE_SERVER_PASSWORD=x OPENCODE_X=1 GITEA_TOKEN=x GEECTL_OBS_PASSWORD=x GEECTL_OBS_APIKEY=x \
+HTTPS_PROXY=http://u:x@proxy.invalid:3128 http_proxy=http://proxy.invalid:3128 \
+  OPENCODE_SERVER_PASSWORD=x OPENCODE_X=1 GITEA_TOKEN=x GEECTL_OBS_PASSWORD=x GEECTL_OBS_APIKEY=x \
   GEECTL_GITEA_TOKEN_FILE=x GEECTL_GITEA_URL=x GEECTL_OBS_USERNAME=x GEECTL_OBS_PASSWORD_FILE=x GEECTL_OBS_URL=x \
   check --workdir "$EB" "${FC[@]}"
-for n in GEECTL_OBS_USERNAME GEECTL_OBS_PASSWORD_FILE GEECTL_OBS_URL PATH; do
+for n in GEECTL_OBS_USERNAME GEECTL_OBS_PASSWORD_FILE GEECTL_OBS_URL PATH http_proxy; do
   grep -qx "$n" "$STUB/fc.env" && pass "$n reaches freshcrab" || fail "$n does not reach freshcrab"
 done
-for n in GEECTL_GITEA_TOKEN_FILE GEECTL_OBS_PASSWORD OPENCODE_SERVER_PASSWORD GEECTL_OBS_APIKEY GEECTL_GITEA_URL OPENCODE_X GITEA_TOKEN; do
+for n in GEECTL_GITEA_TOKEN_FILE GEECTL_OBS_PASSWORD OPENCODE_SERVER_PASSWORD GEECTL_OBS_APIKEY GEECTL_GITEA_URL OPENCODE_X GITEA_TOKEN HTTPS_PROXY; do
   [ -s "$STUB/fc.env" ] && ! grep -qx "$n" "$STUB/fc.env" && pass "$n does not reach freshcrab" || fail "$n reaches freshcrab"
 done
 
