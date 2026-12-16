@@ -459,7 +459,7 @@ dry_run: true
 
 freshcrab reads OBS through geectl's login: the check passes it the container's
 `GEECTL_OBS_USERNAME`, `GEECTL_OBS_PASSWORD_FILE` and `GEECTL_OBS_URL` (see `secrets`)
-and no other credential. Without the binary the feed is skipped with a note in the log.
+and no other credential. Without the binary the feed is `freshcrab: UNKNOWN` in the log.
 The file is read at every round, so a change needs
 no restart, and without it nothing is checked: an interactive instance is unaffected.
 Disable the session's heartbeat automation (`heartbeat.py delete`) before you list the
