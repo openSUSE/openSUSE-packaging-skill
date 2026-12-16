@@ -12,9 +12,10 @@ entrypoint runs `check` (references/batch-orchestration.md "Heartbeat"):
   heartbeat.py [--container NAME | --local] list [--json]
   heartbeat.py [--container NAME | --local] delete --id ID
   heartbeat.py [--container NAME | --local] check --session ID [--workdir DIR]
-               [--mode drain|finish] [--queue declines|incoming] [--slots N]
-               [--stale MIN] [--repeat MIN] [--quiet MIN] [--queue-every MIN]
-               [--state FILE] [--dry-run]
+               [--mode drain|finish] [--queue declines|incoming|freshcrab]
+               [--slots N] [--stale MIN] [--repeat MIN] [--quiet MIN]
+               [--queue-every MIN] [--freshcrab-config FILE]
+               [--freshcrab-every MIN] [--state FILE] [--dry-run]
   heartbeat.py [--container NAME | --local] check --config FILE
 
 create adds an automation that prompts the session every INTERVAL (default
@@ -49,8 +50,12 @@ filed items aside); in drain mode while fewer than --slots (4) sub-agents
 run, the board's queued items with no agent and what a --queue source lists
 that was not offered before (declines: the declined requests and closed
 PRs of sr-status.py's brief list, whose first read only records what is
-there; incoming: incoming-requests.py's plain list), read first and at most
-every --queue-every minutes (30);
+there; incoming: incoming-requests.py's plain list; freshcrab: the
+candidates of freshcrab's report-only feed (`freshcrab --config FILE
+--dry-run`, --freshcrab-config) that no open item names, read at most every
+--freshcrab-every minutes (360), a failed, paused or partial sweep UNKNOWN,
+a missing freshcrab skipped),
+read first and at most every --queue-every minutes (30);
 --quiet minutes (240) without a turn. A busy session is left alone; one
 that a question form or permission request holds, or whose running sub-agent
 it holds, is a failure, since a prompt cannot answer it. A reason, or one
@@ -77,6 +82,7 @@ import calendar
 import json
 import os
 import re
+import shutil
 import subprocess
 import sys
 import time
@@ -244,6 +250,18 @@ QUEUES = {
     "declines": ["sr-status.py", "--brief", "--state", "declined"],
     "incoming": ["incoming-requests.py", "--format", "plain"],
 }
+QUEUE_NAMES = (*QUEUES, "freshcrab")
+FRESHCRAB_TIMEOUT = 1800
+VERSION = re.compile(r"[A-Za-z0-9._+~^-]{1,64}")
+KEYS = ("package", "factory_version", "upstream_version")
+# All freshcrab's report-only run needs, with the OBS login its geectl wants
+# even to read, by user name and password file: no OPENCODE_*, no Gitea
+# token, no password or API key by value.
+FRESHCRAB_ENV = re.compile(
+    r"PATH|HOME|USER|LOGNAME|LANG|LANGUAGE|TZ|TMPDIR|LC_\w+|XDG_\w+"
+    r"|SSL_CERT_(FILE|DIR)|(https?|no)_proxy|(HTTPS?|NO)_PROXY"
+    r"|GEECTL_OBS_(USERNAME|PASSWORD_FILE|URL)"
+)
 CREDENTIAL = re.compile(r"OPENCODE_\w*(PASSWORD|USERNAME|TOKEN|SECRET|AUTH)\w*", re.I)
 NOT_STALLED = ("waiting-user", "filed")
 NAME_CHARS = "A-Za-z0-9._+-"
@@ -317,6 +335,72 @@ def read_queue(name):
         return (parse_declines if name == "declines" else parse_incoming)(out), None
     except ValueError as e:
         return None, f"{script}: {e}"
+
+
+def read_freshcrab(exe, config, queue):
+    """({key: text}, None): the candidates of freshcrab's report-only feed
+    (docs/report-only-feed.md, schema 1), or (None, why) when the run failed,
+    was paused, or its sweep did not cover every package."""
+
+    def unknown(why):
+        return None, f"freshcrab: UNKNOWN ({one_line(why)})"
+
+    env = {k: v for k, v in os.environ.items() if FRESHCRAB_ENV.fullmatch(k)}
+    cmd = [exe, "--config", config, "--queue", queue, "--dry-run"]
+    try:
+        r = subprocess.run(
+            cmd,
+            capture_output=True,
+            text=True,
+            timeout=FRESHCRAB_TIMEOUT,
+            env=env,
+            stdin=subprocess.DEVNULL,
+        )
+    except (OSError, subprocess.SubprocessError) as e:
+        return unknown(e)
+    last = (r.stderr.strip().splitlines() or ["no message"])[-1]
+    if r.returncode != 0:
+        return unknown(f"exit {r.returncode}: {last}")
+    try:
+        feed = json.loads(r.stdout)
+    except (ValueError, RecursionError):
+        feed = None
+    if not isinstance(feed, dict):
+        return unknown("its output is not a JSON object")
+    if feed.get("schema_version") != 1:
+        return unknown(f"schema_version {one_line(feed.get('schema_version'), 20)}")
+    # A paused run reads complete with nothing checked: never "none".
+    if feed.get("paused") is not False:
+        return unknown("paused")
+    cov = feed.get("coverage")
+    verdict = cov.get("verdict") if isinstance(cov, dict) else None
+    # A partial sweep still exits 0: only the verdict tells it from "none".
+    if verdict != "complete":
+        lost = cov.get("lost_sources") if isinstance(cov, dict) else None
+        und = cov.get("undetermined") if isinstance(cov, dict) else None
+        why = f"coverage {one_line(verdict, 20)}"
+        if isinstance(lost, list) and lost:
+            why += ", lost " + one_line(", ".join(map(str, lost)), 80)
+        if isinstance(und, list) and und:
+            why += f", {len(und)} undetermined"
+        return unknown(why)
+    rows = feed.get("entries")
+    if not isinstance(rows, list):
+        return unknown("no entries list")
+    items = {}
+    for row in rows:
+        f = [row.get(k) if isinstance(row, dict) else None for k in (*KEYS, "kind")]
+        if not (
+            isinstance(f[0], str)
+            and re.fullmatch(rf"[{NAME_CHARS}]+", f[0])
+            and all(isinstance(v, str) and VERSION.fullmatch(v) for v in f[1:3])
+            and isinstance(f[3], str)
+            and re.fullmatch(r"[a-z]{1,20}", f[3])
+        ):
+            return unknown(f"an entry it cannot read: {one_line(row, 120)!r}")
+        kind = "" if f[3] == "routine" else f" ({f[3]})"
+        items[f"{f[0]} {f[2]}"] = f"{f[0]} {f[1]}→{f[2]}{kind}"
+    return items, None
 
 
 def read_board(workdir):
@@ -486,12 +570,16 @@ def sane(state, now):
     offered = {
         q: [k for k in v if isinstance(k, str)]
         for q, v in offered.items()
-        if q in QUEUES and isinstance(v, list)
+        if q in QUEUE_NAMES and isinstance(v, list)
     }
+    fc_looked = state.get("freshcrab_looked")
+    if not isinstance(fc_looked, (int, float)) or not 0 <= fc_looked <= now:
+        fc_looked = 0
     started = state.get("started")
     return {
         "started": started if isinstance(started, str) else None,
         "looked": looked,
+        "freshcrab_looked": fc_looked,
         "sent": sent,
         "offered": offered,
     }
@@ -502,6 +590,8 @@ def check(c, container):
     sid = c.session
     if not SID.fullmatch(sid):
         return 2, f"not a session id: {sid!r}"
+    if "freshcrab" in (c.queue or ()) and not c.freshcrab_config:
+        return 2, f"{sid}: --queue freshcrab needs --freshcrab-config"
     path = state_path(c)
     try:
         with open(path, encoding="utf-8") as f:
@@ -523,7 +613,7 @@ def check(c, container):
         active, s, kids = sessions(container, sid)
     except Fail as e:
         return e.code, f"{sid}: {e}"
-    failed = []
+    failed, notes = [], []
     try:
         hold = held(container, s, active | {sid})
     except Fail as e:
@@ -535,19 +625,33 @@ def check(c, container):
         if failed:
             return 1, f"{sid}: busy, left alone | FAILED " + "; ".join(failed)
         return 0, f"{sid}: busy, left alone"
-    looked = state["looked"]
+    looked, fc_looked = state["looked"], state["freshcrab_looked"]
     found = {}
     running = sum(k.get("id") in active for k in kids)
     # The slow read first: what it takes minutes for must not age the others.
     if c.queue and c.mode == "drain" and running < c.slots:
         if now - looked >= c.queue_every * 60:
             for q in dict.fromkeys(c.queue):
+                if q == "freshcrab":
+                    continue
                 items, why = read_queue(q)
                 if why:
                     failed.append(f"queue {q}: {why}")
                 else:
                     found[q] = items
             looked = now
+        if "freshcrab" in c.queue and now - fc_looked >= c.freshcrab_every * 60:
+            exe = shutil.which("freshcrab")
+            if not exe:
+                notes.append("freshcrab: not installed, its queue skipped")
+            else:
+                qfile = os.path.join(os.path.dirname(path), "freshcrab-queue.json")
+                items, why = read_freshcrab(exe, c.freshcrab_config, qfile)
+                if why:
+                    failed.append(why)
+                else:
+                    found["freshcrab"] = items
+            fc_looked = now
     workdir = c.workdir
     if not workdir:
         directory = (s.get("location") or {}).get("directory")
@@ -564,14 +668,14 @@ def check(c, container):
         start = started(container)
     except (Fail, OSError, IndexError) as e:
         failed.append(f"start time: {e}")
+    tail = " | " + "; ".join(notes) if notes else ""
+    tail += " | FAILED " + "; ".join(failed) if failed else ""
     try:
         active, s, kids = sessions(container, sid)
     except Fail as e:
-        return e.code, f"{sid}: {e}"
+        return e.code, f"{sid}: {e}{tail}"
     if sid in active:
-        if failed:
-            return 1, f"{sid}: busy, left alone | FAILED " + "; ".join(failed)
-        return 0, f"{sid}: busy, left alone"
+        return (1 if failed else 0), f"{sid}: busy, left alone{tail}"
 
     titles = [one_line(k.get("title") or "") for k in kids if k.get("id") in active]
     idle = idle_at(s)
@@ -600,6 +704,14 @@ def check(c, container):
             offered[q] = sorted(items)
             continue
         seen = set(offered.get(q) or ())
+        if q == "freshcrab":
+            if rows is None:  # no board to tell the open ones: read it again
+                fc_looked = state["freshcrab_looked"]
+                continue
+            # One on the board is taken: it counts as offered, so it is not
+            # offered again while freshcrab still lists that version.
+            board = {str(r.get("package") or r.get("item")) for r in rows}
+            seen |= {k for k in items if k.split(" ")[0] in board}
         offered[q] = sorted(seen & set(items))
         new += [(q, k, t) for k, t in items.items() if k not in seen]
     # Each item is its own key: a new one does not resend the others.
@@ -610,15 +722,26 @@ def check(c, container):
             text = f"a sub-agent slot is free ({len(titles)} of {c.slots} run)"
             if queued:
                 text += "; queued on the board: " + ", ".join(queued[:10])
-            if new:
-                text += "; new: " + "; ".join(t for _, _, t in new[:10])
-            if len(queued) > 10 or len(new) > 10:
+            rest = [t for q, _, t in new if q != "freshcrab"]
+            fresh = [t for q, _, t in new if q == "freshcrab"]
+            if rest:
+                text += "; new: " + "; ".join(rest[:10])
+            if len(queued) > 10 or len(rest) > 10:
                 text += "; and more"
+            if fresh:
+                text += (
+                    f"; freshcrab: {len(fresh)} new candidate"
+                    + ("s: " if len(fresh) > 1 else ": ")
+                    + ", ".join(fresh[:10])
+                    + (", and more" if len(fresh) > 10 else "")
+                    + ' (each checked per references/batch-orchestration.md "freshcrab feed"'
+                    " before an item opens)"
+                )
             keys = [f"queued:{i}" for i in queued]
             keys += [f"new:{q}:{k}" for q, k, _ in new]
             reasons.append((keys, text))
         elif new:
-            looked = state["looked"]
+            looked, fc_looked = state["looked"], state["freshcrab_looked"]
     if idle and now - idle >= c.quiet * 60:
         reasons.append(("quiet", f"no turn for {int((now - idle) / 60)} minutes"))
 
@@ -648,7 +771,15 @@ def check(c, container):
         line = f"{sid}: not woken: {told}"
     else:
         line = f"{sid}: {'no reason in what was read' if failed else 'nothing to do'}"
-    state = {"started": start, "looked": looked, "sent": sent, "offered": offered}
+    if notes:
+        line += " | " + "; ".join(notes)
+    state = {
+        "started": start,
+        "looked": looked,
+        "freshcrab_looked": fc_looked,
+        "sent": sent,
+        "offered": offered,
+    }
     try:
         save(path, state)
     except OSError as e:
@@ -664,12 +795,14 @@ def check_parser(sub):
     p.add_argument("--session")
     p.add_argument("--workdir")
     p.add_argument("--mode", default="drain", choices=("drain", "finish"))
-    p.add_argument("--queue", action="append", choices=sorted(QUEUES))
+    p.add_argument("--queue", action="append", choices=sorted(QUEUE_NAMES))
     p.add_argument("--slots", type=int, default=4)
     p.add_argument("--stale", type=int, default=45, metavar="MIN")
     p.add_argument("--repeat", type=int, default=120, metavar="MIN")
     p.add_argument("--quiet", type=int, default=240, metavar="MIN")
     p.add_argument("--queue-every", type=int, default=30, metavar="MIN")
+    p.add_argument("--freshcrab-config", metavar="FILE")
+    p.add_argument("--freshcrab-every", type=int, default=360, metavar="MIN")
     p.add_argument("--state")
     p.add_argument("--dry-run", action="store_true")
     return p

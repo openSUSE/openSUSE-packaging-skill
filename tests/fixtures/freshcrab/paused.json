@@ -1,0 +1,14 @@
+{
+  "schema_version": 1,
+  "entries": [],
+  "coverage": {
+    "verdict": "complete",
+    "checked": 0,
+    "failed": [],
+    "lost_sources": [],
+    "undetermined": [],
+    "warnings": []
+  },
+  "save_failed": false,
+  "paused": true
+}

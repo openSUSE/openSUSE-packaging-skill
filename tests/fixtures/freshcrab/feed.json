@@ -1,0 +1,33 @@
+{
+  "schema_version": 1,
+  "entries": [
+    {
+      "package": "python-fastmcp",
+      "factory_version": "2.12.4",
+      "upstream_version": "2.13.0",
+      "source": "pypi",
+      "status": "pending",
+      "target": "factory",
+      "kind": "routine"
+    },
+    {
+      "package": "gdal",
+      "factory_version": "3.11.4",
+      "upstream_version": "3.12.0",
+      "source": "repology",
+      "status": "pending",
+      "target": "factory",
+      "kind": "routine"
+    }
+  ],
+  "coverage": {
+    "verdict": "complete",
+    "checked": 2,
+    "failed": [],
+    "lost_sources": [],
+    "undetermined": [],
+    "warnings": []
+  },
+  "save_failed": false,
+  "paused": false
+}

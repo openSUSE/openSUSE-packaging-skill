@@ -20,6 +20,7 @@
 79 tests/test-forward-check.sh
 40 tests/test-heartbeat-check.sh
 39 tests/test-harness.sh
+35 tests/test-heartbeat-freshcrab.sh
 35 tests/test-autoforward-gate.sh
 27 tests/test-build-wait.sh
 27 tests/test-pool-pr.sh
