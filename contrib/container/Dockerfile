@@ -32,6 +32,27 @@ RUN set -eu; \
     tar -xzf "$asset" -C /usr/local/bin geectl; \
     rm -rf /tmp/geectl
 
+# freshcrab, for the heartbeat check's report-only feed: as geectl above.
+FROM opensuse/tumbleweed:latest AS freshcrab
+ARG FRESHCRAB_VERSION=0.1.3
+ARG FRESHCRAB_SHA256_X86_64=c3b3464dbe11659babde8f460473b6cc3060499a68f0bc182f60ec5064ae5f12
+ARG FRESHCRAB_SHA256_AARCH64=1cba732e1266088a4379cf08c8201d075f73c80334d94b11b4ca6247f1a63ce7
+RUN zypper -n in --no-recommends tar gzip \
+    && zypper clean -a
+COPY freshcrab-*-unknown-linux-gnu.tar.gz /tmp/freshcrab/
+RUN set -eu; \
+    case "$(uname -m)" in \
+      x86_64) sum=$FRESHCRAB_SHA256_X86_64 ;; \
+      aarch64) sum=$FRESHCRAB_SHA256_AARCH64 ;; \
+      *) echo "unsupported arch $(uname -m)" >&2; exit 1 ;; \
+    esac; \
+    asset=freshcrab-$FRESHCRAB_VERSION-$(uname -m)-unknown-linux-gnu.tar.gz; \
+    cd /tmp/freshcrab; \
+    [ -f "$asset" ] || { echo "no $asset in the build context" >&2; exit 1; }; \
+    echo "$sum  $asset" | sha256sum -c -; \
+    tar -xzf "$asset" -C /usr/local/bin freshcrab; \
+    rm -rf /tmp/freshcrab
+
 FROM opensuse/tumbleweed:latest
 
 LABEL org.opencontainers.image.title="openSUSE packaging agent"
@@ -61,6 +82,7 @@ COPY --from=src /src/skill/contrib/container/ssh_known_hosts /etc/ssh/ssh_known_
 COPY --from=src /src/skill/contrib/container/ssh_config /etc/ssh/ssh_config.d/50-src-opensuse.conf
 COPY --from=src /src/skill/contrib/container/agent-start /usr/local/bin/agent-start
 COPY --from=geectl /usr/local/bin/geectl /usr/local/bin/geectl
+COPY --from=freshcrab /usr/local/bin/freshcrab /usr/local/bin/freshcrab
 COPY opencode.json /etc/opencode/
 COPY image-check /usr/local/bin/
 

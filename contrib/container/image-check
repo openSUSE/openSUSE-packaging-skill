@@ -48,6 +48,7 @@ geectl --help
 geectl --version
 geectl gitea --help
 geectl pull-request --help
+freshcrab --version
 gh --version
 bugwarden --version
 spec-cleaner --version

@@ -1132,22 +1132,41 @@ done
 grep -q '^RUN mkdir -p .*/home/agent/\.config/geectl ' "$HERE/../contrib/container/Dockerfile" \
   && pass "the image has the mount point of the geectl login files" \
   || fail "the image lacks /home/agent/.config/geectl"
-# The build has no network (OBS): the geectl stage fetches nothing and takes the
-# release tarball from the build context, checked against a SHA-256 the Dockerfile
-# pins per arch, never against a sums file from the same release.
+# The build has no network (OBS): the geectl and freshcrab stages fetch nothing
+# and take the release tarball from the build context, checked against a SHA-256
+# the Dockerfile pins per arch, never against a sums file from the same release.
 df="$HERE/../contrib/container/Dockerfile"
-gstage="$(awk '/^FROM .* AS geectl$/ {s = 1; next} /^FROM / {s = 0} s' "$df")"
-[ -n "$gstage" ] && ! grep -qE '(^|[^[:alnum:]_-])(curl|wget)([[:space:]]|$)|^ADD |https?://|SHA256SUMS' <<<"$gstage" \
-  && grep -qE '^COPY geectl-\*-unknown-linux-gnu\.tar\.gz ' <<<"$gstage" \
-  && pass "the geectl stage fetches nothing from the network" \
-  || fail "the geectl stage fetches during the build: $(grep -nE 'curl|wget|^ADD|https?://|SHA256SUMS' <<<"$gstage")"
-[ "$(grep -cE '^ARG GEECTL_SHA256_(X86_64|AARCH64)=[0-9a-f]{64}$' "$df")" = 2 ] \
-  && grep -qF 'echo "$sum  $asset" | sha256sum -c -' "$df" \
-  && grep -qE '^ +\*\) echo "unsupported arch .*exit 1 ;;' "$df" \
-  && grep -qF '[ -f "$asset" ] || { echo "no $asset in the build context" >&2; exit 1; }' "$df" \
-  && [ "$(grep -n 'sha256sum -c' "$df" | cut -d: -f1)" -lt "$(grep -n 'tar -xzf "$asset"' "$df" | cut -d: -f1)" ] \
-  && pass "the tarball is verified against the pinned sum before it is unpacked" \
-  || fail "the geectl tarball is not checked against the pinned sum"
+for tool in geectl freshcrab; do
+  TOOL=$(tr '[:lower:]' '[:upper:]' <<<"$tool")
+  gstage="$(awk -v t="$tool" '$0 ~ "^FROM .* AS " t "$" {s = 1; next} /^FROM / {s = 0} s' "$df")"
+  [ -n "$gstage" ] && ! grep -qE '(^|[^[:alnum:]_-])(curl|wget)([[:space:]]|$)|^ADD |https?://|SHA256SUMS' <<<"$gstage" \
+    && grep -qE "^COPY $tool-\\*-unknown-linux-gnu\\.tar\\.gz " <<<"$gstage" \
+    && pass "the $tool stage fetches nothing from the network" \
+    || fail "the $tool stage fetches during the build: $(grep -nE 'curl|wget|^ADD|https?://|SHA256SUMS' <<<"$gstage")"
+  [ "$(grep -cE "^ARG ${TOOL}_SHA256_(X86_64|AARCH64)=[0-9a-f]{64}\$" <<<"$gstage")" = 2 ] \
+    && grep -qE "^ARG ${TOOL}_VERSION=[0-9]+\\.[0-9]+\\.[0-9]+\$" <<<"$gstage" \
+    && grep -qF 'echo "$sum  $asset" | sha256sum -c -' <<<"$gstage" \
+    && grep -qE '^ +\*\) echo "unsupported arch .*exit 1 ;;' <<<"$gstage" \
+    && grep -qF '[ -f "$asset" ] || { echo "no $asset in the build context" >&2; exit 1; }' <<<"$gstage" \
+    && grep -qF "tar -xzf \"\$asset\" -C /usr/local/bin $tool;" <<<"$gstage" \
+    && [ "$(grep -n 'sha256sum -c' <<<"$gstage" | cut -d: -f1)" -lt "$(grep -n 'tar -xzf "$asset"' <<<"$gstage" | cut -d: -f1)" ] \
+    && grep -qx "COPY --from=$tool /usr/local/bin/$tool /usr/local/bin/$tool" "$df" \
+    && grep -qx "$tool --version" "$HERE/../contrib/container/image-check" \
+    && pass "the $tool tarball is verified against the pinned sum before it is unpacked, and image-check runs it" \
+    || fail "the $tool tarball is not checked against the pinned sum, or not in the image"
+done
+# The README's download_url services and local build fetch the version the Dockerfile pins.
+for tool in geectl freshcrab; do
+  TOOL=$(tr '[:lower:]' '[:upper:]' <<<"$tool")
+  v=$(sed -n "s/^ARG ${TOOL}_VERSION=//p" "$df")
+  n=0
+  for arch in x86_64 aarch64; do
+    grep -qF "<param name=\"path\">/geckonia/$tool/releases/download/v$v/$tool-$v-$arch-unknown-linux-gnu.tar.gz</param>" \
+      "$HERE/../contrib/container/README.md" && n=$((n+1))
+  done
+  [ -n "$v" ] && [ "$n" = 2 ] && pass "the README's $tool services fetch the Dockerfile's $v" \
+    || fail "the README's $tool services and the Dockerfile's version ${v:-none} differ"
+done
 # /etc/opencode outranks the user's settings file, and opencode reads the whole
 # experimental object from the highest layer that has one: the image sets neither
 # experimental nor compaction, so the settings file decides both.
