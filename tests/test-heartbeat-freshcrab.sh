@@ -187,7 +187,7 @@ reset; feed; kids "ses_a update-build a" "ses_b update-build b"; check --workdir
 # nothing else of a login, a proxy URL with one included. Names only: no value
 # is ever printed.
 reset; feed
-HTTPS_PROXY=http://u:x@proxy.invalid:3128 http_proxy=http://proxy.invalid:3128 \
+HTTPS_PROXY=http://u:x@proxy.example:3128 http_proxy=http://proxy.example:3128 \
   OPENCODE_SERVER_PASSWORD=x OPENCODE_X=1 GITEA_TOKEN=x GEECTL_OBS_PASSWORD=x GEECTL_OBS_APIKEY=x \
   GEECTL_GITEA_TOKEN_FILE=x GEECTL_GITEA_URL=x GEECTL_OBS_USERNAME=x GEECTL_OBS_PASSWORD_FILE=x GEECTL_OBS_URL=x \
   check --workdir "$EB" "${FC[@]}"
