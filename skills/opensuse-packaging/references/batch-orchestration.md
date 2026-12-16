@@ -209,3 +209,31 @@ settle, expiring after 24 hours. The batch ends with `heartbeat.py delete`.
 The other scheduled checks (the update batch itself, request status, bugs,
 Leap, a watched project) ship as examples in the skill repository's
 `contrib/container/automations/`, off until the user creates them.
+
+### freshcrab feed
+
+freshcrab is scan-only here: the check runs its report-only feed and wakes the
+session with new candidates; there is no freshcrab daemon, no handover, and
+freshcrab files nothing. With `--queue freshcrab --freshcrab-config FILE` the
+check runs `freshcrab --config FILE --queue <state dir>/freshcrab-queue.json
+--dry-run` at most every `--freshcrab-every` minutes (360) and offers each
+candidate once per upstream version (`freshcrab: N new candidates: pkg
+old→new`, a `security` or `hotfix` kind named after it); one an open item
+names is not offered, then or later. The feed is freshcrab's schema-1
+envelope; a non-zero exit, another `schema_version`, `paused: true` (the kill
+switch), an entry it cannot read, or a coverage verdict other than
+`complete` (a lost source, an undetermined package) is
+`freshcrab: UNKNOWN (…)`, never "none"; with no `freshcrab` binary the queue
+is skipped with a note.
+
+freshcrab reads OBS through geectl, which wants a login even for reads: the
+check passes it `GEECTL_OBS_USERNAME`, `GEECTL_OBS_PASSWORD_FILE` and
+`GEECTL_OBS_URL` and no other credential (no password or API key by value, no
+Gitea token, nothing of opencode's). Its config keeps `report_only: true` and
+`dry_run: true` and lists its packages explicitly: in 0.1.3 an empty
+`packages:` list means every Factory package, a meaning later releases
+change.
+
+A candidate is a lead, not an item: before it opens as `queued`, run
+`upstream-probe.py` on it and `preflight.sh <pkg> <version>`, as the sweep's
+find does. Where the feed is configured it replaces the `update-find` sweep.

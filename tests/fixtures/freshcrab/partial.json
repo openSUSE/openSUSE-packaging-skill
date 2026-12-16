@@ -1,0 +1,23 @@
+{
+  "schema_version": 1,
+  "entries": [],
+  "coverage": {
+    "verdict": "partial",
+    "checked": 3,
+    "failed": [],
+    "lost_sources": [
+      "repology",
+      "anitya"
+    ],
+    "undetermined": [
+      "python-fastmcp",
+      "gdal"
+    ],
+    "warnings": [
+      "WARNING: source repology lost for python-fastmcp, gdal: 403",
+      "WARNING: source anitya lost for python-fastmcp, gdal: 403"
+    ]
+  },
+  "save_failed": false,
+  "paused": false
+}

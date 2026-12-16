@@ -439,7 +439,26 @@ instance runs only the entries whose `workdir` lies in its own work directory, a
 with no such entry checks nothing and logs nothing. An
 entry's other keys are the options of `heartbeat.py check` by name: `mode`, `queue`,
 `slots`, `stale`, `repeat`, `quiet`, `queue-every`, `state`; `dry-run` writes what the
-check would send and sends nothing. The file is read at every round, so a change needs
+check would send and sends nothing. freshcrab's report-only feed: `"queue":
+["freshcrab"]` with `freshcrab-config` (its config as the container sees it) and
+`freshcrab-every` (minutes, 360); the session is woken with new update candidates
+and freshcrab files nothing (the skill's `references/batch-orchestration.md`
+"freshcrab feed"). Its config keeps `report_only: true` and `dry_run: true` and lists
+the packages to watch, for freshcrab 0.1.3 reads an empty `packages:` list as every
+Factory package:
+
+```yaml
+packages:
+  - <package>
+  - <package>
+report_only: true
+dry_run: true
+```
+
+freshcrab reads OBS through geectl's login: the check passes it the container's
+`GEECTL_OBS_USERNAME`, `GEECTL_OBS_PASSWORD_FILE` and `GEECTL_OBS_URL` (see `secrets`)
+and no other credential. Without the binary the feed is skipped with a note in the log.
+The file is read at every round, so a change needs
 no restart, and without it nothing is checked: an interactive instance is unaffected.
 Disable the session's heartbeat automation (`heartbeat.py delete`) before you list the
 session here, and never run both: neither knows of the other's prompts.
