@@ -928,6 +928,9 @@ so must `echo "git-obs pr merge --now pool/zzz#1"`, which only prints the words;
   writes it cannot run it (`exec-written`).
 - The Claude Edit and Write denies and the opencode 2.x `edit` denies stop those tools,
   not a shell command that edits the same files.
+- A request's source `_link` is read as text, not parsed as XML: a comment that hides
+  a `</patches>` or a `<branch/>` from the guard but not from OBS makes it expand the
+  link differently from OBS.
 - A push through a helper is not seen: a Python `def git(*a)`, a shell function
   `g() { git "$@"; }`, `git -c alias.x=push x`.
 - A pulls URL assembled without a literal `/pulls` (`base + 'pulls'`, `urljoin`,

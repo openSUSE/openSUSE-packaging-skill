@@ -2641,28 +2641,41 @@ def geectl_meta_xml(kind, data):
 
 
 def geectl_branch_merge(prj, pkg, target, entries, tfiles, ctx):
-    """(True, entries) for the expanded files of a branch link prj/pkg (its
-    _link carries a <branch/> patch and a baserev), merged three ways as OBS
-    does: a file the branch changed, added or removed against the target at
-    baserev is the branch's, any other the target's (at the link's rev when
-    it pins one, else tfiles). (True, None) for any other link, (False, why)
-    when the _link, the base or the target cannot be read."""
+    """(True, entries) for the expanded files of link prj/pkg, as OBS
+    expands it against the target's files (at the link's rev when it pins
+    one, else tfiles): for a branch link (a <branch/> patch and a baserev),
+    merged three ways, a file the branch changed, added or removed against
+    the target at baserev the branch's and any other the target's; for a
+    link with no patches, the link's own files replacing or adding to the
+    target's. (False, why) for a link that applies other patches, or when
+    the _link, the base or the target cannot be read."""
     ok, cat = geectl_read(["remote", "cat", prj, pkg, "_link"], ctx)
     if not ok or cat is None:
         return False, cat or f"cannot read the _link of {prj}/{pkg}"
     text = cat.get("content") or ""
     tag = re.search(r"<link\b[^>]*>", text)
-    base = re.search(r'\bbaserev="([^"]+)"', tag.group(0)) if tag else None
-    if not base or not re.search(r"<branch\s*/>", text):
-        return True, None
+    if not tag:
+        return False, f"cannot read the _link of {prj}/{pkg}"
+    base = re.search(r'\bbaserev="([^"]+)"', tag.group(0))
+    branch = base and re.search(r"<branch\s*/>", text)
+    patches = re.search(r"<patches\b[^>]*>(.*?)</patches>", text, re.S)
+    if not branch and patches and re.search(r"<\w", patches.group(1)):
+        return False, f"the _link of {prj}/{pkg} applies patches"
     tprj, tpkg = target.get("project") or "", target.get("package") or ""
-    what = f"cannot read {tprj}/{tpkg}, the target of the branch {prj}/{pkg}"
+    what = f"cannot read {tprj}/{tpkg}, the target of the link {prj}/{pkg}"
     pin = re.search(r'\brev="([^"]+)"', tag.group(0))
     if pin:
         args = ["remote", "list-files", tprj, tpkg, "--rev", pin.group(1)]
         ok, tfiles = geectl_read(args, ctx)
         if not ok:
             return False, tfiles
+    if not branch:
+        if tfiles is None:
+            return False, what
+        merged = {f.get("name"): f for f in tfiles.get("files") or []}
+        merged.update((f.get("name"), f) for f in entries)
+        merged.pop("_link", None)
+        return True, [merged[n] for n in sorted(merged, key=str)]
     args = ["remote", "list-files", tprj, tpkg, "--rev", base.group(1)]
     ok, bfiles = geectl_read(args, ctx)
     if not ok:
@@ -2684,8 +2697,8 @@ def geectl_branch_merge(prj, pkg, target, entries, tfiles, ctx):
 def geectl_listing_xml(prj, pkg, ctx, expand=False):
     """(True, text) for the source listing document of prj/pkg, (True, None)
     for a 404, (False, why) for a failed lookup: remote list-files, with the
-    link target merged as <linkinfo> and, when expand, the link target's
-    files as the entries (a branch link's: geectl_branch_merge()). The
+    link target merged as <linkinfo> and, when expand, the link's expanded
+    files as the entries (geectl_branch_merge()). The
     directory's srcmd5 is the first entry of the package log of the project
     whose files are listed, best-effort: when the log cannot be read the
     listing carries no srcmd5, and a rule that needs one refuses."""
@@ -2717,10 +2730,7 @@ def geectl_listing_xml(prj, pkg, ctx, expand=False):
         ok, merged = geectl_branch_merge(prj, pkg, target, entries, tfiles, ctx)
         if not ok:
             return False, merged
-        if merged is not None:
-            entries = merged
-        elif tfiles is not None:
-            entries = tfiles.get("files") or []
+        entries = merged
         if tfiles is not None:
             log_prj, log_pkg = (
                 target.get("project") or prj,

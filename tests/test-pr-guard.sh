@@ -2163,6 +2163,20 @@ done
 rm -f "$BL/api/$(blk remote list-files devel:tools brlink --rev "$BLB")"
 ask_ rfile-branch-link gate-stamp "cannot read the files of $BLP/brlink" \
   -u PR_GUARD_META_DIR BL_API="$BL/api" PATH="$BL/bin:$PATH"
+# A plain link (no <patches>) expands to the target's files with the link's own
+# on top; a link with other patches expands to what the guard cannot compute.
+blcat() { python3 -c 'import json, sys; json.dump({"content": sys.argv[2]}, open(sys.argv[1], "w"))' \
+  "$BL/api/$(blk remote cat "$BLP" brlink _link)" "$1"; }
+blcat '<link project="devel:tools" package="brlink"/>'
+blf remote list-files devel:tools brlink -- "brlink-1.1.tar.gz=$m1" brlink.changes=55555555555555555555555555555555 brlink.spec=66666666666666666666666666666666
+blf remote list-files "$BLP" brlink -- _link=0 "brlink.changes=$m2" "brlink.spec=$m3"
+case_ rfile-branch-link 0 - - -u PR_GUARD_META_DIR BL_API="$BL/api" PATH="$BL/bin:$PATH"
+blf remote list-files devel:tools brlink -- "brlink-1.1.tar.gz=$m1" brlink.changes=55555555555555555555555555555555 old.patch=77777777777777777777777777777777
+ask_ rfile-branch-link gate-stamp "no GREEN gate.sh run with a recorded review PASS has these files" \
+  -u PR_GUARD_META_DIR BL_API="$BL/api" PATH="$BL/bin:$PATH"
+blcat '<link project="devel:tools" package="brlink"><patches><apply name="fix.diff"/></patches></link>'
+ask_ rfile-branch-link gate-stamp "cannot read the files of $BLP/brlink" \
+  -u PR_GUARD_META_DIR BL_API="$BL/api" PATH="$BL/bin:$PATH"
 # A new package: in neither the target nor Factory by their listings, and no open
 # request creates it. Factory's package-meta answers not_found for it, and a
 # package-meta read that fails leaves it to the listings.
