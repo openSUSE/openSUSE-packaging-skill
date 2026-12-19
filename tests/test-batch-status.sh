@@ -337,6 +337,19 @@ run open --workdir "$Q"
 grep -qE "^$C +g1 +ready-to-file +STALE - " "$out" \
   && pass "open: a blocker from an earlier phase is cleared and does not hide the item" || fail "sticky blocker: $(cat "$out")"
 
+# 25c. a filed item with a blocker is HELD: its request is filed, a later step is not.
+run event --workdir "$Q" --batch $C --item f1 --phase filed --event "forward refused" --blocker "Factory forward refused"
+run open --workdir "$Q"; rc=$?
+[ $rc -eq 0 ] && head -1 "$out" | grep -q '; 1 filed HELD$' && grep -qE "^$C +f1 +filed HELD " "$out" \
+  && ! grep -qE " (q1|w1) .*HELD" "$out" \
+  && pass "open: a filed item with a blocker is filed HELD" || fail "open held: rc=$rc $(cat "$out" "$err")"
+run open --workdir "$Q" --json
+python3 -I -c 'import json,sys; r={x["item"]: x["held"] for x in json.load(open(sys.argv[1]))}; sys.exit(0 if r["f1"] and not r["w1"] and not r["q1"] else 1)' "$out" \
+  && pass "open --json: held true only on the filed item with a blocker" || fail "open json held: $(cat "$out")"
+run event --workdir "$Q" --batch $C --item f1 --phase filed --event "forwarded" --no-blocker
+run open --workdir "$Q"
+! grep -q HELD "$out" && pass "--no-blocker clears HELD" || fail "held after --no-blocker: $(cat "$out")"
+
 # 26. open on a corrupt status file is exit 3, never a shorter list.
 printf '{' > "$O/status/update-20261209T09.json"
 run open --workdir "$O"; rc=$?

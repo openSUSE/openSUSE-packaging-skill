@@ -81,7 +81,7 @@ the moment its agent returns.
 | `reviewing` | a review the orchestrator started (`REVIEW-PENDING`, or the re-review after a fix) | `ready-to-file`, `fixing`, `blocked` |
 | `fixing` | a fix round after a BLOCK or a red gate | `reviewing`, `gating`, `blocked` |
 | `ready-to-file` | gate GREEN and review PASS recorded for the tree | `filed`, `waiting-user` |
-| `filed` | devel SR or PR filed | `forwarded`, `landed`, `fixing` (declined or superseded); stays here while it waits for a maintainer other than you |
+| `filed` | devel SR or PR filed | `forwarded`, `landed`, `fixing` (declined or superseded); stays here while it waits for a maintainer other than you; a step after the filing that did not happen (a refused Factory forward, a devel accept still to do) is recorded with `--blocker` (on the filing event itself, since a phase change clears an older one), so `open` shows it `filed HELD`, and `--no-blocker` clears it when the step lands |
 | `landed` | devel SR accepted by its maintainer, no Factory request yet and none yours to file | — |
 | `forwarded` | Factory SR filed (SKILL.md "End state") | — |
 | `blocked` | a stop the batch cannot fix: the review cap reached, a coordinated submission, a persistent guard refusal | — |
