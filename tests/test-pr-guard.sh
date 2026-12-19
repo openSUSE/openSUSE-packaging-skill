@@ -376,6 +376,12 @@ for pkg in g["maintainers"]:
     stub(f"/source/{GD}/{pkg}/_meta",
          f'<package name="{pkg}" project="{GD}"><scmsync>https://src.opensuse.org/{org}/{pkg}#factory</scmsync>{role}</package>')
     factory(pkg, GD)
+for pkg, rec in g["index"].items():  # git-backed: Factory's _meta names no devel project, its git index does
+    text = f'<package name="{pkg}" project="openSUSE:Factory"/>'
+    put(os.path.join(meta, pkg + ".xml"), text)
+    stub(f"/source/openSUSE:Factory/{pkg}/_meta", text)
+    stub(f"/devel/openSUSE:Factory/{pkg}", rec if isinstance(rec, str)
+         else json.dumps(dict(rec, package=pkg, project="openSUSE:Factory")))
 for p in g["prs"]:
     o, r, n = p.get("owner", O), p["repo"], p["number"]
     gstub(g["pr_path"].format(o=o, r=r, n=n), {"number": n, "state": "open", "user": {"login": p["author"]},
@@ -851,6 +857,15 @@ case_ own-merge-git-obs-config  2 merge-git-obs "a git-obs PR merge with --gitea
 case_ own-merge-geectl-instance 2 merge "--instance: an own merge runs under the default login and instance"
 case_ own-merge-git-obs-space   0 - ""
 case_ own-merge-git-obs-space-later 2 merge-git-obs "give --now and no other option"
+# A git-backed devel package: Factory's _meta names no devel project, its git index
+# (pkgs/_meta/devel_packages, read with geectl remote devel-project) does. The index
+# stands in for the _meta only: the organisation, maintainer and stamp checks follow.
+case_ own-merge-git             0 - ""
+case_ own-merge-gitoth          2 merge "incorg is not the organisation devel:inc syncs from"
+case_ own-merge-giterr          2 merge "cannot read Factory's devel_packages index for owngiterr"
+case_ own-merge-gitnone         2 merge "openSUSE:Factory names no devel project for owngitnone"
+case_ own-merge-gitpkg          2 merge "develops it as devel:incgit/owngit, not as owngitpkg"
+case_ own-merge-gitmeta         2 merge "it answers from obs-meta, not the index"
 
 echo "--- text a command only carries is not a command"
 case_ carried-echo-merge          0 - ""
@@ -1796,6 +1811,8 @@ case_ approve-two-ids           2 incoming-approve "it names no one literal OWNE
 case_ approve-pool              2 incoming-approve "approving pool/incgit#5: a pool PR is never an agent's to approve"
 case_ approve-not-devel-org     2 incoming-approve "approving other/incgit#5: other is not the organisation devel:incgit syncs from"
 case_ approve-own-pr            2 incoming-approve "approving incorg/incgit#6: it is your own PR"
+ask_ approve-git-index          incoming-approve "approving incorg/owngit#15 by contrib at 151515151515: review PASS"
+case_ approve-git-index-err     2 incoming-approve "approving incorg/owngiterr#16: cannot read Factory's devel_packages index for owngiterr"
 case_ approve-reviewer-role     2 incoming-approve "approving incorg/increv#7: a reviewer role is set (qa)"
 # A gitea stamp's file name: owner and repo lowercased, % as %25 and _ as %5F.
 ask_ approve-underscore-name    incoming-approve "approving incorg/inc_under#11 by contrib at 111111111111: review PASS"

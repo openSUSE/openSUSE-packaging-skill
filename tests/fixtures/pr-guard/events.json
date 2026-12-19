@@ -9852,6 +9852,62 @@
     },
     "cwd": "@OWN@/ok"
   },
+  "own-merge-git": {
+    "tool_name": "Bash",
+    "tool_input": {
+      "command": "geectl pull-request merge gitea:incorg/owngit#41 --no-forward --live"
+    },
+    "cwd": "@OWN@/git"
+  },
+  "own-merge-gitoth": {
+    "tool_name": "Bash",
+    "tool_input": {
+      "command": "geectl pull-request merge gitea:incorg/owngitoth#42 --no-forward --live"
+    },
+    "cwd": "@OWN@/gitoth"
+  },
+  "own-merge-giterr": {
+    "tool_name": "Bash",
+    "tool_input": {
+      "command": "geectl pull-request merge gitea:incorg/owngiterr#43 --no-forward --live"
+    },
+    "cwd": "@OWN@/giterr"
+  },
+  "own-merge-gitnone": {
+    "tool_name": "Bash",
+    "tool_input": {
+      "command": "geectl pull-request merge gitea:incorg/owngitnone#44 --no-forward --live"
+    },
+    "cwd": "@OWN@/gitnone"
+  },
+  "own-merge-gitpkg": {
+    "tool_name": "Bash",
+    "tool_input": {
+      "command": "geectl pull-request merge gitea:incorg/owngitpkg#45 --no-forward --live"
+    },
+    "cwd": "@OWN@/gitpkg"
+  },
+  "own-merge-gitmeta": {
+    "tool_name": "Bash",
+    "tool_input": {
+      "command": "geectl pull-request merge gitea:incorg/owngitmeta#46 --no-forward --live"
+    },
+    "cwd": "@OWN@/gitmeta"
+  },
+  "approve-git-index": {
+    "tool_name": "Bash",
+    "tool_input": {
+      "command": "git-obs pr review approve --commit 1515151515151515151515151515151515151515 incorg/owngit#15"
+    },
+    "cwd": "@PLAIN@"
+  },
+  "approve-git-index-err": {
+    "tool_name": "Bash",
+    "tool_input": {
+      "command": "git-obs pr review approve --commit 1616161616161616161616161616161616161616 incorg/owngiterr#16"
+    },
+    "cwd": "@PLAIN@"
+  },
   "own-merge-git-obs-space-later": {
     "tool_name": "Bash",
     "tool_input": {

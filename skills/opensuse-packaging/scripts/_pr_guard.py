@@ -2893,6 +2893,21 @@ def obs_batch(paths, ctx):
                 else (True, None)
             )
             return
+        m = re.fullmatch(r"/devel/openSUSE:Factory/([^/?]+)", p)
+        if m:  # Factory's devel project of a package, its git index included
+            ok, data = geectl_read(
+                ["remote", "devel-project", m.group(1)]
+                + ["--target-project", "openSUSE:Factory"],
+                ctx,
+            )
+            ctx.devel["get", p] = (
+                (True, json.dumps(data))
+                if ok and data is not None
+                else (True, None)
+                if ok
+                else (False, data)
+            )
+            return
         m = re.fullmatch(r"/source/([^/]+)/([^/?]+)/_meta", p)
         if m:
             ok, data = geectl_read(
@@ -4180,6 +4195,10 @@ def git_obs_approve(rest, ctx, cwd):
     if field(pr, "head", "sha") != shas[0]:
         refuse(f"its head is not {shas[0][:12]} any more")
     devel = factory_devel(repo, ctx)
+    if not devel and ctx.devel.get(("infactory", repo)):
+        devel, why = factory_git_devel(repo, ctx)
+        if devel is None:
+            refuse(why)
     ok, text = obs_get(f"/source/{devel}/_meta", ctx) if devel else (True, None)
     pmeta = xml_root(text) if ok and text else None
     git = project_git(pmeta, text) if pmeta is not None else None
@@ -4267,7 +4286,8 @@ def own_merge(rule, tool, item, ctx, cwd):
     under rule unless every check holds: the agent's own command; a PR this
     account opened, open, onto its repository's default branch; the
     repository of the organisation Factory's devel project of the package
-    syncs from (never pool); a package maintains() and eligible() pass (no
+    syncs from (never pool), the project its _meta names or, for a git-backed
+    one, its git index (factory_git_devel()); a package maintains() and eligible() pass (no
     reviewer role); no review requested or changes asked, and the approvals
     the base branch's protection requires given; run in a clone at the PR
     head whose tree gate.sh stamped GREEN with the change review's PASS and
@@ -4311,12 +4331,21 @@ def own_merge(rule, tool, item, ctx, cwd):
         refuse("its base branch is unknown")
     if base != field(pr, "base", "repo", "default_branch"):
         refuse(f"it targets {base}, not the default branch of {full}")
+    obs_batch(  # together: each read may take seconds
+        [f"/source/openSUSE:Factory/{repo}/_meta", f"/devel/openSUSE:Factory/{repo}"],
+        ctx,
+    )
     try:
         devel = factory_devel(repo, ctx)
     except Blocked:
         refuse(f"cannot read openSUSE:Factory/{repo}/_meta")
+    if not devel and ctx.devel.get(("infactory", repo)):
+        devel, why = factory_git_devel(repo, ctx)
+        if devel is None:
+            refuse(why)
     if not devel or PRODUCT.search(devel):
         refuse(f"openSUSE:Factory names no devel project for {repo}")
+    obs_batch([f"/source/{devel}/_meta", f"/source/{devel}/{repo}/_meta"], ctx)
     ok, text = obs_get(f"/source/{devel}/_meta", ctx)
     pmeta = xml_root(text) if ok and text else None
     org = project_git(pmeta, text) if pmeta is not None else None
@@ -5869,6 +5898,48 @@ def factory_devel(pkg, ctx):
             ctx.devel["develpkg", pkg] = el.get("package") or pkg
     ctx.devel[pkg] = devel
     return devel
+
+
+OBS_PROJECT = re.compile(
+    r"[A-Za-z0-9][A-Za-z0-9_.+-]*(?::[A-Za-z0-9][A-Za-z0-9_.+-]*)*"
+)
+
+
+def factory_git_devel(pkg, ctx):
+    """(devel project, "") by Factory's git index for a package Factory has
+    whose _meta names none: a git-backed devel package leaves that field
+    empty, and pkgs/_meta/devel_packages of openSUSE/Factory on
+    src.opensuse.org is its only record (geectl remote devel-project reads
+    it, as devel-of.sh does). ("", "") when the index names none either;
+    (None, why) for a failed or slow read, an answer of another shape, one
+    that is not the index's, or a devel package of another name."""
+    what = f"Factory's devel_packages index for {pkg}"
+    ok, text = obs_get(f"/devel/openSUSE:Factory/{pkg}", ctx)
+    if not ok or not text:
+        return None, f"cannot read {what}" + (f" ({text})" if text else "")
+    try:
+        rec = json.loads(text)
+    except ValueError:
+        rec = None
+    if (
+        not isinstance(rec, dict)
+        or "source" not in rec
+        or rec.get("package") != pkg
+        or rec.get("project") != "openSUSE:Factory"
+    ):
+        return None, f"cannot read {what} (the answer is not of this package)"
+    devel, dpkg, source = (
+        rec.get(k) for k in ("devel_project", "devel_package", "source")
+    )
+    if source is None and devel is None:
+        return "", ""
+    if source != "devel-packages":  # the _meta named none, so only the index may
+        return None, f"cannot read {what} (it answers from {source}, not the index)"
+    if not isinstance(devel, str) or not OBS_PROJECT.fullmatch(devel):
+        return None, f"cannot read {what} (it names no project)"
+    if dpkg != pkg:
+        return None, f"{what} develops it as {devel}/{dpkg}, not as {pkg}"
+    return devel, ""
 
 
 def source_listing(prj, pkg, ctx):
