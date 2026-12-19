@@ -163,6 +163,9 @@ age gdal 120
 "$BS" event --workdir "$WD" --batch b1 --item foo --phase ready-to-file --no-agent --blocker "OBS reads time out" --event "filing refused" > /dev/null || fail "event foo blocked"
 age foo 120; reset; kids; check
 ! grep -q 'b1/foo' "$out" && grep -q 'b1/gdal' "$out" && pass "an item with a recorded blocker and no agent is not stalled" || fail "blocker: $(cat "$out")"
+"$BS" event --workdir "$WD" --batch b1 --item foo --phase updating --event "blocker kept" > /dev/null || fail "event foo updating"
+age foo 120; reset; kids; check
+grep -q 'b1/foo' "$out" && pass "a kept blocker does not hide an idle updating item" || fail "updating blocker: $(cat "$out")"
 "$BS" event --workdir "$WD" --batch b1 --item foo --phase updating --agent update-build --no-blocker --event "retry" > /dev/null || fail "event foo unblocked"
 age foo 120
 # A timer automation on the same session: the check's line says so.
