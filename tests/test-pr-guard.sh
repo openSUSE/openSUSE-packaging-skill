@@ -2111,7 +2111,7 @@ grep -qF "ASK [accept-forward] accepting request 1390004" <<<"$out" && ! grep -q
 # One batch's reads run in parallel: four 2 s reads fit a 5 s budget.
 mkdir -p "$work/par/bin"
 # shellcheck disable=SC2016  # the fake geectl's own words, expanded when it runs
-printf '%s\n' '#!/bin/bash' 'sleep 2' 'printf "{\"name\": \"%s\", \"project\": \"%s\"}" "$5" "$4"' > "$work/par/bin/geectl"
+printf '%s\n' '#!/bin/bash' 'sleep 2' 'printf "{\"name\": \"%s\", \"project\": \"%s\"}" "$6" "$5"' > "$work/par/bin/geectl"
 chmod +x "$work/par/bin/geectl"
 out="$(env -u PR_GUARD_META_DIR PATH="$work/par/bin:$PATH" python3 -c 'import sys, time
 sys.path.insert(0, sys.argv[1])
@@ -2122,7 +2122,8 @@ paths = [f"/source/devel:tools/p{i}/_meta" for i in range(4)]
 t0 = time.monotonic()
 g.obs_batch(paths, ctx)
 took = time.monotonic() - t0
-print("ok" if all(ctx.devel["get", p][0] and ctx.devel["get", p][1] for p in paths) and took < 4.5 else f"bad {took:.1f} {[ctx.devel["get", p] for p in paths]}")' "${GUARD%/*}" 2>&1)"
+got = [ctx.devel["get", p] for p in paths]
+print("ok" if all(ok and text for ok, text in got) and took < 4.5 else f"bad {took:.1f} {got}")' "${GUARD%/*}" 2>&1)"
 [ "$out" = ok ] && pass "a batch of OBS reads runs in parallel within the budget" \
   || fail "batch reads not parallel: $out"
 # A home branch's expanded files, read through geectl (no PR_GUARD_META_DIR): the
@@ -2276,6 +2277,9 @@ case_ rfile-new-package 2 request-target-unknown "$NPD's package list" "${npenv[
 # A target package whose _meta reads needs no listing: the (slow) list is not read.
 printf '{"name": "npkg", "project": "%s"}' "$NPD" > "$BL/api/$(blk remote package-meta "$NPD" npkg)"
 case_ rfile-new-package 0 - - "${npenv[@]}"
+# A _meta a project link answers from another project is not dst's: the listing decides.
+printf '{"name": "npkg", "project": "devel:other"}' > "$BL/api/$(blk remote package-meta "$NPD" npkg)"
+case_ rfile-new-package 2 request-target-unknown "$NPD's package list" "${npenv[@]}"
 rm "$BL/api/$(blk remote package-meta "$NPD" npkg)"
 npl "$NPD" '["other"]'
 case_ rfile-new-package 0 - - "${npenv[@]}"
