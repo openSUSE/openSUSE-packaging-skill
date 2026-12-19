@@ -2468,9 +2468,13 @@ def target_rules(sub, dsts, pkgs, ctx, cwd, srcs=()):
                     raise
                 devel = ""
             if not devel:  # a package dst does not hold yet must be a new one
-                # a found _meta settles it without the whole (slow) listing
+                # dst's own _meta settles it without the whole (slow) listing;
+                # one a project link answers from elsewhere does not
                 ok, meta = obs_get(f"/source/{dst}/{pkg}/_meta", ctx)
-                held = ok and meta is not None
+                m = xml_root(meta) if ok and meta else None
+                held = (
+                    m is not None and m.get("project") == dst and m.get("name") == pkg
+                )
                 if not held:
                     ok, text = obs_get(f"/source/{dst}", ctx)
                     root = xml_root(text) if ok and text else None
