@@ -320,6 +320,13 @@ json.dump(d, open(sys.argv[1], "w"))' "$FC"
 run open --workdir "$Q"
 ! grep -qE "^$C +r1 .*STALE" "$out" && grep -qE "^$C +q1 +queued +STALE - " "$out" \
   && pass "open: an idle item with a recorded blocker is not STALE" || fail "blocker stale: $(cat "$out")"
+run event --workdir "$Q" --batch $C --item g1 --phase gating --blocker "old blocker" --event "x"
+python3 -I -c 'import json,sys; d=json.load(open(sys.argv[1]))
+for i in d["items"]:
+    if i["id"] == "g1": i["event_time"] = "2020-01-01T00:00:00Z"
+json.dump(d, open(sys.argv[1], "w"))' "$FC"
+run open --workdir "$Q"
+grep -qE "^$C +g1 +gating +STALE - " "$out" && pass "open: a blocker on an idle item outside ready-to-file does not hide it" || fail "gating blocker: $(cat "$out")"
 
 # 26. open on a corrupt status file is exit 3, never a shorter list.
 printf '{' > "$O/status/update-20261209T09.json"

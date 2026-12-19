@@ -47,7 +47,8 @@ sub-agent went idle after the session did and none of its own sub-agents
 item of `batch-status.py open --workdir DIR` (default: the session's
 directory plus /reports) has had no event for --stale minutes (45) and no
 running sub-agent's title names its package as a whole word (waiting-user and
-filed items aside, and one with a recorded blocker and no agent); in drain mode while fewer than --slots (4) sub-agents
+filed items aside, and a ready-to-file one with a recorded blocker and no
+agent); in drain mode while fewer than --slots (4) sub-agents
 run, the board's queued items with no agent and what a --queue source lists
 that was not offered before (declines: the declined requests and closed
 PRs of sr-status.py's brief list, whose first read only records what is
@@ -585,7 +586,7 @@ def board_reasons(rows, titles, now, c):
         if phase == "queued" and not r.get("agent"):
             queued.append(one_line(item))
             continue
-        if r.get("blocker") and not r.get("agent"):
+        if phase == "ready-to-file" and r.get("blocker") and not r.get("agent"):
             continue  # a recorded blocker: the quiet prompt brings it back
         age = event_age(r, now)
         if age is not None and age < c.stale * 60:
