@@ -32,6 +32,12 @@
     {"name": "nobuild", "repo": "ownmrg", "number": 36, "stamp": "nobuild", "content": "Name: ownmrg\nVersion: 4\n"},
     {"name": "paged", "repo": "ownmrg", "number": 37, "stamp": "pass",
      "reviews": [{"user": {"login": "maint2"}, "state": "COMMENT", "official": true, "stale": false, "dismissed": false}],
-     "reviews2": [{"user": {"login": "maint3"}, "state": "REQUEST_CHANGES", "official": true, "stale": false, "dismissed": false}]}
+     "reviews2": [{"user": {"login": "maint3"}, "state": "REQUEST_CHANGES", "official": true, "stale": false, "dismissed": false}]},
+    {"name": "git", "repo": "owngit", "number": 41, "stamp": "pass"},
+    {"name": "gitoth", "repo": "owngitoth", "number": 42, "stamp": "pass"},
+    {"name": "giterr", "repo": "owngiterr", "number": 43, "stamp": "pass"},
+    {"name": "gitnone", "repo": "owngitnone", "number": 44, "stamp": "pass"},
+    {"name": "gitpkg", "repo": "owngitpkg", "number": 45, "stamp": "pass"},
+    {"name": "gitmeta", "repo": "owngitmeta", "number": 46, "stamp": "pass"}
   ]
 }
