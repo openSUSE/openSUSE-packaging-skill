@@ -774,7 +774,10 @@ def review(path, d, fpath):
 
 def show(path, d):
     # read-only: what the stamp holds, against the checkout's tree now
+    os.environ["GIT_OPTIONAL_LOCKS"] = "0"  # git status may refresh the index
     fm = files(d)
+    if fm is None and SCM_WHY:
+        print(SCM_WHY[-1])
     t = key(fm) if fm is not None and present(fm) else ""
     st = load(path)
     if not st:

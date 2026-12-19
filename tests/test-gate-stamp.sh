@@ -191,6 +191,10 @@ cp "$work/t-st/foo.spec" "$work/t-st.spec.bak"; echo "# edit" >> "$work/t-st/foo
   && pass "--show after an edit: rc 3, the tree differs, the stamp unchanged" \
   || { fail "--show edited tree: rc=$rc"; printf '%s\n' "$out" | sed 's/^/    /'; }
 mv "$work/t-st.spec.bak" "$work/t-st/foo.spec"
+# the restored file's stat is new, so a plain git status would rewrite the index
+idx=$(sha256sum "$work/t-st/.git/index"); shw
+[ "$rc" = 0 ] && [ "$(sha256sum "$work/t-st/.git/index")" = "$idx" ] \
+  && pass "--show leaves git's index as it was" || fail "--show index: rc=$rc, index rewritten"
 shw --full
 [ "$rc" = 2 ] && grep -qF -- "--show prints the recorded stamp and runs no gate" <<<"$out" \
   && pass "--show with a gate option: usage error" || { fail "--show --full: rc=$rc"; printf '%s\n' "$out" | sed 's/^/    /'; }
