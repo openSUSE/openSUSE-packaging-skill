@@ -38,7 +38,10 @@ list. Both mark an item STALE when it has had no event for --stale-hours
 (default 6) and either names an agent, which alone does not prove the agent
 returned, or names none in a phase that needs one (queued, updating, gating,
 reviewing, fixing, ready-to-file; a ready-to-file one with a recorded
-blocker waits on that): nobody is moving it.
+blocker waits on that): nobody is moving it. open marks a filed item that
+carries a blocker HELD ("held": true): its request is filed, but a step
+after it, such as the Factory forward, is not. A phase change clears a
+blocker unless the event records one again.
 A new item is checked against the other batches under the work directory's
 status/.new.lock, so two batches cannot start the same item at once.
 
@@ -499,6 +502,7 @@ def cmd_open(a):
                     "phase": i["phase"],
                     "agent": i.get("agent"),
                     "stale": stale(i, a.stale_hours),
+                    "held": i["phase"] == "filed" and bool(i.get("blocker")),
                     "event": i.get("event"),
                     "event_time": i.get("event_time"),
                     "next": i.get("next"),
@@ -512,9 +516,11 @@ def cmd_open(a):
         return
     n_b = len({r["batch"] for r in rows})
     n_s = sum(r["stale"] for r in rows)
+    n_h = sum(r["held"] for r in rows)
     print(
         f"OPEN {len(rows)} item{'s' if len(rows) != 1 else ''} in {n_b} "
         f"batch{'es' if n_b != 1 else ''}; {n_s} STALE"
+        + (f"; {n_h} filed HELD" if n_h else "")
     )
     cols = (("BATCH", 24), ("ITEM", 28), ("PHASE", 13), ("AGENT", 24))
     cols += (("LAST EVENT", 20), ("BLOCKER / ASK", 60))
@@ -522,7 +528,8 @@ def cmd_open(a):
     for r in rows:
         agent = f"STALE {safe(r['agent']) or '-'}" if r["stale"] else r["agent"]
         why = f"{r['decision']}: {safe(r['ask'])}" if r["decision"] else r["blocker"]
-        row = (r["batch"], r["item"], r["phase"], agent, r["event_time"], why)
+        phase = "filed HELD" if r["held"] else r["phase"]
+        row = (r["batch"], r["item"], phase, agent, r["event_time"], why)
         print(" ".join(f"{cell(v, w):<{w}}" for v, (_, w) in zip(row, cols)).rstrip())
 
 
