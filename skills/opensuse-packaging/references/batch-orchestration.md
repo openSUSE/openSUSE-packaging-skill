@@ -141,8 +141,8 @@ puts reports) it keeps, per batch:
   document. The batch's final report is that table plus the ids.
 - **`STALE`** in `show` or `open`: an item has had no event for `--stale-hours`
   (default 6) and either claims an agent or claims none in a phase that needs one
-  (`queued` to `ready-to-file`; not `filed` or `waiting-user`, nor an idle item with a
-  recorded `--blocker`: no "re-checked, unchanged" events). A claimed agent's staleness
+  (`queued` to `ready-to-file`; not `filed` or `waiting-user`, nor an idle `ready-to-file`
+  item with a recorded `--blocker`: no "re-checked, unchanged" events). A claimed agent's staleness
   alone is not proof it returned: check on it, and re-dispatch only once it is confirmed
   gone. An idle `STALE` item is started, closed as superseded, or blocked (the sweep,
   "Each scheduled run").
