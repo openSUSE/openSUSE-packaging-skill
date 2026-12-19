@@ -68,6 +68,26 @@ at once.
   commit is a blocker: record it with `--blocker`, report it, and let the next run's sweep
   re-run the gate.
 
+## Watching without a loop
+
+The heartbeat is the batch's only clock. An agent never creates an automation, a
+self-wakeup or a retry loop to watch one item, and never polls in a `sleep` loop: each
+pass re-reads its whole context, and a schedule per item outlives the item. What waits
+gets a `--blocker` naming what it waits for, and the next heartbeat looks once:
+
+- **a request or PR**: `sr-status.py ID …` for the items' ids, or `watch-submissions.sh`,
+  which prints only what changed;
+- **a Leap pool PR**: `leap-status.sh <pkg>` once per package; a verdict that did not change
+  is not recorded again;
+- **an OBS build**: "Build watches in `gating`" above (one bounded `geectl build verdict`,
+  then `gate.sh --obs-build`); a local build: `build-wait.sh`;
+- **a Tumbleweed publish** after a Factory accept: there is no published-version read yet,
+  and the `openSUSE:Tumbleweed` project builds only its build-environment packages, so its
+  build results answer 404 for any other: never poll them; keep the blocker and look at the next heartbeat;
+- **a refusal of a transient lookup** (a guard or tool that ran past its time on a slow
+  OBS read): record it as the blocker and retry once at the next heartbeat; never debug
+  the guard, read its source or print the environment to find out why.
+
 ## Item state machine
 
 Each item (one package, or one contributor request) is its own state machine and moves
