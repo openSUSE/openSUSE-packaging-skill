@@ -481,6 +481,28 @@ holds the server password in its environment, as the server process does, which 
 agent's user can read already ("Limits"). Nothing inside notices that the container is
 down: watch the unit on the host.
 
+## Pruning the memory graph
+
+The agent searches its whole memory graph for each package, and a search answers with
+every matching entity: a graph that keeps every closed batch, and every project a host
+graph seeded it with (`install --memory`), costs tokens on each search and grows to
+megabytes in weeks. `memory-prune` in the image drops the entities of batches older than
+`--batches-before` (default 14 days ago), with `--keep-prefix` also those whose name's
+first part is not kept, and every relation naming a dropped one. Look first, then
+write, while the instance is idle (the memory server rewrites the whole file on each
+change):
+
+```
+podman exec <container> memory-prune --prefixes
+podman exec <container> memory-prune --keep-prefix obs --keep-prefix global [--keep-prefix <prefix> ...]
+podman exec <container> memory-prune --keep-prefix obs --keep-prefix global [...] --write
+```
+
+Without `--write` it only prints what it would drop. `--write` copies the graph to
+`memory.jsonl.bak-<UTC time>` beside it first; a line that is not an entity or relation
+stops it before anything is written. A package's memory may sit under its devel
+project's name (`<devel project>/<package>`): keep those prefixes too.
+
 ## Upgrading from the osc image
 
 The image no longer holds osc or git-obs, and geectl now has a src.opensuse.org login

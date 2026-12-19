@@ -1,0 +1,174 @@
+#!/usr/bin/python3 -I
+"""memory-prune — shrink the agent's memory graph: drop the entities of closed
+batches and of other projects, and every relation that names a dropped one.
+
+  memory-prune [FILE] [--batches-before YYYY-MM-DD] [--keep-prefix P ...] [--write]
+  memory-prune [FILE] --prefixes
+
+FILE defaults to $MEMORY_FILE_PATH (the memory server's file). An entity is a
+batch when a part of its name ("/"-separated) starts with batch-, update- or
+sweep- followed by a date (batch-2026-11-12, update-2026-12-15T09); it is
+dropped when that date is before --batches-before (default: 14 days ago). With
+--keep-prefix, an entity whose name has a "/" and a first part not listed is
+dropped too (the projects a host graph seeded the volume with); a name with
+no "/" is kept. A package's memory may sit under its devel project's name
+(science:machinelearning/<pkg>): --prefixes prints every first part with its
+entity count, to choose what to keep before naming any. Without --write it prints what it would drop and changes
+nothing. With --write it first copies FILE to FILE.bak-<UTC time> beside it,
+then writes the pruned graph to a temporary file there and renames it over
+FILE. The memory server rewrites the whole file on each change, so run it
+while no session writes memory (the instance idle), and restart nothing.
+
+A line that is not a JSON entity or relation stops it before anything is
+written: a graph it cannot read is never pruned.
+
+Exit: 0 done (or nothing to drop) · 1 FILE unreadable or not a memory graph,
+or the write failed (FILE as it was) · 2 usage
+"""
+
+import argparse
+import datetime
+import json
+import os
+import re
+import shutil
+import sys
+import tempfile
+
+BATCH = re.compile(r"^(?:batch|update|sweep)-(?:find-)?(\d{4}-\d{2}-\d{2})")
+
+
+def batch_date(name):
+    for part in name.split("/"):
+        m = BATCH.match(part)
+        if m:
+            try:
+                return datetime.date.fromisoformat(m.group(1))
+            except ValueError:
+                return None
+    return None
+
+
+def day(value):
+    try:
+        return datetime.date.fromisoformat(value)
+    except ValueError:
+        raise argparse.ArgumentTypeError(f"not a YYYY-MM-DD date: {value!r}") from None
+
+
+def main():
+    ap = argparse.ArgumentParser(
+        prog="memory-prune",
+        description=__doc__,
+        formatter_class=argparse.RawDescriptionHelpFormatter,
+        allow_abbrev=False,
+    )
+    ap.add_argument("file", nargs="?", default=os.environ.get("MEMORY_FILE_PATH"))
+    ap.add_argument("--batches-before", type=day)
+    ap.add_argument("--keep-prefix", action="append", default=[])
+    ap.add_argument("--write", action="store_true")
+    ap.add_argument("--prefixes", action="store_true")
+    a = ap.parse_args()
+    if not a.file:
+        ap.error("no FILE and no MEMORY_FILE_PATH")
+    cutoff = a.batches_before or (
+        datetime.datetime.now(datetime.UTC).date() - datetime.timedelta(days=14)
+    )
+    try:
+        with open(a.file, encoding="utf-8") as f:
+            lines = [ln for ln in f.read().splitlines() if ln.strip()]
+    except OSError as e:
+        print(f"memory-prune: {a.file}: {e}", file=sys.stderr)
+        return 1
+    records = []
+    for n, ln in enumerate(lines, 1):
+        try:
+            r = json.loads(ln)
+        except ValueError:
+            r = None
+        ok = isinstance(r, dict) and (
+            (r.get("type") == "entity" and isinstance(r.get("name"), str))
+            or (
+                r.get("type") == "relation"
+                and isinstance(r.get("from"), str)
+                and isinstance(r.get("to"), str)
+            )
+        )
+        if not ok:
+            print(
+                f"memory-prune: {a.file}:{n}: not an entity or relation; nothing written",
+                file=sys.stderr,
+            )
+            return 1
+        records.append((r, ln))
+    if a.prefixes:
+        counts = {}
+        for r, _ in records:
+            if r["type"] == "entity":
+                p = r["name"].split("/", 1)[0] if "/" in r["name"] else "(no prefix)"
+                counts[p] = counts.get(p, 0) + 1
+        for p, c in sorted(counts.items(), key=lambda x: (-x[1], x[0])):
+            print(f"{c:6} {p}")
+        return 0
+    keep = set(a.keep_prefix)
+    dropped, why = set(), {"batch": 0, "prefix": 0}
+    for r, _ in records:
+        if r["type"] != "entity":
+            continue
+        name = r["name"]
+        d = batch_date(name)
+        if d is not None and d < cutoff:
+            dropped.add(name)
+            why["batch"] += 1
+        elif keep and "/" in name and name.split("/", 1)[0] not in keep:
+            dropped.add(name)
+            why["prefix"] += 1
+    out = [
+        ln
+        for r, ln in records
+        if not (
+            (r["type"] == "entity" and r["name"] in dropped)
+            or (
+                r["type"] == "relation" and (r["from"] in dropped or r["to"] in dropped)
+            )
+        )
+    ]
+    before = sum(len(ln) + 1 for _, ln in records)
+    after = sum(len(ln) + 1 for ln in out)
+    ents = sum(r["type"] == "entity" for r, _ in records)
+    rels = len(records) - ents
+    kept_rels = sum(1 for ln in out if json.loads(ln)["type"] == "relation")
+    print(
+        f"{'pruning' if a.write else 'would prune'} {a.file}: "
+        f"{len(dropped)} of {ents} entities ({why['batch']} batches before {cutoff}, "
+        f"{why['prefix']} other prefixes), {rels - kept_rels} of {rels} relations; "
+        f"{before} -> {after} bytes"
+    )
+    if not a.write or not dropped:
+        return 0
+    stamp = datetime.datetime.now(datetime.UTC).strftime("%Y%m%dT%H%M%SZ")
+    directory = os.path.dirname(os.path.abspath(a.file))
+    tmp, bak = None, f"{a.file}.bak-{stamp}"
+    try:
+        try:
+            shutil.copy2(a.file, bak)
+        except OSError:
+            if os.path.exists(bak):
+                os.unlink(bak)
+            raise
+        fd, tmp = tempfile.mkstemp(dir=directory, prefix=".memory-prune-")
+        with os.fdopen(fd, "w", encoding="utf-8") as f:
+            f.write("\n".join(out) + ("\n" if out else ""))
+        shutil.copymode(a.file, tmp)
+        os.replace(tmp, a.file)
+    except OSError as e:
+        if tmp and os.path.exists(tmp):
+            os.unlink(tmp)
+        print(f"memory-prune: write failed ({e}); {a.file} as it was", file=sys.stderr)
+        return 1
+    print(f"written; backup: {bak}")
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())
