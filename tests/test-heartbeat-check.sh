@@ -245,6 +245,13 @@ check --workdir "$W/emptyboard" --queue declines --queue-every 0; rc=$?
 # quiet
 reset; session 20000; check --workdir "$W/emptyboard"
 posted && grep -q 'no turn for 33[0-9] minutes' <<<"$(prompt)" && pass "a long silence wakes it anyway" || fail "quiet: $(cat "$out")"
+# low free space: a floor above any disk wakes it; host side only the work directory counts; 0 turns it off
+reset; check --workdir "$W/emptyboard" --min-free 999999
+p=$(prompt 2>/dev/null)
+posted && grep -q "GiB free on $W/emptyboard (floor 999999 GiB)" <<<"$p" && ! grep -q 'GiB free on /var/tmp (' <<<"$p" \
+  && pass "a disk below --min-free wakes it to clean up" || fail "low disk: $(cat "$out")"
+reset; check --workdir "$W/emptyboard" --min-free 0
+! posted && grep -q 'nothing to do' "$out" && pass "--min-free 0 never wakes it for space" || fail "min-free 0: $(cat "$out")"
 
 # state: unwritable means nothing sent; a dry run keeps its own
 if [ "$(id -u)" != 0 ]; then
@@ -320,6 +327,12 @@ reset; active ses_main; rm -f "$STUB/calls"; "$HB" --local check --session ses_m
   && pass "--local calls opencode api directly" || fail "local: rc=$rc $(cat "$out")"
 reset; kids "ses_k1 60 update-build x"; rm -f "$STUB/calls"; "$HB" --local check --session ses_main --workdir "$W/emptyboard" > "$out" 2>&1; rc=$?
 [ "$rc" = 0 ] && posted && grep -q 'ses_k1' <<<"$(prompt)" && pass "--local prompts through opencode api, the restart mark read here" || fail "local prompt: rc=$rc $(cat "$out")"
+reset; rm -f "$STUB/calls"; "$HB" --local check --session ses_main --workdir "$W/emptyboard" --min-free 999999 > "$out" 2>&1
+if [ "$(stat -c %d "$W/emptyboard")" != "$(stat -c %d /var/tmp)" ]; then
+  grep -q 'GiB free on /var/tmp (floor 999999 GiB)' <<<"$(prompt)" && pass "--local also counts /var/tmp, the container's scratch" || fail "local disk: $(cat "$out")"
+else
+  grep -q "GiB free on $W/emptyboard" <<<"$(prompt)" && pass "--local: /var/tmp shares the work directory's file system, counted once" || fail "local disk: $(cat "$out")"
+fi
 
 # --config: the entries of this work directory
 reset; kids "ses_k1 60 update-build x"

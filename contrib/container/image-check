@@ -57,6 +57,7 @@ git --version
 git lfs version
 ssh -V
 jq --version
+/usr/bin/time true
 rpmcrab --version
 rpmdev-vercmp 1 2 || [ $? = 12 ]
 wget --version
