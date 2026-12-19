@@ -15,6 +15,7 @@ MAX_DEPTH = 4
 MAX_BYTES = 8 << 20
 EXPANDED = 64 << 10  # characters a variable's expansions may reach
 NET_BUDGET = 40  # seconds all of a call's open-PR lookups may take: the hook's is 60
+CONFIG_TIMEOUT = 10  # seconds geectl config show may take
 
 
 class Rx:
@@ -1143,8 +1144,10 @@ MESSAGES = {
     "request-target": "{0}: submit to the devel project Factory names for the package "
     "({s}/devel-packages.sh lists it beside each name), or to the project a link "
     "points at, never to the project a sweep went through.",
-    "request-target-unknown": "cannot read {0}, so it is refused. Retry, or name the "
-    "source and target literally: geectl request file --source-project SRC_PRJ "
+    "request-target-unknown": "cannot read {0}, so it is refused. A failed or slow "
+    "OBS read is transient, not a guard fault: record it as the blocker and retry "
+    "once at a later slot, without reading the guard or the environment. Or name "
+    "the source and target literally: geectl request file --source-project SRC_PRJ "
     "--source-package PKG --target-project DST_PRJ.",
     "sr-cleanup": "{0} leaves its branch behind once accepted. Drop --without-cleanup "
     "so OBS deletes it (and the subproject, if it was the last package there).",
@@ -2465,11 +2468,15 @@ def target_rules(sub, dsts, pkgs, ctx, cwd, srcs=()):
                     raise
                 devel = ""
             if not devel:  # a package dst does not hold yet must be a new one
-                ok, text = obs_get(f"/source/{dst}", ctx)
-                root = xml_root(text) if ok and text else None
-                if root is None:
-                    block("request-target-unknown", f"{dst}'s package list")
-                held = pkg in {e.get("name") for e in root.findall("entry")}
+                # a found _meta settles it without the whole (slow) listing
+                ok, meta = obs_get(f"/source/{dst}/{pkg}/_meta", ctx)
+                held = ok and meta is not None
+                if not held:
+                    ok, text = obs_get(f"/source/{dst}", ctx)
+                    root = xml_root(text) if ok and text else None
+                    if root is None:
+                        block("request-target-unknown", f"{dst}'s package list")
+                    held = pkg in {e.get("name") for e in root.findall("entry")}
                 if not held and not new_package(dst, pkg, ctx, srcs):
                     if ctx.devel.get(("infactory", pkg)):
                         block(
@@ -2862,7 +2869,8 @@ def obs_batch(paths, ctx):
     if not todo:
         return
     stub = os.environ.get("PR_GUARD_META_DIR")
-    for p in todo:
+
+    def fetch(p):
         if stub:
             f = os.path.join(stub, "api", p.translate(str.maketrans("/?&=", "____")))
             text = open(f, encoding="utf-8").read() if os.path.exists(f) else ""
@@ -2873,7 +2881,7 @@ def obs_batch(paths, ctx):
                 if text
                 else (True, None)
             )
-            continue
+            return
         m = re.fullmatch(r"/source/([^/]+)/([^/?]+)/_meta", p)
         if m:
             ok, data = geectl_read(
@@ -2886,7 +2894,7 @@ def obs_batch(paths, ctx):
                 if ok
                 else (False, data)
             )
-            continue
+            return
         m = re.fullmatch(r"/source/([^/]+)/_meta", p)
         if m:
             ok, data = geectl_read(["remote", "project-meta", m.group(1)], ctx)
@@ -2897,7 +2905,7 @@ def obs_batch(paths, ctx):
                 if ok
                 else (False, data)
             )
-            continue
+            return
         m = re.fullmatch(r"/source/([^/]+)/([^/?]+)/_link", p)
         if m:
             ok, data = geectl_read(
@@ -2918,7 +2926,7 @@ def obs_batch(paths, ctx):
                 ctx.devel["get", p] = (True, ET.tostring(e, encoding="unicode"))
             else:
                 ctx.devel["get", p] = (False, data)
-            continue
+            return
         m = re.fullmatch(r"/source/([^/]+)/([^/?]+)(\?expand=1(?:&rev=([^&]+))?)?", p)
         if m:
             if m.group(4):
@@ -2926,12 +2934,12 @@ def obs_batch(paths, ctx):
                     False,
                     f"{p} (no typed read for a rev-pinned listing)",
                 )
-                continue
+                return
             ok, text = geectl_listing_xml(
                 m.group(1), m.group(2), ctx, m.group(3) is not None
             )
             ctx.devel["get", p] = (ok, text)
-            continue
+            return
         m = re.fullmatch(r"/source/([^/]+)/([^/?]+)/_scmsync\.obsinfo", p)
         if m:
             ok, data = geectl_read(
@@ -2944,7 +2952,7 @@ def obs_batch(paths, ctx):
                 if ok
                 else (False, data)
             )
-            continue
+            return
         m = re.fullmatch(r"/source/([^/]+)/([^/?]+)/_scmsync", p)
         if m:  # whether the package is git-backed, as package-scmsync's JSON
             ok, data = geectl_read(
@@ -2957,7 +2965,7 @@ def obs_batch(paths, ctx):
                 if ok
                 else (False, data)
             )
-            continue
+            return
         m = re.fullmatch(r"/source/([^/?]+)", p)
         if m:  # the packages of a project, as an OBS directory listing
             from xml.sax.saxutils import quoteattr
@@ -2976,7 +2984,7 @@ def obs_batch(paths, ctx):
                 if ok and data is None
                 else (False, data if not ok else f"{p} (no package list)")
             )
-            continue
+            return
         m = re.fullmatch(r"/search/request\?(source|target)=([^/?&=]+)", p)
         if m:  # the open submit requests from or to a package or project
             if m.group(1) == "source":
@@ -2996,7 +3004,7 @@ def obs_batch(paths, ctx):
                 if isinstance(reqs, list)
                 else (False, data if not ok else f"{p} (no request list)")
             )
-            continue
+            return
         m = re.fullmatch(r"/request/(\d+)", p)
         if m:
             ok, data = geectl_read(["request", "show", m.group(1)], ctx)
@@ -3007,31 +3015,39 @@ def obs_batch(paths, ctx):
                 if ok
                 else (False, data)
             )
-            continue
+            return
         ctx.devel["get", p] = (False, f"{p} (no typed geectl read covers it)")
+
+    if len(todo) == 1:
+        fetch(todo[0])
+        return
+    from concurrent.futures import ThreadPoolExecutor
+
+    # in parallel: the reads share one budget, and OBS may take seconds each
+    with ThreadPoolExecutor(max_workers=min(8, len(todo))) as pool:
+        list(pool.map(fetch, todo))
 
 
 def obs_user(ctx):
     """The OBS account this session acts as: PR_GUARD_OBS_USER, else geectl
     config show, asked once per call and kept in memory only (a file a call
     can write could name someone else); "" when neither says. A Bearer login
-    carries no username, so it reads as unknown."""
+    carries no username, so it reads as unknown. config show reads no
+    network, so it has its own timeout, not the call's NET_BUDGET."""
     import json
     import subprocess
-    import time
 
     if "user" in ctx.users:
         return ctx.users["user"]
     user = os.environ.get("PR_GUARD_OBS_USER", "")
-    left = ctx.deadline - time.monotonic()
-    if not user and left > 0:
+    if not user:
         try:
             r = subprocess.run(
                 ["geectl", "--format", "json", "config", "show"],
                 stdin=subprocess.DEVNULL,
                 capture_output=True,
                 text=True,
-                timeout=left,
+                timeout=CONFIG_TIMEOUT,
             )
             if r.returncode == 0:
                 auth = json.loads(r.stdout).get("obs_auth") or {}
