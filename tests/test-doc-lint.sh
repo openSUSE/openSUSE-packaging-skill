@@ -3,7 +3,8 @@
 #   - any doc tells an agent to read a reference "whole / in full / entirely"
 #     (a read verb within 60 chars of such a qualifier), or to "read SKILL.md"
 #   - a `references/<file>.md "<Section>"` pointer in SKILL.md, agents/ or
-#     references/ does not resolve through scripts/refsection.py (exit != 0)
+#     references/ does not resolve through scripts/refsection.py (exit != 0),
+#     or holds an apostrophe (it is single-quoted on a command line)
 #   - a doc cites merging a PR (tea pr|pulls merge, git-obs pr merge,
 #     .../pulls/N/merge) on any repository, outside a "Wrong forms" section:
 #     agents never merge one
@@ -46,7 +47,9 @@ if [ -n "$hits" ]; then fail "whole-file read instruction:"; printf '%s\n' "$hit
 
 ok=0; bad=0
 while IFS=$'\t' read -r file sec src; do
-  if python3 "$RS" "$file" "$sec" >/dev/null 2>&1; then ok=$((ok+1)); else bad=$((bad+1)); printf '    %s: unresolved %s "%s"\n' "$src" "$file" "$sec"; fi
+  # the section goes in single quotes on a command line, where an apostrophe ends it
+  if [[ $sec == *"'"* ]]; then bad=$((bad+1)); printf '    %s: apostrophe in %s "%s" (cut the pointer before it)\n' "$src" "$file" "$sec"
+  elif python3 "$RS" "$file" "$sec" >/dev/null 2>&1; then ok=$((ok+1)); else bad=$((bad+1)); printf '    %s: unresolved %s "%s"\n' "$src" "$file" "$sec"; fi
 done < <(python3 - "$ROOT" <<'PY'
 import re, sys, os
 root = sys.argv[1]

@@ -46,7 +46,7 @@ changelog entries"*). (Real case: the fastmcp/bugzilla-mcp cone — a
   hand-editing**, because the block it emits is canonical by construction (separator count and
   insertion-only are checked; it restores the file on failure). It refuses a file that already
   differs from its committed version — see
-  `references/changelog-entry.md` "One `.changes` entry per change — amend, don't stack".
+  `references/changelog-entry.md` "One `.changes` entry per change".
 - Whichever way you write it, re-run **`geectl changelog validate --entries <n>`** afterwards — the
   pre-SR format gate (`source_validator` does **not** check `.changes` format).
 - **`scripts/changes-guard.sh`** is the integrity gate: the committed baseline must remain an exact
