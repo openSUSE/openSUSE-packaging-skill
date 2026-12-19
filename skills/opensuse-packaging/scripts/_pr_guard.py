@@ -709,14 +709,6 @@ GEETL_OPTS = {
         "format source-project source-package target-project release-project description; debug debug-body live with-cleanup help",
     ),
     "ptf": ("", "format; debug debug-body live help"),
-    "ptf create": (
-        "",
-        "format revision repository arch bug base-build seq patch message author wait-secs; debug debug-body live help",
-    ),
-    "ptf set-release": (
-        "",
-        "format bug base-build repository arch release-project release-package seq; debug debug-body live help",
-    ),
     "request forward-check": (
         "",
         "format batch since user deadline-secs; mine debug debug-body live help",
