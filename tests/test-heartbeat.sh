@@ -33,6 +33,8 @@ cat > "$W/bin/podman" <<'EOF'
 shift; stdin=0; [ "$1" = -i ] && { stdin=1; shift; }
 ctr=$1; script=$4; path=$5
 [ "$ctr" = dead ] && { echo "Error: no container with name or ID \"dead\" found" >&2; exit 125; }
+# heartbeat-check.json, read with cat: absent unless the test writes it
+[ "$2" = cat ] && { [ -f "$STUB/checkcfg" ] && cat "$STUB/checkcfg" && exit 0; echo "cat: $3: No such file or directory" >&2; exit 1; }
 method=$(sed -n 's/^opencode api \([A-Z]*\) .*/\1/p' <<<"$script")
 printf '%s %s %s\n' "$method" "$path" "$script" >> "$STUB/calls"
 [ "$stdin" = 1 ] && cat > "$STUB/body"
@@ -115,6 +117,19 @@ A0="$HERE/../contrib/container/automations/package-update-check.json"
 fa=$(jq -r '.action.prompt' "$A0" | grep -o "start ONE agent named '[^']*'" | cut -d"'" -f2)
 [ -n "$fa" ] && "$HERE/../skills/opensuse-packaging/scripts/batch-status.py" event --workdir "$W" --batch b --item sweep-find-b --phase queued --agent "$fa" --event q > /dev/null 2>&1 \
   && pass "the update check's find agent name '$fa' is one batch-status.py accepts" || fail "find agent name '$fa' refused"
+
+# A session the heartbeat check drives gets no model heartbeat on top.
+printf '{"checks": [{"session": "ses_main", "workdir": "/work/dir"}]}' > "$STUB/checkcfg"
+run create --session ses_main --mode drain; rc=$?
+[ "$rc" = 2 ] && grep -q 'heartbeat check already drives ses_main' "$err" && ! grep -q '^POST' "$STUB/calls" 2>/dev/null \
+  && pass "create refuses a session heartbeat-check.json names, before any POST" || fail "create on a checked session: rc=$rc $(cat "$err")"
+printf '{"checks": [{"session": "ses_other"}]}' > "$STUB/checkcfg"
+run create --session ses_main --mode drain; rc=$?
+[ "$rc" = 0 ] && pass "create goes on when heartbeat-check.json names other sessions" || fail "create beside another check: rc=$rc $(cat "$err")"
+printf 'not json' > "$STUB/checkcfg"
+run create --session ses_main --mode drain; rc=$?
+[ "$rc" = 0 ] && pass "create goes on over an unreadable heartbeat-check.json" || fail "create, bad check config: rc=$rc $(cat "$err")"
+rm -f "$STUB/checkcfg"
 
 touch "$STUB/off"
 run create --session ses_main --mode drain; rc=$?

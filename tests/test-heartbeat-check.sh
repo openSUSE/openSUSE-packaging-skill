@@ -75,6 +75,7 @@ case "$1 $2" in
 "GET /api/form?location[directory]="*) if [ -f "$STUB/forms.json" ]; then cat "$STUB/forms.json"; else echo '{"data":[]}'; fi ;;
 "GET /api/permission/request?location[directory]="*) if [ -f "$STUB/perms.json" ]; then cat "$STUB/perms.json"; else echo '{"data":[]}'; fi ;;
 "GET /api/session/ses_"*) f="$STUB/sess-${2#/api/session/}.json"; if [ -f "$f" ]; then cat "$f"; else echo '{"_tag":"SessionNotFoundError"}'; echo "HTTP 404 Not Found" >&2; exit 1; fi ;;
+"GET /api/experimental/automation") if [ -f "$STUB/auts.json" ]; then cat "$STUB/auts.json"; else echo '{"data":[]}'; fi ;;
 "POST /api/session/ses_main/prompt")
   [ -f "$STUB/prompt-fails" ] && { echo '{"_tag":"Boom"}'; echo "HTTP 500 Internal Server Error" >&2; exit 1; }
   cat > "$STUB/prompt.json"; echo '{"data":true}' ;;
@@ -158,6 +159,15 @@ grep -q 'idle1' "$out" && fail "queued work offered with no slot free" || pass "
 reset; age gdal 10; kids; check
 ! grep -q 'b1/gdal' "$out" && grep -q 'b1/foo' "$out" && pass "an item with an event within --stale is not stalled" || fail "fresh: $(cat "$out")"
 age gdal 120
+# A recorded blocker with no agent: no "re-checked, unchanged" events needed.
+"$BS" event --workdir "$WD" --batch b1 --item foo --phase ready-to-file --no-agent --blocker "OBS reads time out" --event "filing refused" > /dev/null || fail "event foo blocked"
+age foo 120; reset; kids; check
+! grep -q 'b1/foo' "$out" && grep -q 'b1/gdal' "$out" && pass "an item with a recorded blocker and no agent is not stalled" || fail "blocker: $(cat "$out")"
+"$BS" event --workdir "$WD" --batch b1 --item foo --phase updating --agent update-build --no-blocker --event "retry" > /dev/null || fail "event foo unblocked"
+age foo 120
+# A timer automation on the same session: the check's line says so.
+reset; kids; printf '{"data":[{"id":"aut_x","trigger":{"type":"every","every":"15 minutes"},"action":{"type":"prompt","to":{"session":"ses_main"}}},{"id":"aut_y","trigger":{"type":"every","every":"15 minutes"},"action":{"type":"prompt","to":{"session":"ses_other"}}}]}' > "$STUB/auts.json"; check
+grep -q 'NOTE: automation aut_x prompts it too' "$out" && ! grep -q aut_y "$out" && pass "a timer automation on the checked session is named in the line" || fail "twin note: $(cat "$out")"
 
 # one prompt for all reasons, after the checklist
 reset; kids "ses_k1 60 update-build x"; check
