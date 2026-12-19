@@ -311,6 +311,15 @@ head -1 "$out" | grep -q '0 in flight; 3 STALE;' && grep -qE '^q1 +queued +STALE
   && pass "show: idle STALE items counted and marked" || fail "show idle stale: $(cat "$out")"
 run open --workdir "$Q" --stale-hours 1000000
 grep -q 'STALE [-a-z]' "$out" && fail "--stale-hours not honoured for idle items" || pass "--stale-hours applies to idle items"
+# A recorded blocker: the item waits on something outside, so it is not STALE.
+run event --workdir "$Q" --batch $C --item r1 --phase ready-to-file --blocker "OBS reads time out" --event "filing refused"
+python3 -I -c 'import json,sys; d=json.load(open(sys.argv[1]))
+for i in d["items"]:
+    if i["id"] == "r1": i["event_time"] = "2020-01-01T00:00:00Z"
+json.dump(d, open(sys.argv[1], "w"))' "$FC"
+run open --workdir "$Q"
+! grep -qE "^$C +r1 .*STALE" "$out" && grep -qE "^$C +q1 +queued +STALE - " "$out" \
+  && pass "open: an idle item with a recorded blocker is not STALE" || fail "blocker stale: $(cat "$out")"
 
 # 26. open on a corrupt status file is exit 3, never a shorter list.
 printf '{' > "$O/status/update-20261209T09.json"

@@ -372,7 +372,9 @@ heartbeat.py --container opensuse-packaging-work-agent create --session <id> --m
 heartbeat.py --container opensuse-packaging-work-agent list
 ```
 
-"Heartbeat check" below does the same without a model turn on every pass: use it instead.
+"Heartbeat check" below does the same without a model turn on every pass: use it instead,
+never both on one session. `create` refuses a session `heartbeat-check.json` names, and a
+check whose session a timer automation prompts too says so (`NOTE: automation ...`).
 
 **curl** reads the password from a file of yours, so it is in no command line, URL or
 environment. Make the file once, outside the work directory and outside

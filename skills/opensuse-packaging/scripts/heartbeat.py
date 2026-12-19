@@ -19,7 +19,8 @@ entrypoint runs `check` (references/batch-orchestration.md "Heartbeat"):
   heartbeat.py [--container NAME | --local] check --config FILE
 
 create adds an automation that prompts the session every INTERVAL (default
-"15 minutes") with the heartbeat checklist: collect finished sub-agents'
+"15 minutes"), refused for a session heartbeat-check.json names (check
+drives it already), with the heartbeat checklist: collect finished sub-agents'
 hand-backs and move each item on, sweep the batch's open and STALE items,
 re-check blocked ones, reply with one HEARTBEAT line, or QUEUE-EMPTY when
 nothing is left. --mode finish starts nothing new and replies DONE once the
@@ -46,7 +47,7 @@ sub-agent went idle after the session did and none of its own sub-agents
 item of `batch-status.py open --workdir DIR` (default: the session's
 directory plus /reports) has had no event for --stale minutes (45) and no
 running sub-agent's title names its package as a whole word (waiting-user and
-filed items aside); in drain mode while fewer than --slots (4) sub-agents
+filed items aside, and one with a recorded blocker and no agent); in drain mode while fewer than --slots (4) sub-agents
 run, the board's queued items with no agent and what a --queue source lists
 that was not offered before (declines: the declined requests and closed
 PRs of sr-status.py's brief list, whose first read only records what is
@@ -64,7 +65,8 @@ directory or a row it cannot read is a failed read, never an empty one. The
 scripts it starts get no opencode server credential. Its state is
 ~/.local/state/heartbeat-check/<session>.json (--state); one it cannot write
 sends nothing, and --dry-run prints what it would send and keeps a state of
-its own. Each check prints one line. --config FILE runs the entries of
+its own. Each check prints one line, with a NOTE when a create automation prompts the
+same session too (delete it: the two prompt it twice). --config FILE runs the entries of
 {"checks": [{"session": ..., "workdir": ..., ...}]} whose workdir lies in
 the current directory, and nothing when none does; an entry's keys are
 check's long options.
@@ -103,14 +105,14 @@ ENABLE = (
 DRAIN = """HEARTBEAT (automated every {every}; the user's standing setup). Unattended: never use the question tool; a decision is recorded with batch-status.py event --ask and reported, and you go on with the other items. Do these steps in order, then reply with ONE line `HEARTBEAT <batch> <n in flight> <n blocked> <what you moved or started>`:
 1. Process the user's queued messages in this session first, if there are any.
 2. Collect the hand-backs of finished sub-agents and move each item on per references/batch-orchestration.md: gate, review, commit, file, forward when autoforward-gate.sh says ELIGIBLE; record every step with batch-status.py event.
-3. Run batch-status.py open --workdir {workdir} --json and read all of it; never cut it with head or tail. A filed item: check its SR or PR per references/batch-orchestration.md "Each scheduled run"; it stays filed with no event unless its state changed. Each other stale item (`"stale": true`; the JSON has no STALE text) and each queued item with `"agent": null`: once any agent it names is confirmed gone, spawn a sub-agent for it (or leave it queued while the work lane is full), close it as superseded, or block it, with a batch-status.py event (superseded: phase blocked, --blocker 'superseded by <batch>' or 'superseded: <why>'). Any other item outside filed and waiting-user with no sub-agent running: re-dispatch it or record why it is blocked.
+3. Run batch-status.py open --workdir {workdir} --json and read all of it; never cut it with head or tail. A filed item: check its SR or PR per references/batch-orchestration.md "Each scheduled run"; it stays filed with no event unless its state changed. Each other stale item (`"stale": true`; the JSON has no STALE text) and each queued item with `"agent": null`: once any agent it names is confirmed gone, spawn a sub-agent for it (or leave it queued while the work lane is full), close it as superseded, or block it, with a batch-status.py event (superseded: phase blocked, --blocker 'superseded by <batch>' or 'superseded: <why>'). Any other item outside filed and waiting-user with no sub-agent running: re-dispatch it or record why it is blocked. An item whose recorded blocker still holds needs no event: never record 're-checked, unchanged'.
 4. Re-check the blocked items whose blocker may have cleared (a dependency landed, a build finished, a request was accepted or declined) and move them on.
 Never stop because a step waits: a busy session or a rate limit means retry at the next heartbeat. Reply instead with the single line `QUEUE-EMPTY <batch>` only when open lists no item outside waiting-user and filed, nothing is in flight, no sub-agent runs and nothing blocked or filed can move. Never accept, decline or comment on anyone else's item; no Bugzilla write."""
 
 FINISH = """HEARTBEAT, FINISH (automated every {every}; this session is being retired). Unattended: never use the question tool; a decision is recorded with batch-status.py event --ask and reported. Start no new item and no new find. Do these steps in order, then reply with ONE line `HEARTBEAT <batch> <n in flight> <n blocked> <what you moved>`:
 1. Process the user's queued messages in this session first, if there are any.
 2. Collect the hand-backs of finished sub-agents and move each open item on to its end state or to a recorded blocker, recording every step with batch-status.py event.
-3. Run batch-status.py open --workdir {workdir} --json and read all of it; never cut it with head or tail. A filed item: check its SR or PR per references/batch-orchestration.md "Each scheduled run"; it stays filed with no event unless its state changed. Each other stale item (`"stale": true`; the JSON has no STALE text) and each queued item with `"agent": null`: once any agent it names is confirmed gone, spawn a sub-agent for it (or leave it queued while the work lane is full), close it as superseded, or block it, with a batch-status.py event (superseded: phase blocked, --blocker 'superseded by <batch>' or 'superseded: <why>'). Any other item outside filed and waiting-user with no sub-agent running: re-dispatch it once or record why it is blocked.
+3. Run batch-status.py open --workdir {workdir} --json and read all of it; never cut it with head or tail. A filed item: check its SR or PR per references/batch-orchestration.md "Each scheduled run"; it stays filed with no event unless its state changed. Each other stale item (`"stale": true`; the JSON has no STALE text) and each queued item with `"agent": null`: once any agent it names is confirmed gone, spawn a sub-agent for it (or leave it queued while the work lane is full), close it as superseded, or block it, with a batch-status.py event (superseded: phase blocked, --blocker 'superseded by <batch>' or 'superseded: <why>'). Any other item outside filed and waiting-user with no sub-agent running: re-dispatch it once or record why it is blocked. An item whose recorded blocker still holds needs no event: never record 're-checked, unchanged'.
 When every item of the batch is landed, forwarded, filed or blocked with a recorded reason and no sub-agent runs, reply instead with the single line `DONE <batch>`. Never accept, decline or comment on anyone else's item; no Bugzilla write."""
 
 
@@ -166,9 +168,40 @@ def state_of(container, sid, forms):
     return "idle"
 
 
+CHECK_CONFIG = "/home/agent/.config/opencode/heartbeat-check.json"  # the container's
+
+
+def checked_sessions(container):
+    """The sessions heartbeat-check.json names; none when it is absent or unreadable."""
+    path = os.environ.get("HEARTBEAT_CHECK_CONFIG") or CHECK_CONFIG
+    try:
+        if container is None:
+            with open(path, encoding="utf-8") as f:
+                text = f.read()
+        else:
+            r = subprocess.run(
+                ["podman", "exec", container, "cat", path],
+                capture_output=True,
+                text=True,
+                timeout=30,
+            )
+            text = r.stdout if r.returncode == 0 else ""
+        checks = json.loads(text).get("checks") if text else None
+    except (OSError, ValueError, AttributeError, subprocess.TimeoutExpired):
+        return set()
+    return {e.get("session") for e in checks or () if isinstance(e, dict)}
+
+
 def cmd_create(a):
     if not re.fullmatch(r"ses_[A-Za-z0-9]+", a.session):
         raise Fail(2, f"not a session id: {a.session!r}")
+    if a.session in checked_sessions(a.container):
+        raise Fail(
+            2,
+            f"the heartbeat check already drives {a.session} (heartbeat-check.json"
+            " names it): a model heartbeat on top prompts it twice; drop its entry"
+            " there first",
+        )
     s = session(a.container, a.session)
     directory = (s.get("location") or {}).get("directory")
     if not directory:
@@ -552,6 +585,8 @@ def board_reasons(rows, titles, now, c):
         if phase == "queued" and not r.get("agent"):
             queued.append(one_line(item))
             continue
+        if r.get("blocker") and not r.get("agent"):
+            continue  # a recorded blocker: the quiet prompt brings it back
         age = event_age(r, now)
         if age is not None and age < c.stale * 60:
             continue
@@ -802,9 +837,27 @@ def check(c, container):
         save(path, state)
     except OSError as e:
         failed.append(f"state {path} not written ({e})")
+    twin = model_heartbeats(container, sid)
+    if twin:
+        line += f" | NOTE: automation {', '.join(twin)} prompts it too: heartbeat.py delete --id"
     if failed:
         return 1, line + " | FAILED " + "; ".join(one_line(f, 300) for f in failed)
     return 0, line
+
+
+def model_heartbeats(container, sid):
+    """The ids of the automations that prompt sid on a timer; none when unreadable."""
+    try:
+        auts = _opencode.api(container, "GET", "/api/experimental/automation")
+    except Fail:
+        return []
+    return [
+        one_line(str(x.get("id")))
+        for x in (auts.get("data") or [] if isinstance(auts, dict) else [])
+        if isinstance(x, dict)
+        and ((x.get("action") or {}).get("to") or {}).get("session") == sid
+        and (x.get("trigger") or {}).get("type") == "every"
+    ]
 
 
 def check_parser(sub):
