@@ -1129,6 +1129,19 @@ for rule in 'shell *.config/geectl*' 'read *.config/geectl/*'; do
     "$HERE/../contrib/container/opencode.json" > /dev/null \
     && pass "the container denies $rule" || fail "the container does not deny $rule"
 done
+# The image's agent wrappers: an agent with Edit writes, one with Write only
+# writes under /var/tmp (a reviewer's report), any other writes nothing.
+wrap="$work/agentwrap"; mkdir -p "$wrap/agent"
+sed -n '/^RUN set -eu; skill=\/etc\/opencode\/skills\/opensuse-packaging; mkdir \/etc\/opencode\/agent;/,/^    done$/p' \
+  "$HERE/../contrib/container/Dockerfile" | sed -e '1s/^RUN //' -e 's/\\$//' \
+  -e "s|skill=/etc/opencode/skills/opensuse-packaging|skill=$HERE/../skills/opensuse-packaging|" \
+  -e "s|mkdir /etc/opencode/agent|:|" -e "s|/etc/opencode/agent/|$wrap/agent/|" > "$wrap/run.sh"
+sh "$wrap/run.sh" 2>"$wrap/err"
+cr="$wrap/agent/changes-review.md"; ub="$wrap/agent/geectl-update-build.md"; tr="$wrap/agent/geectl-triage.md"
+[ -s "$cr" ] && grep -qx '    "\*": deny' "$cr" && grep -qx '    "/var/tmp/\*": allow' "$cr" \
+  && ! grep -q 'edit' "$ub" && grep -qx '  edit: deny' "$tr" \
+  && pass "agent wrappers: Edit writes, Write only under /var/tmp, neither nothing" \
+  || fail "agent wrappers: $(cat "$wrap/err") $(cat "$cr" 2>/dev/null)"
 grep -q '^RUN mkdir -p .*/home/agent/\.config/geectl ' "$HERE/../contrib/container/Dockerfile" \
   && pass "the image has the mount point of the geectl login files" \
   || fail "the image lacks /home/agent/.config/geectl"
@@ -1193,10 +1206,10 @@ sed 's/^\(  "experimental": {\) \(.*\)$/\1\n    \2/' "$ocjsonc" | sed "$ocsed" >
   || fail "the check after the image's opencode.jsonc edit: ${ocpy:-none}"
 # image-check's read-only test matches rule actions as opencode does: a later
 # rule whose action pattern matches edit, a trailing " *" included, undoes the deny.
-rojq="$(sed -n '/--arg a "\$action" '"'"'$/,/\$i != null/p' "$HERE/../contrib/container/image-check" \
+rojq="$(sed -n '/--argjson tmp "\$scratch_ok" '"'"'$/,/"\$scratch\/agents.json"/p' "$HERE/../contrib/container/image-check" \
   | sed -e '1d' -e '$s/'"'"' "\$scratch.*//')"
 ro() {
-  jq -n -e --arg n r --arg a edit --argjson p "[$1]" "[{id: \"r\", permissions: \$p}] | $rojq" > /dev/null
+  jq -n -e --arg n r --arg a edit --argjson tmp "${2:-false}" --argjson p "[$1]" "[{id: \"r\", permissions: \$p}] | $rojq" > /dev/null
 }
 robase='{"action":"*","resource":"*","effect":"allow"},{"action":"edit","resource":"*","effect":"deny"}'
 ro_ok=1
@@ -1208,6 +1221,10 @@ for later in ',{"action":"edit *","resource":"*","effect":"allow"}' ',{"action":
   ! ro "$robase$later" || ro_ok=0
 done
 ! ro '{"action":"*","resource":"*","effect":"allow"}' || ro_ok=0
+# With Write in its tools, a later allow of edit under /var/tmp only (its report).
+ro "$robase"',{"action":"edit","resource":"/var/tmp/*","effect":"allow"}' true || ro_ok=0
+! ro "$robase"',{"action":"edit","resource":"/var/tmp/*","effect":"allow"}' || ro_ok=0
+! ro "$robase"',{"action":"edit","resource":"*","effect":"allow"}' true || ro_ok=0
 [ -n "$rojq" ] && [ "$ro_ok" = 1 ] \
   && pass "image-check's read-only test takes a later allow or ask for edit as undoing its deny, a trailing \" *\" included" \
   || fail "image-check's read-only test: ${rojq:-not found}"

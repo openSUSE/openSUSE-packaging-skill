@@ -207,18 +207,22 @@ unsorted=$(jq -r --arg k "$writes $unwritten" '($k | split(" ")) as $k | [.[].pe
 # A sub-agent without Edit in its tools may write nothing: for edit and each
 # other writing action the rules name, a deny on every resource that no later
 # rule for it undoes. opencode then hides the tool, or refuses each call to it.
+# With Write, the one later rule may allow edit under /var/tmp (its report).
 listed=$(jq -r --arg w "$writes" '($w | split(" ")) as $w | [.[].permissions[].action] | unique[]
 	| select(. != "edit" and (. as $a | $w | index([$a])))' "$scratch/agents.json")
 for f in "$skill"/agents/*.md; do
 	! grep -q '^tools:.*Edit' "$f" || continue
 	name=$(sed -n '2,/^---$/s/^name: //p' "$f")
+	scratch_ok=false
+	! grep -q '^tools:.*Write' "$f" || scratch_ok=true
 	for action in edit $listed; do
-		jq -e --arg n "$name" --arg a "$action" '
+		jq -e --arg n "$name" --arg a "$action" --argjson tmp "$scratch_ok" '
 			def glob: gsub("(?<c>[.+^${}()|\\[\\]\\\\])"; "\\\(.c)") | gsub("\\*"; ".*") | gsub("\\?"; ".")
 				| if endswith(" .*") then .[:-3] + "( .*)?" else . end;
 			[.[] | select(.id == $n) | .permissions[] | select(.action as $p | $a | test("^" + ($p | glob) + "$"; "s"))]
 			| (map(.resource == "*" and .effect == "deny") | rindex(true)) as $i
-			| $i != null and all(.[$i:][]; .effect == "deny")' "$scratch/agents.json" >/dev/null ||
+			| $i != null and all(.[$i:][]; .effect == "deny"
+				or ($tmp and $a == "edit" and .resource == "/var/tmp/*"))' "$scratch/agents.json" >/dev/null ||
 			fail "the read-only sub-agent $name is not denied $action"
 	done
 done
