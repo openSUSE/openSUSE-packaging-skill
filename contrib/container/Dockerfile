@@ -66,7 +66,7 @@ RUN zypper -n in --no-recommends \
         obs-service-tar obs-service-recompress obs-service-set_version \
         spec-cleaner-format_spec_file obs-service-node_modules obs-service-cargo \
         obs-service-go_modules rpmcrab rpmdevtools wget open-code-review \
-        git-core git-lfs openssh-clients python3-base jq curl hostname procps socat \
+        git-core git-lfs openssh-clients python3-base jq curl hostname procps socat time \
         mcp-server-memory mcp-server-sequential-thinking \
     && zypper clean -a
 

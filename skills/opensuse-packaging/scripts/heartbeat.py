@@ -14,7 +14,7 @@ entrypoint runs `check` (references/batch-orchestration.md "Heartbeat"):
   heartbeat.py [--container NAME | --local] check --session ID [--workdir DIR]
                [--mode drain|finish] [--queue declines|incoming|freshcrab]
                [--slots N] [--stale MIN] [--repeat MIN] [--quiet MIN]
-               [--queue-every MIN] [--freshcrab-config FILE]
+               [--min-free GIB] [--queue-every MIN] [--freshcrab-config FILE]
                [--freshcrab-every MIN] [--state FILE] [--dry-run]
   heartbeat.py [--container NAME | --local] check --config FILE
 
@@ -58,7 +58,9 @@ candidates of freshcrab's report-only feed (`freshcrab --config FILE
 --freshcrab-every minutes (360) and only after the board was read, a
 failed, paused, partial or empty sweep or a missing freshcrab UNKNOWN),
 read first and at most every --queue-every minutes (30);
---quiet minutes (240) without a turn. A busy session is left alone; one
+--quiet minutes (240) without a turn; less than --min-free GiB (5; 0 turns
+it off) free on the work directory's file system, or with --local on
+/var/tmp's (the container's scratch). A busy session is left alone; one
 that a question form or permission request holds, or whose running sub-agent
 it holds, is a failure, since a prompt cannot answer it. A reason, or one
 queued or new item, is not sent again for --repeat minutes (120). A missing status/
@@ -633,6 +635,33 @@ def sane(state, now):
     }
 
 
+def low_disk(paths, floor):
+    """([(key, text)] for each file system under floor GiB free, why a
+    lookup failed or None): each of paths, each file system once."""
+    if floor <= 0:
+        return [], None
+    out, seen, failed = [], set(), []
+    for path in dict.fromkeys(p for p in paths if p):
+        try:
+            dev = os.stat(path).st_dev
+            free = shutil.disk_usage(path).free / 2**30
+        except OSError as e:
+            failed.append(f"free space of {path}: {e}")
+            continue
+        if dev in seen:
+            continue
+        seen.add(dev)
+        if free < floor:
+            out.append(
+                (
+                    f"disk:{path}",
+                    f"only {free:.1f} GiB free on {path} (floor {floor} GiB): remove the"
+                    " scratch of landed or closed items before starting more work",
+                )
+            )
+    return out, "; ".join(failed) or None
+
+
 def check(c, container):
     """(exit code, one line) for one session."""
     sid = c.session
@@ -800,6 +829,13 @@ def check(c, container):
             looked = state["looked"]
     if idle and now - idle >= c.quiet * 60:
         reasons.append(("quiet", f"no turn for {int((now - idle) / 60)} minutes"))
+    # Host side, /var/tmp is the host's, not the agent's scratch.
+    low, why = low_disk(
+        [workdir, "/var/tmp" if container is None else None], c.min_free
+    )
+    reasons += low
+    if why:
+        failed.append(why)
 
     due = [(k, t) for k, t in reasons if isinstance(k, list) or k not in sent]
     told = "; ".join(t for _, t in due)
@@ -872,6 +908,7 @@ def check_parser(sub):
     p.add_argument("--stale", type=int, default=45, metavar="MIN")
     p.add_argument("--repeat", type=int, default=120, metavar="MIN")
     p.add_argument("--quiet", type=int, default=240, metavar="MIN")
+    p.add_argument("--min-free", type=int, default=5, metavar="GIB")
     p.add_argument("--queue-every", type=int, default=30, metavar="MIN")
     p.add_argument("--freshcrab-config", metavar="FILE")
     p.add_argument("--freshcrab-every", type=int, default=360, metavar="MIN")
