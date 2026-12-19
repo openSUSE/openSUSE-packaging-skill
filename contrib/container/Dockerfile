@@ -101,12 +101,15 @@ RUN sed -i '/^  "experimental": {/d' /etc/opencode/opencode.jsonc \
 # opencode drops an agent file whose frontmatter it cannot read, and the playbooks
 # carry another harness's: each gets a wrapper that points at it. A sub-agent
 # hands back instead of asking: a question it asked would hold its parent's run.
+# One with Write but not Edit (a reviewer) writes its report under /var/tmp only.
 RUN set -eu; skill=/etc/opencode/skills/opensuse-packaging; mkdir /etc/opencode/agent; \
     for f in "$skill"/agents/*.md; do \
         name=$(sed -n '2,/^---$/s/^name: //p' "$f"); \
         { echo ---; sed -n '2,/^---$/{/^description: /p}' "$f"; echo "mode: subagent"; \
           printf 'permission:\n  question: deny\n'; \
-          grep -q '^tools:.*Edit' "$f" || printf '  edit: deny\n'; \
+          if grep -q '^tools:.*Edit' "$f"; then :; \
+          elif grep -q '^tools:.*Write' "$f"; then printf '  edit:\n    "*": deny\n    "/var/tmp/*": allow\n'; \
+          else printf '  edit: deny\n'; fi; \
           echo ---; \
           echo "Read $f in full, then follow it exactly."; \
           echo "The skill root, the base of every scripts/ and references/ path in it, is $skill."; \
