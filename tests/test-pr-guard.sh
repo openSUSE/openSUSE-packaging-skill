@@ -2126,6 +2126,21 @@ got = [ctx.devel["get", p] for p in paths]
 print("ok" if all(ok and text for ok, text in got) and took < 4.5 else f"bad {took:.1f} {got}")' "${GUARD%/*}" 2>&1)"
 [ "$out" = ok ] && pass "a batch of OBS reads runs in parallel within the budget" \
   || fail "batch reads not parallel: $out"
+# geectl 0.4's valued options are known, so their values are never read as operands or leaf words.
+out="$(python3 -c 'import sys
+sys.path.insert(0, sys.argv[1])
+import _pr_guard as g
+cases = [
+    ("request forward-check", ["--deadline-secs", "30", "devel:tools/foo"], ["devel:tools/foo"]),
+    ("request search", ["--reviewer-group", "factory-staging", "--state", "new"], []),
+    ("pull-request search", ["--reviewer-group", "g", "--repo", "r"], []),
+    ("changelog validate", ["--expect-cve", "CVE-2026-1", "--expect-bug", "boo#1", "."], ["."]),
+    ("ptf create", ["--bug", "1", "--seq", "2", "devel:tools/foo"], ["devel:tools/foo"]),
+]
+bad = [(leaf, g.geectl_args(leaf, args)[1]) for leaf, args, want in cases if g.geectl_args(leaf, args)[1] != want]
+leaf = g.geectl_sub(["geectl", "ptf", "create", "x"])[0]
+print("ok" if not bad and leaf == "ptf create" else f"bad {bad} {leaf}")' "${GUARD%/*}" 2>&1)"
+[ "$out" = ok ] && pass "geectl 0.4 valued options and the ptf group parse" || fail "geectl 0.4 options: $out"
 # A home branch's expanded files, read through geectl (no PR_GUARD_META_DIR): the
 # branch holds a full copy and a _link with a <branch/> patch and its baserev, and
 # OBS merges it three ways. The fake geectl answers each read from a file named
