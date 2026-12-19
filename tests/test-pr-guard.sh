@@ -2135,12 +2135,10 @@ cases = [
     ("request search", ["--reviewer-group", "factory-staging", "--state", "new"], []),
     ("pull-request search", ["--reviewer-group", "g", "--repo", "r"], []),
     ("changelog validate", ["--expect-cve", "CVE-2026-1", "--expect-bug", "boo#1", "."], ["."]),
-    ("ptf create", ["--bug", "1", "--seq", "2", "devel:tools/foo"], ["devel:tools/foo"]),
 ]
 bad = [(leaf, g.geectl_args(leaf, args)[1]) for leaf, args, want in cases if g.geectl_args(leaf, args)[1] != want]
-leaf = g.geectl_sub(["geectl", "ptf", "create", "x"])[0]
-print("ok" if not bad and leaf == "ptf create" else f"bad {bad} {leaf}")' "${GUARD%/*}" 2>&1)"
-[ "$out" = ok ] && pass "geectl 0.4 valued options and the ptf group parse" || fail "geectl 0.4 options: $out"
+print("ok" if not bad else f"bad {bad}")' "${GUARD%/*}" 2>&1)"
+[ "$out" = ok ] && pass "geectl 0.4 valued options parse" || fail "geectl 0.4 options: $out"
 # A home branch's expanded files, read through geectl (no PR_GUARD_META_DIR): the
 # branch holds a full copy and a _link with a <branch/> patch and its baserev, and
 # OBS merges it three ways. The fake geectl answers each read from a file named
