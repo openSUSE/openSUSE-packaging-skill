@@ -501,7 +501,9 @@ podman exec <container> memory-prune --keep-prefix obs --keep-prefix global [...
 Without `--write` it only prints what it would drop. `--write` copies the graph to
 `memory.jsonl.bak-<UTC time>` beside it first; a line that is not an entity or relation
 stops it before anything is written. A package's memory may sit under its devel
-project's name (`<devel project>/<package>`): keep those prefixes too.
+project's name (`<devel project>/<package>`): keep those prefixes too. It refuses when the graph changes while it
+runs, so run it while the instance is idle. Each run leaves a backup in the memory volume:
+remove old `memory.jsonl.bak-*` files once the pruned graph has proved fine.
 
 ## Upgrading from the osc image
 

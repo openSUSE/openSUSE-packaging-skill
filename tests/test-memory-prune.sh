@@ -48,6 +48,22 @@ out=$(python3 -I "$MP" "$W/orig" --prefixes); rc=$?
 [ "$rc" = 0 ] && grep -qE '^ +3 obs$' <<<"$out" && grep -qE '^ +1 \(no prefix\)$' <<<"$out" \
   && pass "--prefixes counts the entities per first part" || fail "prefixes: $out"
 
+# Only an entity's own name part makes it a batch; a raw U+2028 inside a string is
+# one line, not two; a symlinked graph stays a symlink.
+mkdir -p "$W/d"; D="$W/d/real.jsonl"; ln -s real.jsonl "$W/d/link.jsonl"
+python3 -I -c 'import json, sys
+rows = [{"type": "entity", "name": "obs/pkg/update-2020-01-01-notes", "entityType": "note", "observations": ["a\u2028b"]},
+        {"type": "entity", "name": "obs/batch-2020-01-01", "entityType": "batch", "observations": []}]
+open(sys.argv[1], "w", encoding="utf-8").write("".join(json.dumps(r, ensure_ascii=False) + "\n" for r in rows))' "$D"
+out=$(python3 -I "$MP" "$W/d/link.jsonl" --batches-before 2026-06-01 --write 2>&1); rc=$?
+[ "$rc" = 0 ] && [ "$(names "$D")" = "obs/pkg/update-2020-01-01-notes" ] && [ -L "$W/d/link.jsonl" ] \
+  && pass "a deeper note is no batch, U+2028 stays in its line, the symlink's target is pruned" \
+  || fail "name parts/U+2028/symlink: rc=$rc got=$(names "$D") $out"
+printf '\xff\n' > "$W/d/bin.jsonl"
+out=$(python3 -I "$MP" "$W/d/bin.jsonl" 2>&1); rc=$?
+[ "$rc" = 1 ] && ! grep -q Traceback <<<"$out" && pass "a file that is not UTF-8 is refused without a traceback" \
+  || fail "non-UTF-8: rc=$rc $out"
+
 out=$(env -u MEMORY_FILE_PATH python3 -I "$MP" 2>&1); rc=$?
 [ "$rc" = 2 ] && pass "no file and no MEMORY_FILE_PATH is a usage error" || fail "no file: rc=$rc $out"
 

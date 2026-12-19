@@ -39,7 +39,9 @@ BATCH = re.compile(r"^(?:batch|update|sweep)-(?:find-)?(\d{4}-\d{2}-\d{2})")
 
 
 def batch_date(name):
-    for part in name.split("/"):
+    """The date of a batch entity: its first or second name part (a batch, or
+    a batch under a project prefix), never a deeper note's."""
+    for part in name.split("/")[:2]:
         m = BATCH.match(part)
         if m:
             try:
@@ -74,10 +76,13 @@ def main():
     cutoff = a.batches_before or (
         datetime.datetime.now(datetime.UTC).date() - datetime.timedelta(days=14)
     )
+    a.file = os.path.realpath(a.file)
     try:
+        seen = os.stat(a.file)
         with open(a.file, encoding="utf-8") as f:
-            lines = [ln for ln in f.read().splitlines() if ln.strip()]
-    except OSError as e:
+            # not splitlines(): a JSON string may hold U+2028 and the like raw
+            lines = [ln for ln in f.read().split("\n") if ln.strip()]
+    except (OSError, UnicodeDecodeError) as e:
         print(f"memory-prune: {a.file}: {e}", file=sys.stderr)
         return 1
     records = []
@@ -160,6 +165,10 @@ def main():
         with os.fdopen(fd, "w", encoding="utf-8") as f:
             f.write("\n".join(out) + ("\n" if out else ""))
         shutil.copymode(a.file, tmp)
+        now = os.stat(a.file)
+        if (now.st_mtime_ns, now.st_size) != (seen.st_mtime_ns, seen.st_size):
+            os.unlink(bak)
+            raise OSError("the file changed while it was pruned; retry when idle")
         os.replace(tmp, a.file)
     except OSError as e:
         if tmp and os.path.exists(tmp):
