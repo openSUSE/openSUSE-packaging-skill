@@ -101,14 +101,18 @@ RUN sed -i '/^  "experimental": {/d' /etc/opencode/opencode.jsonc \
 # opencode drops an agent file whose frontmatter it cannot read, and the playbooks
 # carry another harness's: each gets a wrapper that points at it. A sub-agent
 # hands back instead of asking: a question it asked would hold its parent's run.
-# One with Write but not Edit (a reviewer) writes its report under /var/tmp only.
+# One with Write but not Edit (a reviewer) writes its report under /var/tmp only,
+# and the harness's edit denies follow that allow again, since the last match wins.
 RUN set -eu; skill=/etc/opencode/skills/opensuse-packaging; mkdir /etc/opencode/agent; \
+    hd=$(python3 -c 'import json, re, sys; d = json.loads(re.sub(r"(?m)^[ \t]*//.*$", "", open(sys.argv[1]).read())); print("\n".join(r["resource"] for r in d["permissions"] if r.get("action") == "edit" and r.get("effect") == "deny"))' /etc/opencode/opencode.jsonc); \
+    [ -n "$hd" ]; \
     for f in "$skill"/agents/*.md; do \
         name=$(sed -n '2,/^---$/s/^name: //p' "$f"); \
         { echo ---; sed -n '2,/^---$/{/^description: /p}' "$f"; echo "mode: subagent"; \
           printf 'permission:\n  question: deny\n'; \
           if grep -q '^tools:.*Edit' "$f"; then :; \
           elif grep -q '^tools:.*Write' "$f"; then printf '  edit:\n    "*": deny\n    "/var/tmp/*": allow\n'; \
+            printf '%s\n' "$hd" | while IFS= read -r r; do printf '    "%s": deny\n' "$r"; done; \
           else printf '  edit: deny\n'; fi; \
           echo ---; \
           echo "Read $f in full, then follow it exactly."; \

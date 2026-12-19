@@ -1135,12 +1135,15 @@ wrap="$work/agentwrap"; mkdir -p "$wrap/agent"
 sed -n '/^RUN set -eu; skill=\/etc\/opencode\/skills\/opensuse-packaging; mkdir \/etc\/opencode\/agent;/,/^    done$/p' \
   "$HERE/../contrib/container/Dockerfile" | sed -e '1s/^RUN //' -e 's/\\$//' \
   -e "s|skill=/etc/opencode/skills/opensuse-packaging|skill=$HERE/../skills/opensuse-packaging|" \
-  -e "s|mkdir /etc/opencode/agent|:|" -e "s|/etc/opencode/agent/|$wrap/agent/|" > "$wrap/run.sh"
+  -e "s|mkdir /etc/opencode/agent|:|" -e "s|/etc/opencode/agent/|$wrap/agent/|" \
+  -e "s|/etc/opencode/opencode.jsonc|$HERE/../contrib/harness/opencode-v2/opencode.jsonc|" > "$wrap/run.sh"
 sh "$wrap/run.sh" 2>"$wrap/err"
 cr="$wrap/agent/changes-review.md"; ub="$wrap/agent/geectl-update-build.md"; tr="$wrap/agent/geectl-triage.md"
 [ -s "$cr" ] && grep -qx '    "\*": deny' "$cr" && grep -qx '    "/var/tmp/\*": allow' "$cr" \
   && ! grep -q 'edit' "$ub" && grep -qx '  edit: deny' "$tr" \
-  && pass "agent wrappers: Edit writes, Write only under /var/tmp, neither nothing" \
+  && [ "$(grep -n '"/var/tmp/\*": allow' "$cr" | cut -d: -f1)" -lt "$(grep -n '"\*.claude/settings.json": deny' "$cr" | cut -d: -f1)" ] \
+  && [ "$(grep -n '"\*opencode.jsonc": deny' "$cr" | cut -d: -f1)" -gt 0 ] \
+  && pass "agent wrappers: Edit writes, Write only under /var/tmp with the harness's denies after it, neither nothing" \
   || fail "agent wrappers: $(cat "$wrap/err") $(cat "$cr" 2>/dev/null)"
 grep -q '^RUN mkdir -p .*/home/agent/\.config/geectl ' "$HERE/../contrib/container/Dockerfile" \
   && pass "the image has the mount point of the geectl login files" \
@@ -1195,8 +1198,8 @@ jq -e 'has("experimental") or has("compaction") | not' "$HERE/../contrib/contain
   || fail "the image sets experimental or compaction above the settings file"
 # The sed takes one line: the build and image-check parse what is left, so an
 # experimental object over several lines fails the build instead of leaving lines.
-ocpy="$(grep -o "python3 -c '[^']*' /etc/opencode/opencode.jsonc" "$df" | cut -d"'" -f2)"
-icpy="$(grep -o "python3 -c '[^']*' /etc/opencode/opencode.jsonc" "$HERE/../contrib/container/image-check" | cut -d"'" -f2)"
+ocpy="$(grep -o "python3 -c '[^']*experimental[^']*' /etc/opencode/opencode.jsonc" "$df" | cut -d"'" -f2)"
+icpy="$(grep -o "python3 -c '[^']*experimental[^']*' /etc/opencode/opencode.jsonc" "$HERE/../contrib/container/image-check" | cut -d"'" -f2)"
 sed "$ocsed" "$ocjsonc" > "$work/oc-one.jsonc"
 sed 's/^\(  "experimental": {\) \(.*\)$/\1\n    \2/' "$ocjsonc" | sed "$ocsed" > "$work/oc-multi.jsonc"
 [ -n "$ocpy" ] && [ "$ocpy" = "$icpy" ] && grep -q "&& python3 -c '" "$df" \
@@ -1225,9 +1228,22 @@ done
 ro "$robase"',{"action":"edit","resource":"/var/tmp/*","effect":"allow"}' true || ro_ok=0
 ! ro "$robase"',{"action":"edit","resource":"/var/tmp/*","effect":"allow"}' || ro_ok=0
 ! ro "$robase"',{"action":"edit","resource":"*","effect":"allow"}' true || ro_ok=0
+! ro "$robase"',{"action":"*","resource":"/var/tmp/*","effect":"allow"}' true || ro_ok=0
 [ -n "$rojq" ] && [ "$ro_ok" = 1 ] \
   && pass "image-check's read-only test takes a later allow or ask for edit as undoing its deny, a trailing \" *\" included" \
   || fail "image-check's read-only test: ${rojq:-not found}"
+# ... and the harness's edit denies must come again after that allow.
+hwjq="$(sed -n '/--argjson h "\$harness_denies" '"'"'$/,/"\$scratch\/agents.json"/p' "$HERE/../contrib/container/image-check" \
+  | sed -e '1d' -e '$s/'"'"' "\$scratch.*//')"
+hw() { jq -n -e --arg n r --argjson h '["*opencode.json","*.claude/hooks/*"]' --argjson p "[$1]" "[{id: \"r\", permissions: \$p}] | $hwjq" > /dev/null; }
+hwbase='{"action":"edit","resource":"*opencode.json","effect":"deny"},{"action":"edit","resource":"*.claude/hooks/*","effect":"deny"},{"action":"edit","resource":"*","effect":"deny"},{"action":"edit","resource":"/var/tmp/*","effect":"allow"}'
+hw_ok=1
+hw "$hwbase"',{"action":"edit","resource":"*opencode.json","effect":"deny"},{"action":"edit","resource":"*.claude/hooks/*","effect":"deny"}' || hw_ok=0
+! hw "$hwbase" || hw_ok=0
+! hw "$hwbase"',{"action":"edit","resource":"*opencode.json","effect":"deny"}' || hw_ok=0
+[ -n "$hwjq" ] && [ "$hw_ok" = 1 ] \
+  && pass "image-check refuses a /var/tmp allow that the harness's edit denies do not follow" \
+  || fail "image-check's harness-deny test: ${hwjq:-not found}"
 ! grep -qF "$N-model" <<<"$out" && grep -qF MODEL-SECRET-6 "$FIX/imported" \
   && grep -q "^exec -i $N-obs-agent opencode auth import --server http://127.0.0.1:4096$" "$FIX/podman-calls" \
   && pass "the model credential is imported through a pipe, not mounted" \
