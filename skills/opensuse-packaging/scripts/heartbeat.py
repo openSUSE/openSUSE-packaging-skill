@@ -857,7 +857,7 @@ def model_heartbeats(container, sid):
         for x in (auts.get("data") or [] if isinstance(auts, dict) else [])
         if isinstance(x, dict)
         and ((x.get("action") or {}).get("to") or {}).get("session") == sid
-        and (x.get("trigger") or {}).get("type") == "every"
+        and (x.get("trigger") or {}).get("type") in ("every", "cron")
     ]
 
 
