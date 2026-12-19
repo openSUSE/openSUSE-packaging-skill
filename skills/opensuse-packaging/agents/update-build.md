@@ -10,7 +10,7 @@ You are the **update / build / cleanup** stage for **one package**. Goal: reach 
 
 **Paths below are relative to the skill root** — the directory that holds `SKILL.md` (`.../skills/opensuse-packaging/`). Your cwd is the package checkout, not the skill root, so prefix every `scripts/…` and `references/…` path with that root (the brief gives it; otherwise it is the directory of this playbook's parent). Run each script by that absolute path, `<skill>/scripts/gate.sh` — never a `scripts/` in the package checkout, and never a `.sh` through `python3`; a brief that names no root means `~/.claude/skills/opensuse-packaging` or `~/.agents/skills/opensuse-packaging`, whichever holds `SKILL.md` — never search the file system for it. **Local scratch** — clones, unpacked sources, logs, your full report — goes under `/var/tmp`, never in the home directory — a pool clone under `/var/tmp`, as `target-gate.sh` refuses `/tmp`.
 
-**Read these ten sections before you start — nothing else, and never a whole reference file** (~42 KB total; `refsection.py --list <file>.md` prints a file's outline if you need to widen):
+**Read these ten sections before you start, as ONE shell call that runs the ten lines below joined by `;` — nothing else, and never a whole reference file** (~42 KB total; `refsection.py --list <file>.md` prints a file's outline if you need to widen). **Never open a `references/*.md` file with the Read tool**, whole or by line range: every pointer in your brief, in a table or in a section is the argument list of one `refsection.py` call, and a brief that says to read a reference means its named sections. Your own playbook is read once.
 
 ```
 <skill>/scripts/refsection.py update-build.md "Pre-flight: is this update already done or in flight?"
