@@ -744,12 +744,12 @@ The package holds one `_service`, pinned to a commit of this repository:
   <service name="download_url">
     <param name="protocol">https</param>
     <param name="host">github.com</param>
-    <param name="path">/geckonia/geectl/releases/download/v0.3.6/geectl-0.3.6-x86_64-unknown-linux-gnu.tar.gz</param>
+    <param name="path">/geckonia/geectl/releases/download/v0.4.3/geectl-0.4.3-x86_64-unknown-linux-gnu.tar.gz</param>
   </service>
   <service name="download_url">
     <param name="protocol">https</param>
     <param name="host">github.com</param>
-    <param name="path">/geckonia/geectl/releases/download/v0.3.6/geectl-0.3.6-aarch64-unknown-linux-gnu.tar.gz</param>
+    <param name="path">/geckonia/geectl/releases/download/v0.4.3/geectl-0.4.3-aarch64-unknown-linux-gnu.tar.gz</param>
   </service>
   <service name="download_url">
     <param name="protocol">https</param>
@@ -795,7 +795,7 @@ To build it locally, put the five inputs next to the Dockerfile and build there:
 ```
 cd contrib/container
 git -C ../.. archive --prefix=skill/ -o "$PWD/skill.tar" HEAD
-v=0.3.6   # GEECTL_VERSION of the Dockerfile
+v=0.4.3   # GEECTL_VERSION of the Dockerfile
 f=0.1.3   # FRESHCRAB_VERSION of the Dockerfile
 for arch in x86_64 aarch64; do
   curl -fLO --proto '=https' --tlsv1.2 \
