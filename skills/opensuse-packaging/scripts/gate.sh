@@ -2888,7 +2888,7 @@ changes=( *.changes )
 if [ -e "${changes[0]}" ]; then
   # The format check is geectl's: `changelog validate` owns the newest-N
   # entries' separators, headers, bullets and author form (changes-file-format), the
-  # request/staging/status mentions and the CVE rules (BugReferences); the gate adds no
+  # request/staging/status mentions and the CVE rules (bug-references); the gate adds no
   # author check of its own — generate writes the author, validate checks the
   # form. With a target it also checks the older entries against the target's
   # copy, the .changes count (one entry per SR) and the patch mentions (patches-mentioned-in-changelog);

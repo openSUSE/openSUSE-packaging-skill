@@ -431,7 +431,7 @@ GEETL_OPTS = {
     ),
     "build verdict": (
         "",
-        "format repo arch repos arches target deadline-secs; debug debug-body live all event-bus help",
+        "format repo arch repos arches target deadline-secs; debug debug-body live all require-all event-bus help",
     ),
     "build whatdependson": ("", "format; debug debug-body live help"),
     "build wipe-binaries": (
@@ -440,10 +440,14 @@ GEETL_OPTS = {
     ),
     "changelog generate": ("m", "target-project target-package author message; write"),
     "changelog identity": ("", "; help"),
-    "changelog validate": ("", "target-project target-package entries git-ref;"),
+    "changelog validate": (
+        "",
+        "target-project target-package target-git-ref target-dir entries git-ref expect-cve expect-bug; submission",
+    ),
     "check": ("", "format; debug debug-body live help"),
     "check help": ("", "; "),
     "check install-conflicts": ("", "format; debug debug-body live help"),
+    "check source-urls": ("", "format; debug debug-body live help"),
     "check source-files": ("", "format; debug debug-body live help"),
     "checkout": ("", "rev;"),
     "checkout-pr": ("", "; help"),
@@ -551,9 +555,10 @@ GEETL_OPTS = {
         "",
         "format comment message user group project package commit; debug debug-body live help",
     ),
+    "pull-request validate": ("", "format; debug debug-body live help"),
     "pull-request search": (
         "",
-        "backend format state creator repo reviewer; debug debug-body live help",
+        "backend format state creator repo reviewer reviewer-group; debug debug-body live help",
     ),
     "pull-request show": ("", "format; debug debug-body live help"),
     "pull-request submit": (
@@ -703,9 +708,18 @@ GEETL_OPTS = {
         "",
         "format source-project source-package target-project release-project description; debug debug-body live with-cleanup help",
     ),
+    "ptf": ("", "format; debug debug-body live help"),
+    "ptf create": (
+        "",
+        "format revision repository arch bug base-build seq patch message author wait-secs; debug debug-body live help",
+    ),
+    "ptf set-release": (
+        "",
+        "format bug base-build repository arch release-project release-package seq; debug debug-body live help",
+    ),
     "request forward-check": (
         "",
-        "format batch since user; mine debug debug-body live help",
+        "format batch since user deadline-secs; mine debug debug-body live help",
     ),
     "request help": ("", "; "),
     "request list": ("", "project package state since limit; help"),
@@ -722,7 +736,7 @@ GEETL_OPTS = {
     "request revoke": ("", "comment format; debug debug-body live help"),
     "request search": (
         "",
-        "format request-id project package source-project source-package target-project target-package creator who state type exclude-target-project limit reviewer since; debug debug-body live with-history with-full-history help",
+        "format request-id project package source-project source-package target-project target-package creator who state type exclude-target-project limit reviewer reviewer-group since; debug debug-body live with-history with-full-history help",
     ),
     "request show": ("", "format; debug debug-body live help"),
     "request supersede": ("", "format; debug debug-body live help"),
@@ -882,6 +896,7 @@ GEETL_GROUPS = {
     "meta",
     "person",
     "prjconf",
+    "ptf",
     "pull-request",
     "remote",
     "request",
