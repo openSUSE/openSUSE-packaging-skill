@@ -81,6 +81,7 @@ COPY --from=src /src/skill/contrib/container/CONTAINER.md /etc/opencode/
 COPY --from=src /src/skill/contrib/container/ssh_known_hosts /etc/ssh/ssh_known_hosts
 COPY --from=src /src/skill/contrib/container/ssh_config /etc/ssh/ssh_config.d/50-src-opensuse.conf
 COPY --from=src /src/skill/contrib/container/agent-start /usr/local/bin/agent-start
+COPY --from=src /src/skill/contrib/container/memory-prune /usr/local/bin/memory-prune
 COPY --from=geectl /usr/local/bin/geectl /usr/local/bin/geectl
 COPY --from=freshcrab /usr/local/bin/freshcrab /usr/local/bin/freshcrab
 COPY opencode.json /etc/opencode/
@@ -144,10 +145,10 @@ RUN mkdir -p /work /home/agent/.config/geectl \
         /home/agent/.config/git /home/agent/.ssh \
     && echo 'version: "1"' > /home/agent/.config/gh/config.yml \
     && echo 'unset OPENCODE_PASSWORD' > /etc/opencode/shell-env \
-    && chown -R root:root /etc/opencode /home/agent /usr/local/bin/image-check /usr/local/bin/agent-start \
+    && chown -R root:root /etc/opencode /home/agent /usr/local/bin/image-check /usr/local/bin/agent-start /usr/local/bin/memory-prune \
     && chmod -R a+rX,go-w /etc/opencode /home/agent \
     && chmod 0644 /etc/ssh/ssh_known_hosts /etc/ssh/ssh_config.d/50-src-opensuse.conf \
-    && chmod 0755 /home/agent /usr/local/bin/image-check /usr/local/bin/agent-start
+    && chmod 0755 /home/agent /usr/local/bin/image-check /usr/local/bin/agent-start /usr/local/bin/memory-prune
 
 # BASH_ENV: the server runs each command in a bash, which reads that file first
 # and so starts without the server password.

@@ -1,0 +1,9 @@
+{"type":"entity","name":"obs/foo","entityType":"package","observations":["a"]}
+{"type":"entity","name":"obs/batch-2026-01-02","entityType":"batch","observations":["b"]}
+{"type":"entity","name":"update-2026-01-03T09/foo","entityType":"item","observations":["c"]}
+{"type":"entity","name":"obs/batch-2099-01-01","entityType":"batch","observations":["d"]}
+{"type":"entity","name":"qam/thing","entityType":"x","observations":["e"]}
+{"type":"entity","name":"devel:tools/bar","entityType":"package","observations":["f"]}
+{"type":"entity","name":"plain","entityType":"x","observations":["g"]}
+{"type":"relation","from":"obs/foo","to":"obs/batch-2026-01-02","relationType":"in"}
+{"type":"relation","from":"obs/foo","to":"devel:tools/bar","relationType":"uses"}

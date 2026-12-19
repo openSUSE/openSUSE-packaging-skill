@@ -38,6 +38,7 @@ cd "$scratch"
 	fail "the shell of a command starts with the server password"
 
 [ "$(/usr/local/bin/agent-start echo started)" = started ] || fail "the entrypoint does not run its command"
+/usr/local/bin/memory-prune --help >/dev/null || fail "memory-prune does not run"
 python3 -I "$skill/scripts/heartbeat.py" check --help >/dev/null || fail "the heartbeat check does not run"
 
 while read -r tool; do
