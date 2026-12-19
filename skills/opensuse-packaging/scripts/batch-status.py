@@ -37,7 +37,7 @@ work directory, oldest batch first, with the open decision's ask; --json as a
 list. Both mark an item STALE when it has had no event for --stale-hours
 (default 6) and either names an agent, which alone does not prove the agent
 returned, or names none in a phase that needs one (queued, updating, gating,
-reviewing, fixing, ready-to-file): nobody is moving it.
+reviewing, fixing, ready-to-file) and no recorded blocker: nobody is moving it.
 A new item is checked against the other batches under the work directory's
 status/.new.lock, so two batches cannot start the same item at once.
 
@@ -137,9 +137,11 @@ def hours(value):
 
 
 def stale(item, limit):
-    """No event for `limit` hours on an agent, or on an idle item that needs one;
-    an unreadable time counts."""
-    if not item.get("agent") and item.get("phase") not in NEEDS_AGENT:
+    """No event for `limit` hours on an agent, or on an idle item that needs one
+    and has no recorded blocker; an unreadable time counts."""
+    if not item.get("agent") and (
+        item.get("phase") not in NEEDS_AGENT or item.get("blocker")
+    ):
         return False
     try:
         t = datetime.datetime.strptime(
