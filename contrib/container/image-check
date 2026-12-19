@@ -208,6 +208,8 @@ unsorted=$(jq -r --arg k "$writes $unwritten" '($k | split(" ")) as $k | [.[].pe
 # other writing action the rules name, a deny on every resource that no later
 # rule for it undoes. opencode then hides the tool, or refuses each call to it.
 # With Write, the one later rule may allow edit under /var/tmp (its report).
+harness_denies=$(python3 -c 'import json, re, sys; d = json.loads(re.sub(r"(?m)^[ \t]*//.*$", "", open(sys.argv[1]).read())); print(json.dumps([r["resource"] for r in d["permissions"] if r.get("action") == "edit" and r.get("effect") == "deny"]))' /etc/opencode/opencode.jsonc)
+[ "$harness_denies" != "[]" ] || fail "no edit denies read from /etc/opencode/opencode.jsonc"
 listed=$(jq -r --arg w "$writes" '($w | split(" ")) as $w | [.[].permissions[].action] | unique[]
 	| select(. != "edit" and (. as $a | $w | index([$a])))' "$scratch/agents.json")
 for f in "$skill"/agents/*.md; do
@@ -222,9 +224,16 @@ for f in "$skill"/agents/*.md; do
 			[.[] | select(.id == $n) | .permissions[] | select(.action as $p | $a | test("^" + ($p | glob) + "$"; "s"))]
 			| (map(.resource == "*" and .effect == "deny") | rindex(true)) as $i
 			| $i != null and all(.[$i:][]; .effect == "deny"
-				or ($tmp and $a == "edit" and .resource == "/var/tmp/*"))' "$scratch/agents.json" >/dev/null ||
+				or ($tmp and $a == "edit" and .action == "edit" and .resource == "/var/tmp/*"))' "$scratch/agents.json" >/dev/null ||
 			fail "the read-only sub-agent $name is not denied $action"
 	done
+	# its /var/tmp allow does not undo the harness's edit denies: each comes again after it
+	! $scratch_ok || jq -e --arg n "$name" --argjson h "$harness_denies" '
+		[.[] | select(.id == $n) | .permissions | to_entries[]] as $e
+		| ($e | map(select(.value.effect == "allow")) | map(.key) | max) as $j
+		| $j != null and all($h[]; . as $r | $e | any(.key > $j and .value.action == "edit"
+			and .value.effect == "deny" and .value.resource == $r))' "$scratch/agents.json" >/dev/null ||
+		fail "the sub-agent $name may write a harness-protected path under /var/tmp"
 done
 # Both config files are in effect: a deny of the harness's, and each of those
 # that keep a command away from the server, its password and its logins.
