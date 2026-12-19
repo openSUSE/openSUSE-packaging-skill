@@ -171,6 +171,29 @@ pyg stamp "$SL" "$work/t-bl" t-bl foo ""
 [ -z "$(sv "$SL" build)" ] && grep -qF "build: none recorded" <<<"$out" \
   && pass "stamp: a spec edit leaves the new tree without a build" || { fail "stamp spec edit drops the build"; printf '%s\n' "$out" | sed 's/^/    /'; }
 
+# --show prints the stamp, read-only, against the checkout's tree now.
+shw() { out="$(OBS=$O HOME="$work/home" PATH="$work/obin:$PATH" bash "$GATE" "$work/t-st" --show "$@" 2>&1)"; rc=$?; }
+rm -f "$SF"; shw
+[ "$rc" = 3 ] && grep -q "^STAMP: none" <<<"$out" && pass "--show without a stamp: rc 3, says none" \
+  || { fail "--show no stamp: rc=$rc"; printf '%s\n' "$out" | sed 's/^/    /'; }
+st12=$(mkstamp | cut -c1-12)
+python3 -I -c 'import json, sys; d = json.load(open(sys.argv[1])); d["review"] = {"verdict": "PASS", "time": "T1"}
+d["build"] = {"verdict": "GREEN", "kind": "obs", "srcmd5": "abcdef0123456789", "repos": ["openSUSE_Tumbleweed/x86_64"], "factory": True, "preexisting": []}
+json.dump(d, open(sys.argv[1], "w"))' "$SF"
+before=$(sha256sum "$SF"); shw
+[ "$rc" = 0 ] && grep -qF "tree: $st12 matches" <<<"$out" && grep -qF "review: PASS at T1" <<<"$out" \
+  && grep -qF "build: OBS, sources abcdef012345" <<<"$out" && grep -qF "build repos: openSUSE_Tumbleweed/x86_64; tumbleweed green: True" <<<"$out" \
+  && [ "$(sha256sum "$SF")" = "$before" ] \
+  && pass "--show of the current tree: rc 0, tree, build and review, the stamp unchanged" \
+  || { fail "--show current tree: rc=$rc"; printf '%s\n' "$out" | sed 's/^/    /'; }
+cp "$work/t-st/foo.spec" "$work/t-st.spec.bak"; echo "# edit" >> "$work/t-st/foo.spec"; shw
+[ "$rc" = 3 ] && grep -qF "tree: $st12 DIFFERS" <<<"$out" && [ "$(sha256sum "$SF")" = "$before" ] \
+  && pass "--show after an edit: rc 3, the tree differs, the stamp unchanged" \
+  || { fail "--show edited tree: rc=$rc"; printf '%s\n' "$out" | sed 's/^/    /'; }
+mv "$work/t-st.spec.bak" "$work/t-st/foo.spec"
+shw --full
+[ "$rc" = 2 ] && grep -qF -- "--show prints the recorded stamp and runs no gate" <<<"$out" \
+  && pass "--show with a gate option: usage error" || { fail "--show --full: rc=$rc"; printf '%s\n' "$out" | sed 's/^/    /'; }
 mkstamp > /dev/null; og "$work/t-st"
 grep -q "^VERDICT: RED" <<<"$out" && [ ! -e "$SF" ] && pass "a red gate run deletes the stamp" \
   || { fail "red run and the stamp"; printf '%s\n' "$out" | tail -3 | sed 's/^/    /'; }

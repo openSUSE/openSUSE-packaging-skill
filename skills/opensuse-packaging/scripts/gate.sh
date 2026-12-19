@@ -18,6 +18,7 @@
 #                [--git-base REF] [--build-log FILE] [--cleaner-deviation REASON]
 #                [--no-entry REASON] [--full]
 #        gate.sh [DIR] --review FILE
+#        gate.sh [DIR] --show
 #        gate.sh [DIR] --obs-build [--repos REGEX] [--arches REGEX] [--target PRJ[/PKG]]
 #   DIR          package checkout (default .)
 #   --entries N  entries the submission adds vs the target (`geectl changelog
@@ -86,6 +87,11 @@
 #                first non-empty line starts with PASS and names "tree <key12>",
 #                the tree the last GREEN run printed (a scmsync checkout's or a
 #                geectl working copy's git rev-parse HEAD^{tree} too); needs that GREEN run
+#   --show       print the stamp instead of running the gates, read-only: the
+#                recorded tree and whether the checkout still is that tree, the
+#                gate verdict, the recorded build (log or OBS: repos, Tumbleweed
+#                green, pre-existing reds) and the review; exit 0 when the stamp
+#                is of the current tree, 3 when there is none or it is another's
 #   --obs-build  record OBS's build of the committed tree instead (gate 1 in
 #                OBS-ONLY mode): `geectl build verdict` judges it — the judged
 #                repo/arch/flavor (Tumbleweed on x86_64 and aarch64, Leap 16 too
@@ -764,6 +770,31 @@ def review(path, d, fpath):
     print("VERDICT: GREEN — review PASS recorded for tree %s of %s/%s" % (t[:12], st.get("project"), st.get("package")))
     return 0
 
+
+
+def show(path, d):
+    # read-only: what the stamp holds, against the checkout's tree now
+    fm = files(d)
+    t = key(fm) if fm is not None and present(fm) else ""
+    st = load(path)
+    if not st:
+        print("STAMP: none for this working copy; current tree %s" % (t[:12] or "?"))
+        return 3
+    rec = st.get("tree") or ""
+    same = bool(t) and rec == t
+    print("STAMP: %s/%s, target %s" % (st.get("project"), st.get("package"), st.get("target") or "?"))
+    print("tree: %s %s (current %s)" % (rec[:12] or "?", "matches" if same else "DIFFERS", t[:12] or "?"))
+    print("gate: %s at %s" % (st.get("verdict"), st.get("time")))
+    if st.get("no_entry"):
+        print("no entry: %s" % st["no_entry"])
+    print(build_note(st))
+    b = st.get("build") if isinstance(st.get("build"), dict) else {}
+    if b.get("kind") == "obs":
+        print("build repos: %s; tumbleweed green: %s; pre-existing: %s"
+              % (", ".join(b.get("repos") or []) or "-", b.get("factory"), b.get("preexisting") or "-"))
+    r = st.get("review") if isinstance(st.get("review"), dict) else {}
+    print("review: %s" % ("%s at %s" % (r.get("verdict"), r.get("time")) if r else "none recorded"))
+    return 0 if same else 3
 
 SRCMD5 = re.compile(r"Building \S+ for project '[^']*' repository '[^']*' arch '[^']*' srcmd5 '([0-9a-f]+)'")
 
@@ -2397,7 +2428,7 @@ def validatebase(dest, kind, a, b="", c=""):
 
 
 cmd, args = sys.argv[1], sys.argv[2:]
-fn = {"oldentries": oldentries, "validatebase": validatebase, "link": link, "tracked": tracked, "stamp": stamp, "review": review, "obsbuild": obsbuild,
+fn = {"oldentries": oldentries, "validatebase": validatebase, "link": link, "tracked": tracked, "stamp": stamp, "review": review, "show": show, "obsbuild": obsbuild,
       "buildlogs": buildlogs, "copyright": copyright, "tags": tags,
       "parse": parse, "cleaned": cleaned, "prepkey": prepkey, "hostonly": hostonly, "excerpt": excerpt,
       "need": need, "entry": entry, "comments": comments,
@@ -2408,7 +2439,7 @@ py() { python3 -I -X pycache_prefix="$PYTHONPYCACHEPREFIX" -c "$PY" "$@"; }
 # realpath -m is GNU-only (BSD realpath needs the path to exist): python's
 # realpath canonicalises a path that does not exist yet, on either.
 canon() { python3 -I -c 'import os,sys; print(os.path.realpath(sys.argv[-1]))' -- "$1"; }
-dir=.; entries=1; amend=""; squash=""; rewrap=""; target=""; gitbase=""; buildlogs=(); deviation=""; noentry=""; full=0; review=""; nopts=0
+dir=.; entries=1; amend=""; squash=""; rewrap=""; target=""; gitbase=""; buildlogs=(); deviation=""; noentry=""; full=0; review=""; nopts=0; show=0
 obsbuild=0; repos=""; arches=""
 while [ $# -gt 0 ]; do
   case "$1" in --entries|--amend-top|--squash-mine|--rewrap-mine|--target|--git-base|--build-log|--cleaner-deviation|--no-entry|--review|--repos|--arches) [ $# -ge 2 ] || { echo "$1 needs a value" >&2; exit 2; };; esac
@@ -2430,12 +2461,15 @@ while [ $# -gt 0 ]; do
     --full) full=1; shift ;;
     --review) review=$(canon "$2"); shift 2 ;;
     --obs-build) obsbuild=1; shift ;;
+    --show) show=1; shift ;;
     --repos) repos=$2; shift 2 ;;
     --arches) arches=$2; shift 2 ;;
     -*) echo "gate.sh: unknown option $1" >&2; exit 2 ;;
     *) dir=$1; shift ;;
   esac
 done
+[ "$show" = 0 ] || { [ -z "$review" ] && [ "$obsbuild" = 0 ] && [ "$nopts" = 0 ] && [ -z "$target$repos$arches" ]; } \
+  || { echo "gate.sh: --show prints the recorded stamp and runs no gate: it takes DIR only" >&2; exit 2; }
 [ -z "$review" ] || { [ "$nopts" = 0 ] && [ -z "$target" ]; } || { echo "gate.sh: --review records a verdict and runs no gate: it takes DIR only" >&2; exit 2; }
 [ "$obsbuild" = 0 ] || { [ -z "$review" ] && [ "$nopts" = 0 ]; } \
   || { echo "gate.sh: --obs-build records OBS's build and runs no gate: it takes DIR, --repos, --arches and --target only" >&2; exit 2; }
@@ -2460,6 +2494,10 @@ own=$(git config --get geectl.project 2>/dev/null || true)
 [ -z "$own" ] || backend=$(git config --get geectl.backend 2>/dev/null || true)
 stampf=""; [ -n "$own" ] && [[ $own != */* && $pkg != */* && $pkg != .* ]] \
   && stampf="$HOME/.local/state/opensuse-packaging/gate/obs/$pkg/$own.json"
+if [ "$show" = 1 ]; then
+  [ -n "$stampf" ] || { echo "gate.sh: --show needs a geectl working copy" >&2; exit 2; }
+  py show "$stampf" .; exit $?
+fi
 if [ -n "$review" ]; then
   [ -n "$stampf" ] || { echo "gate.sh: --review needs a geectl working copy" >&2; exit 2; }
   py review "$stampf" . "$review"; exit $?

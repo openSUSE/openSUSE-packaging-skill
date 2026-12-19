@@ -366,6 +366,7 @@ Usage: gate.sh [DIR] [--entries N] [--amend-top AUTHOR] [--squash-mine AUTHOR] [
                [--git-base REF] [--build-log FILE] [--cleaner-deviation REASON]
                [--no-entry REASON] [--full]
        gate.sh [DIR] --review FILE
+       gate.sh [DIR] --show
        gate.sh [DIR] --obs-build [--repos REGEX] [--arches REGEX] [--target PRJ[/PKG]]
   DIR          package checkout (default .)
   --entries N  entries the submission adds vs the target (`geectl changelog
@@ -434,6 +435,11 @@ Usage: gate.sh [DIR] [--entries N] [--amend-top AUTHOR] [--squash-mine AUTHOR] [
                first non-empty line starts with PASS and names "tree <key12>",
                the tree the last GREEN run printed (a scmsync checkout's or a
                geectl working copy's git rev-parse HEAD^{tree} too); needs that GREEN run
+  --show       print the stamp instead of running the gates, read-only: the
+               recorded tree and whether the checkout still is that tree, the
+               gate verdict, the recorded build (log or OBS: repos, Tumbleweed
+               green, pre-existing reds) and the review; exit 0 when the stamp
+               is of the current tree, 3 when there is none or it is another's
   --obs-build  record OBS's build of the committed tree instead (gate 1 in
                OBS-ONLY mode): `geectl build verdict` judges it — the judged
                repo/arch/flavor (Tumbleweed on x86_64 and aarch64, Leap 16 too
