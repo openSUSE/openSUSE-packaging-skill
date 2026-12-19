@@ -75,8 +75,8 @@ self-wakeup or a retry loop to watch one item, and never polls in a `sleep` loop
 pass re-reads its whole context, and a schedule per item outlives the item. What waits
 gets a `--blocker` naming what it waits for, and the next heartbeat looks once:
 
-- **a request or PR**: `sr-status.py ID …` for the items' ids, or `watch-submissions.sh`,
-  which prints only what changed;
+- **a request**: `sr-status.py ID …` for the items' ids, or `watch-submissions.sh`,
+  which prints only what changed; **a PR**: `sr-status.py --pr pool/<pkg>#<n>`;
 - **a Leap pool PR**: `leap-status.sh <pkg>` once per package; a verdict that did not change
   is not recorded again;
 - **an OBS build**: "Build watches in `gating`" above (one bounded `geectl build verdict`,
