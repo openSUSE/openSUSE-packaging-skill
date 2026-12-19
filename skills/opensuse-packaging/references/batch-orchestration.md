@@ -127,7 +127,8 @@ puts reports) it keeps, per batch:
 | `decisions[]` | `id` (`d<N>`), `item`, `ask`, `since`, `answer`, `answered` (null while open) |
 
 - **One event per transition**: the queued candidate, each phase change, each agent start
-  (`--agent`) and end (`--no-agent`), each blocker, each question (`--ask`, which parks the
+  (`--agent`) and end (`--no-agent`), each blocker (a phase change clears it unless the
+  event names `--blocker` again), each question (`--ask`, which parks the
   item in `waiting-user`) and its answer (`--resolve d<N>`, with the answer as the event
   text). An item starts with an event in phase `queued`; any other first event is refused.
   Exact flags: `references/script-usage.md` "Batch runs".
