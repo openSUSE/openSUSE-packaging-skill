@@ -370,6 +370,8 @@ def cmd_event(a, p):
             item["next"] = a.next
         if a.blocker is not None or a.no_blocker:
             item["blocker"] = a.blocker
+        elif phase != old:  # a blocker belongs to the phase that recorded it
+            item["blocker"] = None
         doc["in_flight"] = [
             {"agent": i["agent"], "item": i["id"], "since": i.get("agent_since")}
             for i in doc["items"]
