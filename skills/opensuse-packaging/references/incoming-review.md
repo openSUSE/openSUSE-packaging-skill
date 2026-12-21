@@ -23,8 +23,8 @@ maintainers are never acted on.
    (`--mode run`, `--mode localrun`, `--mode disabledrun`; runall has no mode),
    `geectl checkout` or `geectl update`, `gate.sh` and `target-gate.sh`. A contributor's spec is parsed only by `gate.sh`, in its sandbox, in the
    update that follows the user's go on the accept.
-3. **By verdict:** "PASS", "FIXABLE" and "BLOCK" below. Each starts by posting the recorded
-   comment ("Posting the comment, accepting, declining").
+3. **By verdict:** "PASS", "FIXABLE" and "BLOCK" below. Each starts by reporting the verdict and
+   the recorded comment, posted on the user's go ("Posting the comment, accepting, declining").
 4. **The update** waits while a PASS or FIXABLE item waits for the user's go; after a BLOCK it
    continues. Re-run `scripts/preflight.sh` before packaging: after a PASS accept its FORWARD
    or STOP stands (forward, never repackage); after a FIXABLE accept the update is the

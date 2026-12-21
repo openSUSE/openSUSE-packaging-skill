@@ -1273,6 +1273,8 @@ ASKS = {
     "target's); then file.",
     "gate-args": "{0}, so the guard cannot see whether --review is among them. "
     "Write {s}/gate.sh's arguments out literally (no --review is involved).",
+    "others-item": "{0}: it changes someone else's request or PR, or speaks on it, "
+    "under the user's name; that is the user's call.",
     "others-request": "{0}: closing, superseding, reopening or wiping a request or PR "
     "someone else filed acts on their work as a decline does, and --force skips its "
     "open reviews; that is the user's call.",
@@ -2240,7 +2242,8 @@ def geectl_pool_submit(run, ctx, cwd):
 
 def geectl_pool_pr_write(run, ctx, cwd):
     """pull-request edit or cancel-review-request, live or not, on a pool PR or
-    a reference the guard cannot read."""
+    a reference the guard cannot read; an edit of someone else's PR or
+    request asks."""
     leaf, args = geectl_sub(run)
     if leaf not in ("pull-request edit", "pull-request cancel-review-request"):
         return
@@ -2248,6 +2251,20 @@ def geectl_pool_pr_write(run, ctx, cwd):
     refs = [r for w in pos for r in spellings(w, ctx, cwd, False) or [""]]
     if any(pool_ref(r) for r in refs or [""]):
         block("create-geectl", f"a geectl {leaf} on a pool (or unreadable) PR")
+    if leaf != "pull-request edit":
+        return
+    what = f"geectl {leaf}"
+    for ref in refs or [""]:
+        m = re.fullmatch(r"obs:(\d+)", ref)
+        g = re.fullmatch(r"gitea:([^/]+)/([^#]+)#(\d+)", ref)
+        if m:
+            others_request(m.group(1), what, ctx, "others-item")
+        elif g:
+            why = others_pr(*g.groups(), ctx)
+            if why:
+                ask(ctx, "others-item", f"{what} {ref}: {why}")
+        else:
+            ask(ctx, "others-item", f"{what}: cannot tell which PR it edits")
 
 
 def geectl_submit_as_file(run, ctx, cwd):
@@ -3338,9 +3355,9 @@ def geectl_request_verbs(leaf, args, ctx, cwd):
     change-review-state as the accept, decline or reopen it makes. A
     change-state or change-review-state without --live changes nothing and is
     not judged, and
-    try-change-state is a dry-run probe by definition. add-review and
-    add-comment carry no action to judge here; the comment's text is judged
-    for bot directives."""
+    try-change-state is a dry-run probe by definition. add-review on a
+    request someone else filed asks. add-comment carries no action to judge
+    here; the comment's text is judged for bot directives."""
     opts, pos = geectl_args(leaf, args)
     keys = {k for k, _ in opts}
     if (
@@ -3430,6 +3447,11 @@ def geectl_request_verbs(leaf, args, ctx, cwd):
                 f"cannot tell what geectl {leaf} {shown(pos[1]) if len(pos) > 1 else ''} does",
             )
         return
+    if leaf == "request add-review":
+        ids = [r for w in pos[:1] for r in spellings(w, ctx, cwd, False) or [""]]
+        for rid in ids or [""]:
+            others_request(rid, "geectl request add-review", ctx, "others-item")
+        return
     if leaf == "request supersede":
         reviewer_acts(ctx, "geectl request supersede")
         ids = [r for w in pos[:1] for r in spellings(w, ctx, cwd, False) or [""]]
@@ -3472,7 +3494,7 @@ def geectl_pull_verbs(leaf, args, ctx, cwd):
         if m:
             rid = m.group(1)
             if leaf == "pull-request approve":
-                accept_one(rid, ctx, "", True)
+                accept_one(rid, ctx)
             elif leaf == "pull-request merge":
                 accept_one(rid, ctx, "--force" if "--force" in keys else "")
                 if "--live" in keys:  # it always forwards; --no-forward is refused
@@ -3657,16 +3679,16 @@ def geectl_prefetch(run, ctx, cwd):
     obs_batch(paths[:256], ctx)
 
 
-def others_request(rid, what, ctx):
-    """Ask when what closes, reopens or forces request rid and someone else
-    filed it, or when that cannot be told."""
+def others_request(rid, what, ctx, rule="others-request"):
+    """Ask when what closes, reopens, forces or edits request rid and someone
+    else filed it, or when that cannot be told."""
     if not rid.isdigit():
-        ask(ctx, "others-request", f"{what}: cannot tell which request it takes")
+        ask(ctx, rule, f"{what}: cannot tell which request it takes")
         return
     ok, text = obs_get(f"/request/{rid}", ctx)
     req = xml_root(text) if ok and text else None
     if req is None or req.tag != "request":
-        ask(ctx, "others-request", f"{what} {rid}: cannot read the request")
+        ask(ctx, rule, f"{what} {rid}: cannot read the request")
         return
     user, creator = obs_user(ctx), req.get("creator") or "no one named"
     if not user:
@@ -3675,7 +3697,7 @@ def others_request(rid, what, ctx):
         why = f"filed by {creator}"
     else:
         return
-    ask(ctx, "others-request", f"{what} {rid}: {why}")
+    ask(ctx, rule, f"{what} {rid}: {why}")
 
 
 def sources(words, ctx, cwd):
@@ -3688,17 +3710,13 @@ def sources(words, ctx, cwd):
     return [(s, p) for s in srcs for p in pkgs]
 
 
-def accept_one(rid, ctx, forced="", review=False):
+def accept_one(rid, ctx, forced=""):
     """accept_forward's rules on one request id (forced: the option or
-    parameter that forces it). A request accept of one someone else filed
+    parameter that forces it). An accept or approve of one someone else filed
     goes to foreign_accept(), and one whose creator cannot be told is refused,
-    since it may be someone else's; the user's own, and a review accept
-    (review: the user as a reviewer, on Factory's packages too), are asked
-    unless autoforward-gate.sh's ELIGIBLE holds (accept_eligible())."""
+    since it may be someone else's; the user's own is asked unless
+    autoforward-gate.sh's ELIGIBLE holds (accept_eligible())."""
     reviewer_acts(ctx, f"accepting request {rid}")
-    if review:
-        accept_eligible(rid, ctx)
-        return
     if not rid.isdigit():
         block(
             "incoming-accept",
@@ -4468,7 +4486,7 @@ def stamped_comment(kind, item, creator, text):
     )
     return (
         f"{item} by {creator}: {review_facts(st, nobuild)}; the recorded review is "
-        f"shown to the maintainer first; post it on his go. Its comment:\n{text}\n"
+        f"shown to the maintainer first; post it on their go\nIts comment:\n{text}"
     )
 
 
@@ -4965,7 +4983,9 @@ def comment_rules(name, run, ctx, cwd, lit=None):
             refs = [r for w in pos for r in spellings(w, ctx, cwd, False) or [""]]
             why = geectl_comment(leaf, opts, refs, text, ctx)
             if why:
-                ask(ctx, "comment", f"geectl {leaf}: {why}")
+                # A recorded comment goes after the rule's text, where it reads whole.
+                why, cut, body = why.partition("\nIts comment:\n")
+                ask(ctx, "comment", f"geectl {leaf}: {why}", cut[1:] + body)
         return
     if name != "git-obs":
         return

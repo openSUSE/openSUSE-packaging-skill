@@ -10734,5 +10734,54 @@
       "command": "geectl request file --source-project home:tester:branches:devel:tools --source-package lsb --description 'Update lsb to 1.1: lockstep with lsa' --changes-entry '- Update' --live"
     },
     "cwd": "@PLAIN@"
+  },
+  "geectl-approve-obs-contrib": {
+    "tool_name": "Bash",
+    "tool_input": {
+      "command": "geectl pull-request approve obs:1391011 --comment x --live"
+    },
+    "cwd": "@PLAIN@"
+  },
+  "geectl-approve-obs-stamped": {
+    "tool_name": "Bash",
+    "tool_input": {
+      "command": "geectl pull-request approve obs:1391001 --live"
+    },
+    "cwd": "@PLAIN@"
+  },
+  "geectl-approve-obs-own": {
+    "tool_name": "Bash",
+    "tool_input": {
+      "command": "geectl pull-request approve obs:1390001 --live"
+    },
+    "cwd": "@PLAIN@"
+  },
+  "geectl-add-review-contrib": {
+    "tool_name": "Bash",
+    "tool_input": {
+      "command": "geectl request add-review --user someone --comment 'please look' 1391011 --live"
+    },
+    "cwd": "@PLAIN@"
+  },
+  "geectl-add-review-own": {
+    "tool_name": "Bash",
+    "tool_input": {
+      "command": "geectl request add-review --user someone --comment 'please look' 1390001 --live"
+    },
+    "cwd": "@PLAIN@"
+  },
+  "edit-geectl-contrib-body": {
+    "tool_name": "Bash",
+    "tool_input": {
+      "command": "geectl pull-request edit gitea:incorg/incgit#5 --body b --live"
+    },
+    "cwd": "@PLAIN@"
+  },
+  "edit-geectl-own-body": {
+    "tool_name": "Bash",
+    "tool_input": {
+      "command": "geectl pull-request edit gitea:AI/mistral-vibe#7 --body b --live"
+    },
+    "cwd": "@PLAIN@"
   }
 }

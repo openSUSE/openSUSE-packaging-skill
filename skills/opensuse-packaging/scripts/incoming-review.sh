@@ -2116,7 +2116,7 @@ def record(ident, verdict, comment, want, tmp):
     for x in stamp["findings"]:
         say("- " + x)
     if ok:
-        say("comment_sha256 %s: post exactly the recorded comment (the stamp's comment field)" % stamp["comment_sha256"])
+        say("comment_sha256 %s: post only the recorded comment (the stamp's comment field), on the user's go" % stamp["comment_sha256"])
     else:
         say("the comment breaks a rule (%s): the stamp allows no comment; fix it and record again" % "; ".join(faults))
     return 0
