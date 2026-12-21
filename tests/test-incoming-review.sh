@@ -236,6 +236,18 @@ if k("kind", "obs") == "obs":
     if branch:
         linkbytes = ('<link project="%s" package="%s" baserev="%s">\n<patches>\n  <branch/>\n</patches>\n</link>\n' % (
             linkto[0], linkto[1], base)).encode()
+    # linkform nopkg: no package attribute, which OBS reads as the link's own
+    # name, as a branch link has it; quoted: that, in single quotes; self: no
+    # project or package, a link to itself; garbage: no <link> element at all
+    form = k("linkform", "")
+    if form in ("nopkg", "quoted", "self"):
+        linkbytes = re.sub(rb' package="[^"]*"', b"", linkbytes)
+    if form == "quoted":
+        linkbytes = linkbytes.replace(b'"', b"'")
+    elif form == "self":
+        linkbytes = re.sub(rb' project="[^"]*"', b"", linkbytes)
+    elif form == "garbage":
+        linkbytes = b"not a link\n"
     pin = dict(src, _link=linkbytes) if branch else {"_link": linkbytes} if link else src
     now = dict(pin, **({"later.patch": b"later\n"} if k("moved", "0") == "1" else {}))
     if link:
@@ -571,6 +583,18 @@ grep -qF -- "--- a/foo-1.0.tar.gz" <<<"$out" && pass "show-branch-link: the repl
   || { fail "show-branch-link: foo-1.0.tar.gz is not removed"; printf '%s\n' "$out" | sed 's/^/    /'; }
 fresh show-branch-link-nobase; knob link 1; knob branch nobase; fix
 irv --show sr#1001; expect show-branch-link-nobase 5 "LOOKUP FAILED: geectl remote list-files devel:example foo --rev"
+# A branch link names no package when it links to its own name; one that links
+# to itself, or is no <link> document, still refuses.
+fresh show-branch-link-nopkg; knob link 1; knob branch 1; knob linkform nopkg
+printf 'old\n' > "$D/tgt/foo-1.0.tar.gz"; printf 'new\n' > "$D/src/foo-1.1.tar.gz"; fix
+irv --show sr#1001; expect show-branch-link-nopkg 0 "1 added, 1 removed"
+fresh show-branch-link-quoted; knob link 1; knob branch 1; knob linkform quoted
+printf 'old\n' > "$D/tgt/foo-1.0.tar.gz"; printf 'new\n' > "$D/src/foo-1.1.tar.gz"; fix
+irv --show sr#1001; expect show-branch-link-quoted 0 "1 added, 1 removed"
+fresh show-link-self; knob link 1; knob branch 1; knob linkform self; fix
+irv --show sr#1001; expect show-link-self 5 "an unreadable _link"
+fresh show-link-garbage; knob link 1; knob branch 1; knob linkform garbage; fix
+irv --show sr#1001; expect show-link-garbage 5 "an unreadable _link"
 # A link pinned to a rev of the target expands against that rev, not the target as it is.
 fresh record-link-target-pinned; knob link 1; knob linkrev 2; fix
 refused record-link-target-pinned PASS "its rev 3 is not its expanded srcmd5"
