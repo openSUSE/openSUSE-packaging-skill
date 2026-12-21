@@ -54,12 +54,16 @@ notfound() {
 }
 echo "geectl $*" >> "$FIX/calls"
 # Every read names its format: a configured default must not change what the script parses.
-_a=(); _f=""; while [ $# -gt 0 ]; do case $1 in --format) [ -z "$_f" ] || { echo "error: the argument '--format <FORMAT>' cannot be used multiple times" >&2; exit 2; }; _f=$2; [ "$2" = json ] || _a+=("$1" "$2"); shift 2 ;; *) _a+=("$1"); shift ;; esac; done
+_a=(); _f=""; out=""; while [ $# -gt 0 ]; do case $1 in --output) out=$2; shift 2 ;; --format) [ -z "$_f" ] || { echo "error: the argument '--format <FORMAT>' cannot be used multiple times" >&2; exit 2; }; _f=$2; [ "$2" = json ] || _a+=("$1" "$2"); shift 2 ;; *) _a+=("$1"); shift ;; esac; done
 [ -n "$_f" ] || { echo "fake geectl: no --format: ${_a[*]}" >&2; exit 99; }
 set -- "${_a[@]}"
 f="$FIX/geectl/$(printf %s "$*" | tr -c 'A-Za-z0-9._:-' '_')"
 [ ! -e "$f.fail" ] || { echo "Server returned an error: HTTP Error 500: Internal Server Error" >&2; exit 1; }
 [ -f "$f" ] || notfound "$@" 
+case "$1 $2" in
+  "remote cat") iconv -f UTF-8 -t UTF-8 "$f" >/dev/null 2>&1 || { echo "error: Server returned an error: response body is not valid UTF-8" >&2; exit 5; } ;;
+  "remote download") cat "$f" > "$out"; printf '{"path":"%s","size_bytes":%d}\n' "$out" "$(stat -c %s "$f")"; exit 0 ;;
+esac
 cat "$f"
 EOF
 # curl as the recorder runs it: one request, its status, the address it reached
@@ -171,6 +175,10 @@ def cat_key(prj, pkg, name, rev=None):
     return "remote cat%s --format text %s %s %s" % (" --rev " + rev if rev else "", prj, pkg, name)
 
 
+def dl_key(prj, pkg, name, rev):
+    return "remote download --rev %s %s %s %s" % (rev, prj, pkg, name)
+
+
 RESULTS = "openSUSE_Tumbleweed x86_64 succeeded\nopenSUSE_Tumbleweed aarch64 succeeded\n16.0 x86_64 succeeded\n16.0 aarch64 succeeded"
 SMETA = "openSUSE_Tumbleweed devel:example openSUSE_Tumbleweed\n16.0 devel:example 16.0"
 
@@ -270,6 +278,7 @@ if k("kind", "obs") == "obs":
     catfiles = tgt if (link and not branch and tgt is not None) else src
     for n, b in catfiles.items():
         put("geectl", cat_key(sprj, spkg, n, fetchsrc), b)
+        put("geectl", dl_key(sprj, spkg, n, fetchsrc), b)
     results(sprj, spkg, logsrc)
     repos = [{"name": r, "arch": ["x86_64", "aarch64"], "paths": [{"project": p, "repository": pr}]}
              for r, p, pr in (ln.split() for ln in k("smeta", SMETA).splitlines())]
@@ -280,6 +289,7 @@ if k("kind", "obs") == "obs":
         put("geectl", "remote package-log %s %s --limit 1" % (tprj, tpkg), log_json(tprj, tpkg, tsrc))
         for n, b in tgt.items():
             put("geectl", cat_key(tprj, tpkg, n, tsrc), b)
+            put("geectl", dl_key(tprj, tpkg, n, tsrc), b)
         results(tprj, tpkg, tsrc, "tresults")
         if link and tuple(linkto) != (tprj, tpkg):
             put("geectl", "remote list-files %s %s" % (linkto[0], linkto[1]), list_json(linkto[0], linkto[1], tgt))
@@ -1021,6 +1031,10 @@ refused record-vendor-archive PASS "vendor.tar.zst added: a service-made vendor 
 fresh record-binary-no-url; printf 'PNG\0data\n' > "$D/src/logo.png"; fix
 refused record-binary-no-url PASS "logo.png is binary, added, and no Source URL names it"
 
+# A binary that is not UTF-8 is fetched whole (remote cat refuses it) and judged as a binary.
+fresh record-binary-not-utf8; printf 'PK\3\4\0\377old' > "$D/tgt/data.zip"; printf 'PK\3\4\0\377new' > "$D/src/data.zip"; fix
+refused record-binary-not-utf8 PASS "data.zip is binary, changed, and no Source URL names it"
+
 fresh record-diff-cap; python3 -I -c 'import sys; open(sys.argv[1], "w").write("line\n" * 40000)' "$D/src/big.patch"; fix
 refused record-diff-cap PASS "the diff is over the 128 KiB cap"
 
@@ -1242,7 +1256,7 @@ fresh lk-meta; fix; touch "$D/geectl/$(fk "remote project-meta $SP").fail"; lk "
 fresh lk-jobhistory; fix; : > "$D/geectl/$(fk "build job-history $SP openSUSE_Tumbleweed x86_64 --package foo --limit 1")"
 lk "an empty job history" "an empty answer" record
 fresh lk-file; fix; SSRC=$(python3 -I -c 'import json,sys; print(json.load(open(sys.argv[1]))["entries"][0]["srcmd5"])' "$D/geectl/$(fk "remote package-log $SP foo --range 3:3")")
-printf 'tampered\n' > "$D/geectl/$(fk "remote cat --rev $SSRC --format text $SP foo foo.spec")"
+printf 'tampered\n' > "$D/geectl/$(fk "remote download --rev $SSRC $SP foo foo.spec")"
 lk "a file whose bytes do not match its md5" "the bytes fetched do not match"
 fresh lk-pr-404; knob kind gitea; fix; rm "$D/geectl/$(fk "pull-request show gitea:pool/foo#7")"
 irv --show pool/foo#7; expect "lookup-fails-is-5: PR 404" 5 "geectl pull-request show gitea:pool/foo#7 --format json failed"
