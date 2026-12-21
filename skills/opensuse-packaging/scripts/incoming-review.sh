@@ -1725,7 +1725,20 @@ def derive_obs(rid, tmp):
     f.info.insert(0, "%s by %s: submit %s -> %s/%s%s" % (f.label, f.creator, what, tprj, tpkg, opts))
 
     def fetcher(prj, pkg, srcmd5):
-        return lambda n, _: geectl(["remote", "cat", "--rev", srcmd5, "--format", "text", prj, pkg, n], text=True, empty_ok=True)
+        # remote cat is text only: a binary source fails it, so every file is downloaded
+        def fetch(n, _):
+            path = os.path.join(tmp, "fetched")
+            geectl(["remote", "download", "--rev", srcmd5, "--output", path, prj, pkg, n])
+            try:
+                with open(path, "rb") as fh:
+                    return fh.read()
+            except OSError as e:
+                raise Lookup("%s: the download left no file (%s)" % (shown(n), e.strerror))
+            finally:
+                if os.path.lexists(path):
+                    os.unlink(path)
+
+        return fetch
 
     md5ok = lambda b, ident: hashlib.md5(b).hexdigest() == ident  # noqa: E731
     src, base = pair(Tree(sfiles, fetcher(sprj, spkg, ssrc), md5ok), Tree(tfiles, fetcher(tprj, tpkg, tsrc), md5ok))
