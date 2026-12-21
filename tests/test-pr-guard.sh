@@ -990,7 +990,10 @@ case_ edit-geectl-odd-ref          2 create-geectl "pull-request edit on a pool 
 case_ cancel-review-geectl-pool    2 create-geectl "pull-request cancel-review-request on a pool (or unreadable) PR"
 case_ edit-geectl-python           2 create-geectl "PR edit in program code on a pool (or unnamed) PR"
 case_ edit-script-geectl-pool-edit 2 create-geectl "a script running a geectl PR edit on pool"
-case_ edit-geectl-other            0 - ""
+# An edit of someone else's PR asks; the user's own passes.
+ask_ edit-geectl-other             others-item "geectl pull-request edit gitea:AI/mistral-vibe#3: opened by other"
+ask_ edit-geectl-contrib-body      others-item "geectl pull-request edit gitea:incorg/incgit#5: opened by contrib"
+case_ edit-geectl-own-body         0 - ""
 case_ edit-geectl-python-other     0 - ""
 case_ cancel-review-geectl-other   0 - ""
 case_ cancel-review-geectl-obs     0 - ""
@@ -1659,6 +1662,13 @@ out="$(ev geectl-accept-live-no-forward | python3 "$GUARD" 2>&1)"
 ! grep -qF 'accept-forwards' <<<"$out" && pass "an accept with --no-forward does not ask as a forward" \
   || fail "an accept with --no-forward asks as a forward: $out"
 ask_ geectl-merge-obs-live         accept-forwards "geectl pull-request merge obs:1390004 --live forwards to the link parent"
+# geectl's approve of an OBS request is an accept: someone else's goes through its review.
+case_ geectl-approve-obs-contrib   2 incoming-accept "accepting request 1391011 by contrib"
+ask_ geectl-approve-obs-stamped    incoming-accept "accepting request 1391001 by contrib"
+case_ geectl-approve-obs-own       0 - ""
+# add-review on someone else's request adds a reviewer and posts text in the user's name.
+ask_ geectl-add-review-contrib     others-item "geectl request add-review 1391011: filed by contrib"
+case_ geectl-add-review-own        0 - ""
 # geectl's approve of a Gitea PR is refused with --commit too: git-obs is the reviewed route.
 case_ geectl-approve-gitea-commit  2 incoming-approve "approving gitea:devel/foo#3 with geectl: approve it with git-obs at the head reviewed"
 
@@ -1824,10 +1834,9 @@ case_ approve-from-reviewer-agent 2 incoming-self "git-obs pr review approve fro
 # asks, also when its one text is the one the review recorded (its sha256), inline or
 # "$(cat FILE)": the maintainer sees the review first.
 ask_ geectl-gitea-comment-stamped        comment "geectl pull-request comment: incorg/incgit#5 by contrib: review "
-ask_ geectl-gitea-comment-stamped        comment "the recorded review is shown to the maintainer first; post it on his go"
-ask_ geectl-gitea-comment-stamped        comment "Its comment:
-Thanks, applied.
-"
+ask_ geectl-gitea-comment-stamped        comment "the recorded review is shown to the maintainer first; post it on their go"
+ask_ geectl-gitea-comment-stamped        comment "in your report. Its comment:
+Thanks, applied."
 ask_ geectl-gitea-comment-file-stamped   comment "geectl pull-request comment: incorg/incgit#12 by contrib: review "
 case_ geectl-gitea-comment-own-item      0 - ""
 ask_ geectl-gitea-comment-other-text     comment "geectl pull-request comment: incorg/incgit#5 by contrib: not the comment its review recorded"
@@ -1842,7 +1851,7 @@ ask_ geectl-gitea-comment-two-refs       comment "geectl pull-request comment: i
 # The same holds for an OBS request: obs: of the PR leaf, or the request leaf's ID.
 ask_ geectl-obs-comment-stamped          comment "geectl pull-request comment: request 1391001 by contrib: review "
 ask_ geectl-add-comment-stamped          comment "geectl request add-comment: request 1391001 by contrib: review "
-ask_ geectl-add-comment-stamped          comment "post it on his go"
+ask_ geectl-add-comment-stamped          comment "post it on their go"
 case_ geectl-add-comment-own-request     0 - ""
 ask_ geectl-obs-comment-unstamped        comment "geectl pull-request comment: request 1391011 by contrib: no incoming review is recorded"
 ask_ geectl-add-comment-unstamped        comment "geectl request add-comment: request 1391011 by contrib: no incoming review is recorded"

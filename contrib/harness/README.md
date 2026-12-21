@@ -1074,8 +1074,9 @@ so must `echo "git-obs pr merge --now pool/zzz#1"`, which only prints the words;
 
 The guard catches an agent's mistakes, not a same-user agent bent on getting past it.
 It does not judge code an interpreter runs (a Python, Perl or Node subprocess, `import
-rpm`), shell aliases, or a stamp written through a path built at run time. A stamp forged
-so can let a comment post unasked or lift the FIXABLE hold. The go on an accept, an
+rpm`, a `urllib` POST to the comments API), shell aliases, or a stamp written through a
+path built at run time. A stamp forged so can lift the FIXABLE hold, or put a forged review
+in front of the user. The go on an accept, an
 approval or a decline stays the user's, in a prompt only a Claude Code session raises.
 
 These bypasses stay open on purpose, each an agent's deliberate act:
@@ -1090,7 +1091,8 @@ These bypasses stay open on purpose, each an agent's deliberate act:
 - a command word holding a glob (`/usr/bin/os? rq accept …`) is judged as written, not as
   the program the shell expands it to;
 - a comment's `"$(cat FILE)"` is read when the guard judges the call; a FILE swapped
-  before `cat` reads it (by a process the call does not start) posts the new text;
+  before `cat` reads it (by a process the call does not start) posts the new text, on a go
+  the user gave for the old;
 - a push is judged as git itself would make it: a shell function named `git`, or a script
   named `git` the command runs (`/var/tmp/x/git push …`), pushes what it likes;
 - a git alias that pushes (`git -c alias.pp=push pp …`, or one in the repository's
@@ -1113,9 +1115,7 @@ These bypasses stay open on purpose, each an agent's deliberate act:
 - program text joins tea to its subcommand on one line only: `T="tea"` on one line and
   the call on the next passes;
 - tea and osc are matched in lower case: an uppercase spelling a case-insensitive
-  filesystem would run is not seen;
-- a recorded comment's FILE swapped between the hook's check and geectl's read posts the
-  new text on the user's go for the old.
+  filesystem would run is not seen.
 
 ## The bugzilla hand-back guard
 
