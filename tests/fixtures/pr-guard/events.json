@@ -8282,6 +8282,34 @@
     },
     "cwd": "@PLAIN@"
   },
+  "geectl-accept-inc-pass": {
+    "tool_name": "Bash",
+    "tool_input": {
+      "command": "geectl request accept --comment ok --no-forward 1391001 --live"
+    },
+    "cwd": "@PLAIN@"
+  },
+  "geectl-accept-inc-branch": {
+    "tool_name": "Bash",
+    "tool_input": {
+      "command": "geectl request accept --comment ok --no-forward 1391025 --live"
+    },
+    "cwd": "@PLAIN@"
+  },
+  "geectl-accept-inc-branch-moved": {
+    "tool_name": "Bash",
+    "tool_input": {
+      "command": "geectl request accept --comment ok --no-forward 1391026 --live"
+    },
+    "cwd": "@PLAIN@"
+  },
+  "geectl-accept-inc-moved": {
+    "tool_name": "Bash",
+    "tool_input": {
+      "command": "geectl request accept --comment ok --no-forward 1391004 --live"
+    },
+    "cwd": "@PLAIN@"
+  },
   "geectl-merge-obs-live": {
     "tool_name": "Bash",
     "tool_input": {

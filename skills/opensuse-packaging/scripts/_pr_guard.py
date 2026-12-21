@@ -2685,7 +2685,7 @@ def geectl_meta_xml(kind, data):
     return ET.tostring(root, encoding="unicode")
 
 
-def geectl_branch_merge(prj, pkg, target, entries, tfiles, ctx):
+def geectl_branch_merge(prj, pkg, target, entries, tfiles, ctx, rev=None):
     """(True, entries) for the expanded files of link prj/pkg, as OBS
     expands it against the target's files (at the link's rev when it pins
     one, else tfiles): for a branch link (a <branch/> patch and a baserev),
@@ -2694,23 +2694,30 @@ def geectl_branch_merge(prj, pkg, target, entries, tfiles, ctx):
     link with no patches, the link's own files replacing or adding to the
     target's. (False, why) for a link that applies other patches, or when
     the _link, the base or the target cannot be read."""
-    ok, cat = geectl_read(["remote", "cat", prj, pkg, "_link"], ctx)
+    pinned = ["--rev", rev] if rev else []
+    ok, cat = geectl_read(["remote", "cat", *pinned, prj, pkg, "_link"], ctx)
     if not ok or cat is None:
         return False, cat or f"cannot read the _link of {prj}/{pkg}"
+    import xml.etree.ElementTree as ET
+
     text = cat.get("content") or ""
-    tag = re.search(r"<link\b[^>]*>", text)
-    if not tag:
+    try:
+        root = None if "<!" in text else ET.fromstring(text)
+    except ET.ParseError:
+        root = None
+    if root is None or root.tag != "link":
         return False, f"cannot read the _link of {prj}/{pkg}"
-    base = re.search(r'\bbaserev="([^"]+)"', tag.group(0))
-    branch = base and re.search(r"<branch\s*/>", text)
-    patches = re.search(r"<patches\b[^>]*>(.*?)</patches>", text, re.S)
-    if not branch and patches and re.search(r"<\w", patches.group(1)):
+    base = root.get("baserev")
+    patches = [e.tag for e in root.findall("patches/*")]
+    # a branch link: a <branch/> patch alone, which merges; any other patch only OBS applies
+    branch = base and patches == ["branch"]
+    if patches and not branch:
         return False, f"the _link of {prj}/{pkg} applies patches"
     tprj, tpkg = target.get("project") or "", target.get("package") or ""
     what = f"cannot read {tprj}/{tpkg}, the target of the link {prj}/{pkg}"
-    pin = re.search(r'\brev="([^"]+)"', tag.group(0))
+    pin = root.get("rev")
     if pin:
-        args = ["remote", "list-files", tprj, tpkg, "--rev", pin.group(1)]
+        args = ["remote", "list-files", tprj, tpkg, "--rev", pin]
         ok, tfiles = geectl_read(args, ctx)
         if not ok:
             return False, tfiles
@@ -2721,7 +2728,7 @@ def geectl_branch_merge(prj, pkg, target, entries, tfiles, ctx):
         merged.update((f.get("name"), f) for f in entries)
         merged.pop("_link", None)
         return True, [merged[n] for n in sorted(merged, key=str)]
-    args = ["remote", "list-files", tprj, tpkg, "--rev", base.group(1)]
+    args = ["remote", "list-files", tprj, tpkg, "--rev", base]
     ok, bfiles = geectl_read(args, ctx)
     if not ok:
         return False, bfiles
@@ -2739,26 +2746,61 @@ def geectl_branch_merge(prj, pkg, target, entries, tfiles, ctx):
     return True, [merged[n] for n in sorted(merged, key=str)]
 
 
-def geectl_listing_xml(prj, pkg, ctx, expand=False):
+def geectl_rev_link(prj, pkg, rev, ctx):
+    """(True, {"project", "package"}) the _link of prj/pkg at rev names, a
+    name it leaves out the link's own as OBS reads it; (False, why) when it
+    cannot be read, is no <link> document or links to itself."""
+    import xml.etree.ElementTree as ET
+
+    ok, cat = geectl_read(["remote", "cat", "--rev", rev, prj, pkg, "_link"], ctx)
+    if not ok or cat is None:
+        return False, cat or f"cannot read the _link of {prj}/{pkg} at rev {rev}"
+    text = cat.get("content") or "" if isinstance(cat, dict) else ""
+    try:
+        root = None if "<!" in text else ET.fromstring(text)
+    except ET.ParseError:
+        root = None
+    if root is None or root.tag != "link":
+        return False, f"cannot read the _link of {prj}/{pkg} at rev {rev}"
+    target = {
+        "project": root.get("project") or prj,
+        "package": root.get("package") or pkg,
+    }
+    if (target["project"], target["package"]) == (prj, pkg):
+        return False, f"the _link of {prj}/{pkg} at rev {rev} links to itself"
+    return True, target
+
+
+def geectl_listing_xml(prj, pkg, ctx, expand=False, rev=None):
     """(True, text) for the source listing document of prj/pkg, (True, None)
     for a 404, (False, why) for a failed lookup: remote list-files, with the
     link target merged as <linkinfo> and, when expand, the link's expanded
     files as the entries (geectl_branch_merge()). The
     directory's srcmd5 is the first entry of the package log of the project
     whose files are listed, best-effort: when the log cannot be read the
-    listing carries no srcmd5, and a rule that needs one refuses."""
+    listing carries no srcmd5, and a rule that needs one refuses. At rev,
+    the package's own files and _link as of that revision, and its srcmd5
+    that revision's (a link's own, not its expansion's), never best-effort."""
     import xml.etree.ElementTree as ET
 
-    ok, files = geectl_read(["remote", "list-files", prj, pkg], ctx)
+    pinned = ["--rev", rev] if rev else []
+    ok, files = geectl_read(["remote", "list-files", prj, pkg, *pinned], ctx)
     if not ok:
         return False, files
     if files is None:
         return True, None
-    ok, link = geectl_read(["remote", "link-target", prj, pkg], ctx)
-    if not ok:
-        return False, link
-    target = (link or {}).get("target") if isinstance(link, dict) else None
     entries = files.get("files") or []
+    if rev:
+        target = None
+        if any(f.get("name") == "_link" for f in entries):
+            ok, target = geectl_rev_link(prj, pkg, rev, ctx)
+            if not ok:
+                return False, target
+    else:
+        ok, link = geectl_read(["remote", "link-target", prj, pkg], ctx)
+        if not ok:
+            return False, link
+        target = (link or {}).get("target") if isinstance(link, dict) else None
     log_prj, log_pkg = prj, pkg
     if expand and target:
         ok, tfiles = geectl_read(
@@ -2772,20 +2814,26 @@ def geectl_listing_xml(prj, pkg, ctx, expand=False):
         )
         if not ok:
             return False, tfiles
-        ok, merged = geectl_branch_merge(prj, pkg, target, entries, tfiles, ctx)
+        ok, merged = geectl_branch_merge(prj, pkg, target, entries, tfiles, ctx, rev)
         if not ok:
             return False, merged
         entries = merged
-        if tfiles is not None:
+        if tfiles is not None and not rev:
             log_prj, log_pkg = (
                 target.get("project") or prj,
                 target.get("package") or pkg,
             )
     srcmd5 = ""
-    ok, log = geectl_read(["remote", "package-log", log_prj, log_pkg], ctx)
-    if ok and isinstance(log, dict):
-        first = (log.get("entries") or [None])[0] or {}
-        srcmd5 = first.get("srcmd5") or ""
+    if rev and HEX32.fullmatch(rev):
+        srcmd5 = rev
+    else:
+        span = ["--range", f"{rev}:{rev}"] if rev else []
+        ok, log = geectl_read(["remote", "package-log", log_prj, log_pkg, *span], ctx)
+        if ok and isinstance(log, dict):
+            first = (log.get("entries") or [None])[0] or {}
+            srcmd5 = first.get("srcmd5") or ""
+        elif rev:
+            return False, log or f"no package log of {prj}/{pkg} at rev {rev}"
     root = ET.Element("directory")
     if srcmd5:
         root.set("srcmd5", srcmd5)
@@ -2899,8 +2947,7 @@ def obs_batch(paths, ctx):
     """Fetch every path not looked up yet, each through its typed geectl
     read. Offline, PR_GUARD_META_DIR/api/<path, with /?&= as _> answers
     ("@ERR" fails it); a missing file reads as a 404. A path no typed read
-    covers -- a rev-pinned listing, whose --rev is a filed gap -- fails
-    closed."""
+    covers fails closed."""
     import re
 
     todo = [p for p in dict.fromkeys(paths) if ("get", p) not in ctx.devel]
@@ -2982,14 +3029,8 @@ def obs_batch(paths, ctx):
             return
         m = re.fullmatch(r"/source/([^/]+)/([^/?]+)(\?expand=1(?:&rev=([^&]+))?)?", p)
         if m:
-            if m.group(4):
-                ctx.devel["get", p] = (
-                    False,
-                    f"{p} (no typed read for a rev-pinned listing)",
-                )
-                return
             ok, text = geectl_listing_xml(
-                m.group(1), m.group(2), ctx, m.group(3) is not None
+                m.group(1), m.group(2), ctx, m.group(3) is not None, m.group(4)
             )
             ctx.devel["get", p] = (ok, text)
             return
@@ -4116,10 +4157,9 @@ def listing_srcmd5(path, ctx):
 def foreign_accept(rid, req, forced, ctx):
     """Someone else's request: its accept asks the user, with the review and
     the facts checked again, only when all hold; anything else refuses. One
-    submit action, no option but sourceupdate, no force, a source revision (a
-    _link's its expanded srcmd5, unless it links to the target itself with
-    the target's current srcmd5 as its baserev, the target's srcmd5 checked
-    too), a target outside home: that this account maintains and
+    submit action, no option but sourceupdate, no force, a source revision
+    whose files, a _link's expanded against its target as it is now, are the
+    ones reviewed, a target outside home: that this account maintains and
     may move unattended and that is Factory's devel project of the package,
     and incoming-review.sh's PASS or FIXABLE stamp of this request, by its
     creator, whose source and target srcmd5 are still OBS's."""
@@ -4180,15 +4220,11 @@ def foreign_accept(rid, req, forced, ctx):
     if not ok or root is None:
         refuse(f"cannot read the source ({ssrc or spath})")
     tok, _, tsrc = listing_srcmd5(tpath, ctx)
-    link = root.find("linkinfo")
-    # a link to the target itself, based on the target as it is now, expands to
-    # what the target holds, checked below
-    based = []
-    if link is not None and tok and tsrc:
-        based = [link.get(k) for k in ("project", "package", "baserev")]
-    if link is not None and rev != ssrc and based != [tp, tpkg, tsrc]:
+    # a _link's srcmd5 is its own: what it expands to is the files, here and reviewed
+    files = {e.get("name"): e.get("md5") for e in root.findall("entry")}
+    if files != field(act, "source", "files"):
         refuse(
-            f"its source is a _link and rev {rev} not its expanded srcmd5, so it can move"
+            "its source does not expand to the files reviewed (its link target moved)"
         )
     if ssrc != field(act, "source", "srcmd5"):
         refuse("its source is not the one reviewed (srcmd5 moved)")

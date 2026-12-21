@@ -45,7 +45,9 @@
 #             --show and --record prune first, and go on whatever it found
 # Findings, each refusing PASS and FIXABLE: no source rev, or a _link source
 # whose rev is not its expanded srcmd5 (but a link to the target itself based
-# on its current srcmd5 and pinned to no rev, whose files the key holds); more
+# on its current srcmd5 and pinned to no rev, and a branch link to the target
+# itself, pinned to a rev number, whose expanded files the key holds and the
+# guard expands again at accept); more
 # than one action, a type but submit, an option but sourceupdate; a target
 # package that does not exist;
 # parse-time code the scanner finds added over the target's files, or a scan
@@ -292,9 +294,9 @@ def geectl_said(out, err):
 
 def link_tag(data, prj, pkg):
     """(project, package, rev, baserev, branch) a _link file names, else None
-    when it is no <link> document or links to itself; a project or package it
-    leaves out is the link's own, as OBS reads it. branch: it has a <branch/>
-    patch."""
+    when it is no <link> document, links to itself or applies a patch but a
+    lone <branch/>, which only OBS can expand; a project or package it leaves
+    out is the link's own, as OBS reads it. branch: its one patch is <branch/>."""
     if re.search(rb"<!(DOCTYPE|ENTITY)", data):
         return None
     try:
@@ -306,7 +308,10 @@ def link_tag(data, prj, pkg):
     tprj, tpkg = root.get("project") or prj, root.get("package") or pkg
     if (tprj, tpkg) == (prj, pkg):
         return None
-    return tprj, tpkg, root.get("rev", ""), root.get("baserev", ""), root.find("patches/branch") is not None
+    patches = [e.tag for e in root.findall("patches/*")]
+    if patches not in ([], ["branch"]):
+        return None
+    return tprj, tpkg, root.get("rev", ""), root.get("baserev", ""), patches == ["branch"]
 
 
 def listing(prj, pkg, rev=None, what=None, missing_ok=False, depth=0):
@@ -360,10 +365,10 @@ def listing(prj, pkg, rev=None, what=None, missing_ok=False, depth=0):
     if "_link" in files:
         if depth >= HOPS:
             raise Lookup("%s: a _link chain past %d" % (what, HOPS))
-        ltext = geectl(["remote", "cat", "--format", "text", prj, pkg, "_link"], text=True)
+        ltext = geectl(["remote", "cat"] + (["--rev", str(rev)] if rev else []) + ["--format", "text", prj, pkg, "_link"], text=True)
         tag = link_tag(ltext, prj, pkg)
         if tag is None:
-            raise Lookup("%s: an unreadable _link" % what)
+            raise Lookup("%s: an unreadable _link, or one applying patches only OBS can expand" % what)
         tprj, tpkg, trev, brev, branch = tag
         tf, _, _ = listing(tprj, tpkg, trev or None, "%s/%s" % (tprj, tpkg), depth=depth + 1)
         merged = dict(tf)
@@ -1695,13 +1700,24 @@ def derive_obs(rid, tmp):
     # a link expands against its origin as it is now, unless pinned to the expansion itself;
     # one to the target itself, based on the target as it is now and pinned to no rev of
     # it, expands to what the target holds, whose files the key holds
-    to_target = False
+    # a branch link to the target itself pinned to a rev number expands against the target
+    # as it is now: the key holds the expanded files and the target's srcmd5, which the
+    # guard reads again at accept
+    to_target = branch = False
     if slinked:
-        ltext = geectl(["remote", "cat", "--format", "text", sprj, spkg, "_link"], text=True, missing_ok=True)
+        ltext = geectl(["remote", "cat"] + (["--rev", rev] if rev else []) + ["--format", "text", sprj, spkg, "_link"],
+                       text=True, missing_ok=True)
         if ltext is not None:
             tag = link_tag(ltext, sprj, spkg)
             to_target = tag is not None and tag[2] == "" and [tag[0], tag[1], tag[3]] == [tprj, tpkg, tsrc]
-    if slinked and rev != ssrc and not (rev and tsrc and to_target):
+            branch = (
+                tag is not None
+                and tag[4]
+                and [tag[0], tag[1], tag[2]] == [tprj, tpkg, ""]
+                and tag[3] != ""
+                and re.fullmatch(r"[0-9]+", rev) is not None
+            )
+    if slinked and rev != ssrc and not (rev and tsrc and to_target) and not branch:
         f.find("revision: the source is a _link, and its rev %s is not its expanded srcmd5 %s: what it expands to moves" % (shown(rev) or "(none)", ssrc))
     if tl is None:
         f.find("target: %s/%s does not exist: a new package is the maintainer's own to review" % (tprj, tpkg))
