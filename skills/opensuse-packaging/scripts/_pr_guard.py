@@ -1233,6 +1233,13 @@ MESSAGES = {
     "still waits for its follow-up in devel, so the Factory forward is refused. A "
     "failed lookup may pass on a retry; a review record that does not read is the "
     "user's to repair or remove.",
+    "lockstep": "{0}. A lockstep pair (one spec pins the other: Requires: X = V) "
+    "reaches Factory in one staging or breaks Tumbleweed: file the package that "
+    'pins first, then its partner with "- Stage with sr#N (<pkg>)" in the '
+    "description naming the open request. If the partner cannot be filed now, "
+    "hold both, and revoke a half already filed.",
+    "lockstep-unknown": "{0}: the guard cannot tell whether this filing is half of "
+    "a lockstep pair, so it is refused. A failed lookup may pass on a retry.",
     "incoming-path": "{0}: the guard looks command names up on its own PATH, so a "
     "call of this agent that names PATH, BASH_ENV, ENV= or PS4, the hash builtin, "
     "a nameref, allexport, arithmetic or a shell's rc file is refused, whatever it "
@@ -3029,6 +3036,35 @@ def obs_batch(paths, ctx):
                 )
                 if isinstance(reqs, list)
                 else (False, data if not ok else f"{p} (no request list)")
+            )
+            return
+        m = re.fullmatch(r"/search/request\?creator=([^/?&=]+)&target=([^/?&=]+)", p)
+        if m:  # a user's open submit requests to one project
+            args = ["request", "search", "--creator", m.group(1)]
+            args += ["--target-project", m.group(2), "--type", "submit"]
+            args += ["--state", "new", "--state", "review"]
+            ok, data = geectl_read(args, ctx)
+            reqs = data.get("requests") if ok and isinstance(data, dict) else None
+            ctx.devel["get", p] = (
+                (
+                    True,
+                    "<collection>"
+                    + "".join(geectl_request_xml(r) for r in reqs)
+                    + "</collection>",
+                )
+                if isinstance(reqs, list)
+                else (False, data if not ok else f"{p} (no request list)")
+            )
+            return
+        m = re.fullmatch(r"/source/([^/]+)/([^/?]+)/([^/?]+\.spec)", p)
+        if m:
+            ok, data = geectl_read(["remote", "cat", *m.groups()], ctx)
+            ctx.devel["get", p] = (
+                (True, (data or {}).get("content", ""))
+                if ok and data is not None
+                else (True, None)
+                if ok
+                else (False, data)
             )
             return
         m = re.fullmatch(r"/request/(\d+)", p)
@@ -5571,6 +5607,226 @@ def gate_submit(run, ctx, cwd):
                 ctx.gate_pending.append(
                     ("submit", what, None, ctx.seq, tuple(ctx.loops), ctx.cur_pipe)
                 )
+
+
+FACTORY = "openSUSE:Factory"
+STAGE_WITH = Rx(r"(?mi)^\s*-\s*stage with sr#(\d+)\b")
+LOCKSTEP_WORD = Rx(r"(?i)\block[- ]?step")
+SPEC_DEFINE = Rx(r"(?m)^\s*%(?:global|define)\s+(\w+)\s+(.*?)\s*$")
+SPEC_TAG = Rx(r"(?mi)^\s*(name|version)\s*:\s*(\S+)\s*$")
+SPEC_PACKAGE = Rx(r"(?m)^\s*%package\s+(-n\s+)?(\S+)")
+SPEC_REQUIRES = Rx(r"(?mi)^\s*requires(?:\([^)]*\))?\s*:(.*)$")
+SPEC_DEP = Rx(r"([\w.+-]+(?:\([^)\s]*\))?)\s*(>=|<=|==|=|>|<)\s*([^\s,]+)")
+SPEC_MACRO = Rx(r"%\{\??(\w+)\}|%(\w+)")
+
+
+def spec_expand(text, macros):
+    """text with the simple %global/%define macros (and name, version)
+    expanded; any other macro stays as written."""
+    for _ in range(8):
+        new = SPEC_MACRO.sub(
+            lambda m: macros.get(m.group(1) or m.group(2), m.group(0)), text
+        )
+        if new == text:
+            break
+        text = new
+    return text
+
+
+def spec_facts(text):
+    """(name, version, pins) of a spec: pins are the exact Requires: X = V on
+    a package the spec does not build itself."""
+    macros = dict(SPEC_DEFINE.findall(text))
+    tags = {}
+    for k, v in SPEC_TAG.findall(text):
+        tags.setdefault(k.lower(), v)
+    for k in ("name", "version"):
+        if k in tags:
+            macros[k] = spec_expand(tags[k], macros)
+    name = macros.get("name")
+    own = {name}
+    for m in SPEC_PACKAGE.finditer(text):
+        sub = spec_expand(m.group(2), macros)
+        own.add(sub if m.group(1) else f"{name}-{sub}")
+    pins = set()
+    for line in SPEC_REQUIRES.findall(text):
+        for cap, op, ver in SPEC_DEP.findall(spec_expand(line, macros)):
+            if op in ("=", "==") and cap not in own and "%" not in cap:
+                pins.add((cap, ver))
+    return name, macros.get("version"), pins
+
+
+def core(ver):
+    """A version without its epoch and release."""
+    return re.sub(r"^\d+:", "", ver or "").split("-")[0]
+
+
+def spec_of(prj, pkg, what, ctx):
+    """spec_facts() of prj/pkg's spec (pkg.spec, else its only one); None
+    when the package does not exist or holds no spec. A read that fails, or
+    several specs and none named pkg.spec, refuses."""
+    ok, text = obs_get(f"/source/{prj}/{pkg}/{pkg}.spec", ctx)
+    if ok and text is None:
+        ok, listing = obs_get(f"/source/{prj}/{pkg}", ctx)
+        root = xml_root(listing) if ok and listing else None
+        if ok and listing is None:
+            return None
+        names = [
+            e.get("name")
+            for e in (root.findall("entry") if root is not None else ())
+            if (e.get("name") or "").endswith(".spec")
+        ]
+        if root is None or len(names) > 1:
+            block("lockstep-unknown", f"{what}: cannot tell the spec of {prj}/{pkg}")
+        if not names:
+            return None
+        ok, text = obs_get(f"/source/{prj}/{pkg}/{names[0]}", ctx)
+    if not ok or text is None:
+        block("lockstep-unknown", f"{what}: cannot read the spec of {prj}/{pkg}")
+    return spec_facts(text)
+
+
+def open_requests(path, what, ctx):
+    """(id, source project, source package, target package) of each submit
+    action to openSUSE:Factory in the request list at path; a list that
+    cannot be read refuses."""
+    ok, text = obs_get(path, ctx)
+    root = xml_root(text) if ok and text else None
+    if root is None:
+        block("lockstep-unknown", f"{what}: cannot read the open requests ({text})")
+    out = []
+    for req in root.findall("request"):
+        for a in req.findall("action"):
+            s, t = a.find("source"), a.find("target")
+            if a.get("type") != "submit" or s is None or t is None:
+                continue
+            if t.get("project") == FACTORY and req.get("id", "").isdigit():
+                spkg = s.get("package")
+                out.append(
+                    (
+                        int(req.get("id")),
+                        s.get("project"),
+                        spkg,
+                        t.get("package") or spkg,
+                    )
+                )
+    return out
+
+
+def lockstep_rules(run, lit, ctx, cwd):
+    """A filing to openSUSE:Factory that is half of a lockstep pair (one spec
+    pins the other: Requires: X = V, X's Factory version not V) must name the
+    partner's open Factory request as "- Stage with sr#N": staging groups the
+    pair only then. The half that pins goes first: alone it cannot install, so
+    staging never accepts it. The other half must name it -- found by the
+    open requests the user filed, or by a description that says lockstep.
+    Every cited request must be open and to Factory. A lookup that fails
+    refuses; a dry run is not judged."""
+    leaf, args = geectl_sub(run)
+    if leaf not in GEETL_SUBMITS:
+        return
+    largv, lstdin = lit or (None, None)
+    if largv is not None and len(largv) >= len(args):
+        args = largv[len(largv) - len(args) :]
+    else:
+        args = [literal(a) if not VARIABLE.search(a) else a for a in args]
+    opts = geectl_args(leaf, args)[0]
+    if "--live" not in {k for k, _ in opts}:
+        return  # a dry run files nothing
+    texts = [
+        t
+        for k, w in opts
+        if k == "--description"
+        for t in message_texts(w, ctx, cwd, False, lstdin) or ()
+    ]
+    cites = {int(n) for t in texts for n in STAGE_WITH.findall(t)}
+    said = any(LOCKSTEP_WORD.search(t) for t in texts)
+    for words in geectl_submit_operands(run, ctx, cwd):
+        dst = words[2]
+        for src, pkg in geectl_sources(words, ctx, cwd):
+            if not src or not pkg or not PKG_NAME.fullmatch(pkg):
+                continue  # gate_submit() asks
+            if dst is None:
+                to_factory = not src.startswith("home:")
+            else:
+                to_factory = any(
+                    d in (None, FACTORY) for d in spellings(dst, ctx, cwd) or [None]
+                )
+            if to_factory:
+                lockstep_pair(
+                    src, pkg, cites, said, f"geectl {leaf} of {src}/{pkg}", ctx
+                )
+
+
+def lockstep_pair(src, pkg, cites, said, what, ctx):
+    """lockstep_rules() for one submit of src/pkg to Factory."""
+    mine = spec_of(src, pkg, what, ctx)
+    if mine is None:
+        return
+    name, version, pins = mine
+    obs_batch([f"/request/{n}" for n in cites], ctx)
+    for n in sorted(cites):
+        ok, text = obs_get(f"/request/{n}", ctx)
+        root = xml_root(text) if ok and text else None
+        if not ok:
+            block("lockstep-unknown", f"{what}: cannot read sr#{n}")
+        state = root.find("state") if root is not None else None
+        targets = [
+            t.get("project") for t in (root.iter("target") if root is not None else ())
+        ]
+        if state is None or state.get("name") not in ("new", "review"):
+            block("lockstep", f"{what}: sr#{n} is not an open request")
+        if FACTORY not in targets:
+            block("lockstep", f"{what}: sr#{n} is not a request to {FACTORY}")
+    first = False
+    for cap, ver in sorted(pins):
+        have = spec_of(FACTORY, cap, what, ctx)
+        if have is None:
+            continue  # not a Factory source package
+        if "%" in core(ver) or not have[1] or "%" in core(have[1]):
+            block("lockstep-unknown", f"{what}: cannot read the version of {cap}")
+        if core(have[1]) == core(ver):
+            continue
+        first = True
+        reqs = open_requests(f"/search/request?target={cap}", what, ctx)
+        obs_batch([f"/source/{p}/{k}/{k}.spec" for _, p, k, t in reqs if t == cap], ctx)
+        ids = {
+            i
+            for i, p, k, t in reqs
+            if t == cap and core((spec_of(p, k, what, ctx) or (0, ""))[1]) == core(ver)
+        }
+        if ids and not ids & cites:
+            n = min(ids)
+            block(
+                "lockstep",
+                f"{what}: it pins {cap} = {ver}, which sr#{n} brings, and names no "
+                f'"- Stage with sr#{n} ({cap})"',
+            )
+    user = obs_user(ctx)
+    if not user:
+        block("lockstep-unknown", f"{what}: the OBS account is unknown")
+    reqs = open_requests(f"/search/request?creator={user}&target={FACTORY}", what, ctx)
+    reqs = [r for r in reqs if r[3] != pkg]
+    obs_batch([f"/source/{p}/{k}/{k}.spec" for _, p, k, _ in reqs], ctx)
+    for i, p, k, t in reqs:
+        facts = spec_of(p, k, what, ctx)
+        for cap, ver in sorted(facts[2] if facts else ()):
+            if cap not in (pkg, name):
+                continue
+            if not version or "%" in core(version):
+                block("lockstep-unknown", f"{what}: cannot read its version")
+            if core(ver) == core(version) and i not in cites:
+                block(
+                    "lockstep",
+                    f"{what}: sr#{i} ({t}) pins {cap} = {ver} and this names no "
+                    f'"- Stage with sr#{i} ({t})"',
+                )
+    if said and not cites and not first:
+        block(
+            "lockstep",
+            f"{what}: its description says lockstep but names no partner request; "
+            "the package that pins the other is filed first",
+        )
 
 
 def in_checkout(path):
@@ -9194,6 +9450,7 @@ def one_command(argv, redirs, stdin, ctx, cwd, depth, lit=(None, None)):
             geectl_live(one, ctx, here)
             gate_commit(one, ctx, here)
             gate_submit(one, ctx, here)
+            lockstep_rules(one, (lone, lit[1]), ctx, here)
     elif name in HTTP_TOOLS:
         # A URL held in a variable this call assigned is judged by its value.
         held = [

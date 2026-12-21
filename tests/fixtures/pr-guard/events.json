@@ -10664,5 +10664,47 @@
       "command": "geectl request add-comment 1391001 1391011 --comment 'Thanks, the update looks good.' --live"
     },
     "cwd": "@PLAIN@"
+  },
+  "lockstep-pinner": {
+    "tool_name": "Bash",
+    "tool_input": {
+      "command": "geectl request file --source-project devel:tools --source-package lsa --target-project openSUSE:Factory --description 'Update lsa to 2.0' --changes-entry '- Update' --without-cleanup --live"
+    },
+    "cwd": "@PLAIN@"
+  },
+  "lockstep-pinner-dry": {
+    "tool_name": "Bash",
+    "tool_input": {
+      "command": "geectl request file --source-project devel:tools --source-package lsa --target-project openSUSE:Factory --description 'Update lsa to 2.0' --changes-entry '- Update' --without-cleanup"
+    },
+    "cwd": "@PLAIN@"
+  },
+  "lockstep-pinner-cited": {
+    "tool_name": "Bash",
+    "tool_input": {
+      "command": "geectl request file --source-project devel:tools --source-package lsa --target-project openSUSE:Factory --description 'Update lsa to 2.0\n- Stage with sr#1400002 (lsb)' --changes-entry '- Update' --without-cleanup --live"
+    },
+    "cwd": "@PLAIN@"
+  },
+  "lockstep-said": {
+    "tool_name": "Bash",
+    "tool_input": {
+      "command": "geectl request file --source-project devel:tools --source-package lsb --target-project openSUSE:Factory --description 'Update lsb to 1.1: lockstep with lsa' --changes-entry '- Update' --without-cleanup --live"
+    },
+    "cwd": "@PLAIN@"
+  },
+  "lockstep-pinned": {
+    "tool_name": "Bash",
+    "tool_input": {
+      "command": "geectl request file --source-project devel:tools --source-package lsb --target-project openSUSE:Factory --description 'Update lsb to 1.1' --changes-entry '- Update' --without-cleanup --live"
+    },
+    "cwd": "@PLAIN@"
+  },
+  "lockstep-pinned-cited": {
+    "tool_name": "Bash",
+    "tool_input": {
+      "command": "geectl request file --source-project devel:tools --source-package lsb --target-project openSUSE:Factory --description 'Update lsb to 1.1\n- Stage with sr#1400001 (lsa)' --changes-entry '- Update' --without-cleanup --live"
+    },
+    "cwd": "@PLAIN@"
   }
 }
