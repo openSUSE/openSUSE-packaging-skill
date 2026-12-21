@@ -23,8 +23,9 @@ Buckets:
 Maintainership (A/B) = OBS person search, verified per target against the
 package and project meta (the person search matches any role, so a bugowner
 alone does not count): each project's meta once, a package's only when its
-project is not yours, 16 reads at a time. Git/scmsync packages the OBS index can't see are NOT
-covered: no typed leaf reads the git `_maintainership.json` index
+project is not yours, 16 reads at a time. Git/scmsync packages the OBS
+index can't see are NOT covered: no typed leaf reads the git
+`_maintainership.json` index
 (`references/git-workflow.md` "Maintainership lives in git"), and the script
 says so on stderr. One global `request search` call regardless of package
 count. Bucket C: one pull-request search + one pull-request show per candidate.
