@@ -122,6 +122,7 @@ import subprocess
 import sys
 import tempfile
 import urllib.parse
+import xml.etree.ElementTree as ET
 from datetime import datetime, timezone
 
 try:
@@ -289,13 +290,23 @@ def geectl_said(out, err):
     return last(err) or last(out) or "no error text"
 
 
-def link_tag(data):
-    """(project, package, rev) a _link file names, else None."""
-    m = re.search(rb"<link[^>]*project=\"([^\"]+)\"[^>]*package=\"([^\"]+)\"", data)
-    if not m:
+def link_tag(data, prj, pkg):
+    """(project, package, rev, baserev, branch) a _link file names, else None
+    when it is no <link> document or links to itself; a project or package it
+    leaves out is the link's own, as OBS reads it. branch: it has a <branch/>
+    patch."""
+    if re.search(rb"<!(DOCTYPE|ENTITY)", data):
         return None
-    rev = re.search(rb"\brev=\"([^\"]+)\"", data)
-    return m.group(1).decode(), m.group(2).decode(), rev.group(1).decode() if rev else ""
+    try:
+        root = ET.fromstring(data)
+    except ET.ParseError:
+        return None
+    if root.tag != "link":
+        return None
+    tprj, tpkg = root.get("project") or prj, root.get("package") or pkg
+    if (tprj, tpkg) == (prj, pkg):
+        return None
+    return tprj, tpkg, root.get("rev", ""), root.get("baserev", ""), root.find("patches/branch") is not None
 
 
 def listing(prj, pkg, rev=None, what=None, missing_ok=False, depth=0):
@@ -350,16 +361,14 @@ def listing(prj, pkg, rev=None, what=None, missing_ok=False, depth=0):
         if depth >= HOPS:
             raise Lookup("%s: a _link chain past %d" % (what, HOPS))
         ltext = geectl(["remote", "cat", "--format", "text", prj, pkg, "_link"], text=True)
-        tag = link_tag(ltext)
+        tag = link_tag(ltext, prj, pkg)
         if tag is None:
             raise Lookup("%s: an unreadable _link" % what)
-        tprj, tpkg, trev = tag
+        tprj, tpkg, trev, brev, branch = tag
         tf, _, _ = listing(tprj, tpkg, trev or None, "%s/%s" % (tprj, tpkg), depth=depth + 1)
         merged = dict(tf)
         own = {n: v for n, v in files.items() if n != "_link"}
-        base = re.search(rb'\bbaserev="([^"]+)"', ltext) if re.search(rb"<branch\s*/>", ltext) else None
-        if base:
-            brev = base.group(1).decode()
+        if branch and brev:
             was, _, _ = listing(tprj, tpkg, brev, "%s/%s rev %s" % (tprj, tpkg, brev), depth=depth + 1)
             for n in set(was) | set(own):
                 if own.get(n, ("",))[0] != was.get(n, ("",))[0]:
@@ -1690,13 +1699,8 @@ def derive_obs(rid, tmp):
     if slinked:
         ltext = geectl(["remote", "cat", "--format", "text", sprj, spkg, "_link"], text=True, missing_ok=True)
         if ltext is not None:
-            tag = link_tag(ltext)
-            base = re.search(rb'\bbaserev="([^"]+)"', ltext)
-            to_target = (
-                tag is not None
-                and tag[2] == ""
-                and [tag[0], tag[1], base.group(1).decode() if base else None] == [tprj, tpkg, tsrc]
-            )
+            tag = link_tag(ltext, sprj, spkg)
+            to_target = tag is not None and tag[2] == "" and [tag[0], tag[1], tag[3]] == [tprj, tpkg, tsrc]
     if slinked and rev != ssrc and not (rev and tsrc and to_target):
         f.find("revision: the source is a _link, and its rev %s is not its expanded srcmd5 %s: what it expands to moves" % (shown(rev) or "(none)", ssrc))
     if tl is None:
