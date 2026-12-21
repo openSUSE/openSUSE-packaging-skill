@@ -340,7 +340,8 @@ for c in s["obs"]:
     lprj, lpkg = c["link"].split("/") if isinstance(c.get("link"), str) else (T, pkg)
     base = md5("older " + pkg) if c.get("stale_base") else tsrc
     link = f'<linkinfo project="{lprj}" package="{lpkg}" baserev="{base}"/>' if c.get("link") else ""
-    stub(f"/source/{S}/{pkg}?expand=1&rev={rev}", f'<directory name="{pkg}" srcmd5="{ssrc}">{link}{entries(sfiles)}</directory>')
+    listed = dict(sfiles, **{"moved.patch": md5("moved")}) if c.get("expanded") == "moved" else sfiles
+    stub(f"/source/{S}/{pkg}?expand=1&rev={rev}", f'<directory name="{pkg}" srcmd5="{ssrc}">{link}{entries(listed)}</directory>')
     now = {"source": sfiles, "followup": {f"{pkg}.spec": md5("fix " + pkg)}}.get(c.get("devel"), tfiles)
     stub(f"/source/{T}/{pkg}?expand=1", f'<directory name="{pkg}" srcmd5="{tsrc}">{entries(now)}</directory>')
     if c.get("factory"):  # openSUSE:Factory's own listing of the package
@@ -1856,6 +1857,42 @@ case_ geectl-add-comment-own-request     0 - ""
 ask_ geectl-obs-comment-unstamped        comment "geectl pull-request comment: request 1391011 by contrib: no incoming review is recorded"
 ask_ geectl-add-comment-unstamped        comment "geectl request add-comment: request 1391011 by contrib: no incoming review is recorded"
 ask_ geectl-add-comment-other-text       comment "geectl request add-comment: request 1391001 by contrib: not the comment its review recorded"
+# A contributor's request is accepted, on the user's go, only while its source expands to
+# the files reviewed: a branch link pinned to a rev number expands against its target as
+# it is now, so a target that moved since the review refuses.
+ask_ geectl-accept-inc-pass        incoming-accept "accepting request 1391001 by contrib into devel:inc/incpass: review PASS"
+ask_ geectl-accept-inc-branch      incoming-accept "accepting request 1391025 by contrib into devel:inc/incbranch: review PASS"
+case_ geectl-accept-inc-branch-moved 2 incoming-accept "accepting request 1391026 by contrib: its source does not expand to the files reviewed"
+case_ geectl-accept-inc-moved      2 incoming-accept "accepting request 1391004 by contrib: its source is not the one reviewed (srcmd5 moved)"
+# The source at its rev, as geectl reads it: the _link of that rev, a lone <branch/>
+# patch merged three ways in either quoting, any other patch refused; its srcmd5 that rev's.
+python3 - "$GUARD" <<'PY' && pass "a rev-pinned branch link expands as OBS does, a patched one refuses" \
+  || fail "a rev-pinned branch link is not expanded as OBS does"
+import importlib.util, json, sys
+spec = importlib.util.spec_from_file_location("_pr_guard", sys.argv[1].replace("pr-guard.py", "_pr_guard.py"))
+m = importlib.util.module_from_spec(spec); spec.loader.exec_module(m)
+S, T, B = "home:c:branches:d", "d", "b" * 32
+def ls(*fs):
+    return {"files": [{"name": n, "md5": h} for n, h in fs]}
+def serve(link):
+    ans = {
+        ("remote", "list-files", S, "p", "--rev", "6"): ls(("_link", "0" * 32), ("p.spec", "1" * 32), ("p.tar", "3" * 32)),
+        ("remote", "list-files", T, "p"): ls(("p.spec", "2" * 32), ("p.tar", "4" * 32)),
+        ("remote", "cat", "--rev", "6", S, "p", "_link"): {"content": link},
+        ("remote", "list-files", T, "p", "--rev", B): ls(("p.spec", "2" * 32), ("p.tar", "3" * 32)),
+        ("remote", "package-log", S, "p", "--range", "6:6"): {"entries": [{"srcmd5": "c" * 32}]},
+    }
+    m.geectl_read = lambda args, ctx: (True, ans[tuple(args)]) if tuple(args) in ans else (False, "unserved %s" % args)
+    return m.geectl_listing_xml(S, "p", m.Ctx("/"), True, "6")
+ok, text = serve(f"<link project='{T}' baserev='{B}'><patches><branch/></patches></link>")
+want = '<directory srcmd5="' + "c" * 32 + '"><entry name="p.spec" md5="' + "1" * 32 + '" />'
+# p.spec the branch changed is its own; p.tar it left alone is the target's as it is now
+assert ok and text.startswith(want) and 'name="p.tar" md5="' + "4" * 32 in text and 'name="_link"' not in text, text
+ok, why = serve(f'<link project="{T}" baserev="{B}"><patches><branch/><apply name="x.patch"/></patches></link>')
+assert not ok and "applies patches" in why, why
+ok, why = serve("<link baserev='%s'/>" % B)
+assert not ok and "links to itself" in why, why
+PY
 ask_ geectl-obs-comment-instance         comment "geectl pull-request comment: it names an --instance"
 ask_ geectl-add-comment-instance-eq      comment "geectl request add-comment: it names an --instance"
 ask_ geectl-obs-comment-not-alone        comment "geectl pull-request comment: it is not one geectl command alone"

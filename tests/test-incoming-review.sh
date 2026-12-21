@@ -246,12 +246,18 @@ if k("kind", "obs") == "obs":
         linkbytes = linkbytes.replace(b'"', b"'")
     elif form == "self":
         linkbytes = re.sub(rb' project="[^"]*"', b"", linkbytes)
+    elif form == "patched":
+        linkbytes = linkbytes.replace(b"<branch/>", b'<branch/>\n  <apply name="x.patch"/>')
     elif form == "garbage":
         linkbytes = b"not a link\n"
     pin = dict(src, _link=linkbytes) if branch else {"_link": linkbytes} if link else src
     now = dict(pin, **({"later.patch": b"later\n"} if k("moved", "0") == "1" else {}))
     if link:
         put("geectl", cat_key(sprj, spkg, "_link"), linkbytes)
+        if rev:  # the _link as the request pins it; relinked: since made a plain link
+            put("geectl", cat_key(sprj, spkg, "_link", rev), linkbytes)
+            if k("relinked", "0") == "1":
+                put("geectl", cat_key(sprj, spkg, "_link"), re.sub(rb"(?s)>.*", b"/>\n", linkbytes, count=1))
     if rev:
         put("geectl", "remote list-files %s %s --rev %s" % (sprj, spkg, rev), list_json(sprj, spkg, pin))
         if not re.fullmatch(r"[0-9a-f]{32}", rev):
@@ -593,6 +599,14 @@ printf 'old\n' > "$D/tgt/foo-1.0.tar.gz"; printf 'new\n' > "$D/src/foo-1.1.tar.g
 irv --show sr#1001; expect show-branch-link-quoted 0 "1 added, 1 removed"
 fresh show-link-self; knob link 1; knob branch 1; knob linkform self; fix
 irv --show sr#1001; expect show-link-self 5 "an unreadable _link"
+fresh show-branch-link-patched; knob link 1; knob branch 1; knob linkform patched; fix
+irv --show sr#1001; expect show-branch-link-patched 5 "one applying patches only OBS can expand"
+# A branch link pinned to a rev number records: the key holds its expanded files,
+# which the guard expands again at accept; its _link is read at that rev, not as it is now.
+fresh record-branch-link-rev; knob link 1; knob branch 1; knob linkbase stale; fix
+recorded record-branch-link-rev PASS
+fresh record-branch-link-relinked; knob link 1; knob branch 1; knob linkbase stale; knob relinked 1; fix
+recorded record-branch-link-relinked PASS
 fresh show-link-garbage; knob link 1; knob branch 1; knob linkform garbage; fix
 irv --show sr#1001; expect show-link-garbage 5 "an unreadable _link"
 # A link pinned to a rev of the target expands against that rev, not the target as it is.
