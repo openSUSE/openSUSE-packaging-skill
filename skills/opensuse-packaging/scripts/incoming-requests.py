@@ -22,7 +22,8 @@ Buckets:
 
 Maintainership (A/B) = OBS person search, verified per target against the
 package and project meta (the person search matches any role, so a bugowner
-alone does not count). Git/scmsync packages the OBS index can't see are NOT
+alone does not count): each project's meta once, a package's only when its
+project is not yours, 16 reads at a time. Git/scmsync packages the OBS index can't see are NOT
 covered: no typed leaf reads the git `_maintainership.json` index
 (`references/git-workflow.md` "Maintainership lives in git"), and the script
 says so on stderr. One global `request search` call regardless of package
@@ -56,6 +57,7 @@ import sys
 import argparse
 import subprocess
 import json
+from concurrent.futures import ThreadPoolExecutor
 
 sys.pycache_prefix = "/dev/null/opensuse-packaging"  # no __pycache__ beside it is read
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
@@ -64,6 +66,9 @@ import _sanitize  # noqa: E402  # escape/Unicode-smuggling filter for third-part
 # seconds per geectl call: geectl has hung for good, and a harness
 # gives the whole tool call 2 minutes, so the timeout must come first
 TIMEOUT = 60
+# concurrent OBS reads for the maintainer check: ~350 reads of ~10s each must
+# fit the heartbeat's 600s (8 took ~470s, 16 ~260s)
+WORKERS = 16
 
 
 def run(cmd):
@@ -143,11 +148,23 @@ def whois_user():
     return user.strip()
 
 
+def parallel(fn, items):
+    """[fn(item)] on WORKERS threads, in order. A failed read (geectl_json's
+    exit 2) is re-raised here and cancels the reads not yet started."""
+    if not items:
+        return []
+    pool = ThreadPoolExecutor(max_workers=min(WORKERS, len(items)))
+    try:
+        return list(pool.map(fn, items))
+    finally:
+        pool.shutdown(cancel_futures=True)
+
+
 def _maintainers(meta):
     """{login} holding an explicit person role="maintainer" in a meta payload."""
     return {
         p.get("name")
-        for p in (meta or {}).get("persons") or []
+        for p in (meta if isinstance(meta, dict) else {}).get("persons") or []
         if isinstance(p, dict) and p.get("role") == "maintainer"
     } - {None}
 
@@ -164,41 +181,50 @@ def my_direct_targets(user):
         "reads the git _maintainership.json index); git/scmsync packages are "
         "missing from this list\n"
     )
-    projects, packages = set(), set()
-    proj_cache = {}
-
-    def project_maintains(prj):
-        if prj not in proj_cache:
-            meta = geectl_json(["remote", "project-meta", prj], "project meta")
-            proj_cache[prj] = _maintainers(meta) if isinstance(meta, dict) else set()
-        return user in proj_cache[prj]
-
     payload = geectl_json(
         ["remote", "search-projects-by-person", user], "project search response"
     )
-    for p in (payload or {}).get("projects") or []:
-        name = p.get("name") if isinstance(p, dict) else None
-        if name and project_maintains(name):
-            projects.add(name)
+    names = [
+        p.get("name")
+        for p in (payload or {}).get("projects") or []
+        if isinstance(p, dict) and p.get("name")
+    ]
 
     payload = geectl_json(
         ["remote", "search-packages-by-person", user], "package search response"
     )
-    hits = (payload or {}).get("packages") or []
-    for p in hits:
+    hits = set()
+    for p in (payload or {}).get("packages") or []:
         if isinstance(p, dict):
             prj, name = p.get("project"), p.get("name")
         elif isinstance(p, str) and "/" in p:
             prj, name = p.split("/", 1)
         else:
             continue
-        if not prj or not name:
-            continue
-        meta = geectl_json(["remote", "package-meta", prj, name], "package meta")
-        if isinstance(meta, dict) and (
-            user in _maintainers(meta) or project_maintains(prj)
-        ):
-            packages.add((prj, name))
+        if prj and name:
+            hits.add((prj, name))
+
+    # A project you maintain proves its packages without their meta: the
+    # search has hundreds of hits and each OBS read takes seconds.
+    prjs = sorted(set(names) | {prj for prj, _ in hits})
+    proj_maint = dict(
+        zip(
+            prjs,
+            parallel(
+                lambda prj: _maintainers(
+                    geectl_json(["remote", "project-meta", prj], "project meta")
+                ),
+                prjs,
+            ),
+        )
+    )
+    projects = {n for n in names if user in proj_maint[n]}
+    packages = {h for h in hits if user in proj_maint[h[0]]}
+    rest = sorted(hits - packages)
+    metas = parallel(
+        lambda h: geectl_json(["remote", "package-meta", *h], "package meta"), rest
+    )
+    packages |= {h for h, meta in zip(rest, metas) if user in _maintainers(meta)}
 
     return projects, packages
 

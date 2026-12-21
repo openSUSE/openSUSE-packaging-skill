@@ -36,6 +36,8 @@ case "$*" in
 esac
 [ -f "$FIX/geectl/$f" ] || { printf '{"error":{"code":"not_found","context":"no such thing"}}\n' >&2; exit 3; }
 [ "$(cat "$FIX/geectl/$f")" = @HANG ] && exec sleep 20
+# A fixture whose first line is @SLOW answers the rest after a second.
+[ "$(head -n1 "$FIX/geectl/$f")" = @SLOW ] && { sleep 1; tail -n +2 "$FIX/geectl/$f"; exit 0; }
 cat "$FIX/geectl/$f"
 EOF
 chmod +x "$work/bin/"*
@@ -196,6 +198,70 @@ case_ lists-assigned-review 0 "105	submit	devel:example/bar	review" \
 case_ lists-project-request 0 "106	add_role	devel:example	new" \
   "putreqs \"\$REQ100\" \"\$REQ106\"" \
   --format plain
+
+# Maintainership: a package in a project you maintain needs no package meta
+# read (that read is ~10 s against OBS, and the person search has hundreds of
+# hits); only packages in other projects have their meta read, in parallel.
+case_ maintained-project-no-package-meta 0 "1 directly-maintained package(s)" \
+  "put \$B/geectl/packages-by-person '{\"packages\": [{\"project\": \"devel:example\", \"name\": \"foo\"}]}'" \
+  --verbose --format plain
+! grep -q "remote package-meta" "$work/maintained-project-no-package-meta/calls" \
+  && pass "maintained-project-no-package-meta: no package meta read" \
+  || fail "maintained-project-no-package-meta: $(grep 'package-meta' "$work/maintained-project-no-package-meta/calls")"
+# devel:other is not yours: baz names you, qux does not, so only baz counts
+# and the request to baz is listed.
+# shellcheck disable=SC2034  # expanded by the case_ mutations, through eval
+REQ107='{"id": 107, "creator": "x", "state": {"name": "new", "when": "2026-09-22T10:00:00"}, "actions": [{"type": "submit", "source_project": "a", "source_package": "baz", "target_project": "devel:other", "target_package": "baz"}], "reviews": []}'
+# shellcheck disable=SC2034  # expanded by the case_ mutations, through eval
+REQ108='{"id": 108, "creator": "x", "state": {"name": "new", "when": "2026-09-22T10:00:00"}, "actions": [{"type": "submit", "source_project": "a", "source_package": "qux", "target_project": "devel:other", "target_package": "qux"}], "reviews": []}'
+OTHER="put \$B/geectl/packages-by-person '{\"packages\": [{\"project\": \"devel:example\", \"name\": \"foo\"}, {\"project\": \"devel:other\", \"name\": \"baz\"}, {\"project\": \"devel:other\", \"name\": \"qux\"}]}' &&
+   put \$B/geectl/meta-devel:other_project '{\"name\": \"devel:other\", \"persons\": [{\"name\": \"someone\", \"role\": \"maintainer\"}]}' &&
+   put \$B/geectl/meta-devel:other_baz '{\"name\": \"baz\", \"project\": \"devel:other\", \"persons\": [{\"name\": \"tester\", \"role\": \"maintainer\"}]}' &&
+   put \$B/geectl/meta-devel:other_qux '{\"name\": \"qux\", \"project\": \"devel:other\", \"persons\": [{\"name\": \"tester\", \"role\": \"bugowner\"}]}' &&
+   putreqs \"\$REQ100\" \"\$REQ107\" \"\$REQ108\""
+case_ other-project-package-meta 0 "107	submit	devel:other/baz	new" "$OTHER" --format plain
+! grep -q "^108	" <<<"$LAST" && pass "other-project-package-meta: a bugowner is not listed" || fail "other-project-package-meta: $LAST"
+grep -qF "remote package-meta devel:other baz" "$work/other-project-package-meta/calls" \
+  && ! grep -qF "remote package-meta devel:example" "$work/other-project-package-meta/calls" \
+  && pass "other-project-package-meta: only the other project's packages are read" \
+  || fail "other-project-package-meta: $(cat "$work/other-project-package-meta/calls")"
+# A failed package meta read is a failed query, never "not maintained".
+case_ package-meta-fails 2 "geectl remote package-meta devel:other qux failed" \
+  "$OTHER && rm \$B/geectl/meta-devel:other_qux"
+case_ project-meta-fails 2 "geectl remote project-meta devel:other failed" \
+  "$OTHER && rm \$B/geectl/meta-devel:other_project"
+# Many slow reads run in parallel and give the serial run's answer: 16
+# packages in a project not yours, each meta read taking a second.
+SLOW="put \$B/geectl/meta-devel:other_project '{\"name\": \"devel:other\", \"persons\": []}' && pk='' && reqs=() &&
+   for i in \$(seq 1 16); do
+     put \$B/geectl/meta-devel:other_p\$i \"@SLOW
+{\\\"name\\\": \\\"p\$i\\\", \\\"persons\\\": [{\\\"name\\\": \\\"\$( [ \$((i % 2)) = 0 ] && echo tester || echo someone)\\\", \\\"role\\\": \\\"maintainer\\\"}]}\" &&
+     pk=\"\$pk\${pk:+, }{\\\"project\\\": \\\"devel:other\\\", \\\"name\\\": \\\"p\$i\\\"}\" &&
+     reqs+=(\"{\\\"id\\\": \$((200 + i)), \\\"creator\\\": \\\"x\\\", \\\"state\\\": {\\\"name\\\": \\\"new\\\", \\\"when\\\": \\\"2026-09-22T10:00:00\\\"}, \\\"actions\\\": [{\\\"type\\\": \\\"submit\\\", \\\"source_project\\\": \\\"a\\\", \\\"source_package\\\": \\\"p\$i\\\", \\\"target_project\\\": \\\"devel:other\\\", \\\"target_package\\\": \\\"p\$i\\\"}], \\\"reviews\\\": []}\") || exit 1
+   done &&
+   put \$B/geectl/packages-by-person \"{\\\"packages\\\": [\$pk]}\" && putreqs \"\${reqs[@]}\""
+t0=$(date +%s)
+case_ parallel-meta 0 "8 directly-maintained package(s)" "$SLOW" --verbose --format plain --no-prs
+elapsed=$(( $(date +%s) - t0 ))
+par=$(grep -E '^2[0-9]{2}	' <<<"$LAST" | sort)
+[ "$elapsed" -lt 10 ] && pass "parallel-meta: 16 one-second reads took ${elapsed}s" || fail "parallel-meta: took ${elapsed}s"
+cat > "$work/serial.py" <<'PYEOF'
+import importlib.util
+import sys
+
+spec = importlib.util.spec_from_file_location("under_test", sys.argv[1])
+mod = importlib.util.module_from_spec(spec)
+spec.loader.exec_module(mod)
+mod.WORKERS = 1
+sys.argv = sys.argv[1:]
+sys.exit(mod.main())
+PYEOF
+SHORT=("$work/serial.py")
+case_ serial-meta 0 "8 directly-maintained package(s)" "$SLOW" --verbose --format plain --no-prs
+SHORT=()
+ser=$(grep -E '^2[0-9]{2}	' <<<"$LAST" | sort)
+[ -n "$par" ] && [ "$par" = "$ser" ] && [ "$(wc -l <<<"$par")" = 8 ] \
+  && pass "parallel-meta: same rows as the serial run" || fail "parallel-meta: parallel [$par] serial [$ser]"
 
 echo "---"; [ "$fails" = 0 ] && echo "all incoming-requests checks passed" || echo "$fails FAILED"
 exit $((fails > 0))
