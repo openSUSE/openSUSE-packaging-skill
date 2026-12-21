@@ -1819,12 +1819,16 @@ ask_ approve-underscore-name    incoming-approve "approving incorg/inc_under#11 
 # A SHA-256 repository's head, as src.opensuse.org's newer ones name it.
 ask_ approve-git-obs-sha256     incoming-approve "approving incorg/incgit#14 by contrib at 141414141414: review PASS"
 case_ approve-from-reviewer-agent 2 incoming-self "git-obs pr review approve from agent incoming-review"
-# A geectl comment on a contributor's PR in a repository the user maintains runs when its
-# one text is the one the review recorded (its sha256), inline or "$(cat FILE)", on one
-# PR, under the default instance, the geectl command alone in the call; and on a PR the
-# user opened. Anything else asks.
-case_ geectl-gitea-comment-stamped       0 - ""
-case_ geectl-gitea-comment-file-stamped  0 - ""
+# A geectl comment runs unasked only on a PR the user opened, on one PR, under the
+# default instance, the geectl command alone in the call. On a contributor's PR it
+# asks, also when its one text is the one the review recorded (its sha256), inline or
+# "$(cat FILE)": the maintainer sees the review first.
+ask_ geectl-gitea-comment-stamped        comment "geectl pull-request comment: incorg/incgit#5 by contrib: review "
+ask_ geectl-gitea-comment-stamped        comment "the recorded review is shown to the maintainer first; post it on his go"
+ask_ geectl-gitea-comment-stamped        comment "Its comment:
+Thanks, applied.
+"
+ask_ geectl-gitea-comment-file-stamped   comment "geectl pull-request comment: incorg/incgit#12 by contrib: review "
 case_ geectl-gitea-comment-own-item      0 - ""
 ask_ geectl-gitea-comment-other-text     comment "geectl pull-request comment: incorg/incgit#5 by contrib: not the comment its review recorded"
 ask_ geectl-gitea-comment-file-other-text comment "geectl pull-request comment: incorg/incgit#12 by contrib: not the comment its review recorded"
@@ -1836,8 +1840,9 @@ ask_ geectl-gitea-comment-instance       comment "geectl pull-request comment: i
 ask_ geectl-gitea-comment-instance-eq    comment "geectl pull-request comment: it names an --instance"
 ask_ geectl-gitea-comment-two-refs       comment "geectl pull-request comment: it names no one request or PR"
 # The same holds for an OBS request: obs: of the PR leaf, or the request leaf's ID.
-case_ geectl-obs-comment-stamped         0 - ""
-case_ geectl-add-comment-stamped         0 - ""
+ask_ geectl-obs-comment-stamped          comment "geectl pull-request comment: request 1391001 by contrib: review "
+ask_ geectl-add-comment-stamped          comment "geectl request add-comment: request 1391001 by contrib: review "
+ask_ geectl-add-comment-stamped          comment "post it on his go"
 case_ geectl-add-comment-own-request     0 - ""
 ask_ geectl-obs-comment-unstamped        comment "geectl pull-request comment: request 1391011 by contrib: no incoming review is recorded"
 ask_ geectl-add-comment-unstamped        comment "geectl request add-comment: request 1391011 by contrib: no incoming review is recorded"

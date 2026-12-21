@@ -4450,8 +4450,9 @@ def own_merge(rule, tool, item, ctx, cwd):
 
 
 def stamped_comment(kind, item, creator, text):
-    """Why a comment on someone else's item needs the user's go; "" when text,
-    the one text it posts, has the sha256 its incoming review recorded."""
+    """Why a comment on someone else's item needs the user's go, never "":
+    text, the one text it posts, is not the comment its incoming review
+    recorded (sha256), or it is, and the user sees that review first."""
     import hashlib
 
     st, why = incoming_stamp(kind, item)
@@ -4462,7 +4463,13 @@ def stamped_comment(kind, item, creator, text):
     got = hashlib.sha256(text.encode("utf-8")).hexdigest() if text is not None else ""
     if not st["comment_sha256"] or got != st["comment_sha256"]:
         return f"{item} by {creator}: not the comment its review recorded"
-    return ""
+    nobuild = "no green build " + (
+        "of this head" if kind == "gitea" else "from the request's sources"
+    )
+    return (
+        f"{item} by {creator}: {review_facts(st, nobuild)}; the recorded review is "
+        f"shown to the maintainer first; post it on his go. Its comment:\n{text}\n"
+    )
 
 
 def fixable_pending(prj, pkg, ctx):
@@ -4626,9 +4633,9 @@ REQUEST_COMMENT = Rx(r"^/*comments/request/(\d+)/*(?:[?#]|$)")
 
 def maintained_requests(ids, ctx, comment=None):
     """Why a comment on these requests needs the user's go; empty when each id
-    names a request this account filed (a reply to its reviewers), or one
-    whose every action targets a package it maintains (maintains()) and whose
-    incoming review recorded this comment (stamped_comment())."""
+    names a request this account filed (a reply to its reviewers). Someone
+    else's asks: stamped_comment() once every action targets a package it
+    maintains (maintains())."""
     if not ids or not all(r.isdigit() for r in ids):
         return "cannot tell which request it comments on"
     obs_batch([f"/request/{r}" for r in ids], ctx)
@@ -4666,10 +4673,10 @@ OWNER_REPO = Rx(r"([A-Za-z0-9][\w.-]*)/([A-Za-z0-9_][\w.+-]*)")
 
 def gitea_item(owner, repo, n, ctx, text=None):
     """Why a comment on src.opensuse.org issue or PR owner/repo#n needs the
-    user's go; empty when this account opened it, or maintains the repository
-    (its project's _maintainership.json) and the item's incoming review
-    recorded this comment, text (stamped_comment()). Someone else's on pool
-    always asks, after the maintainer check of Factory's devel project."""
+    user's go; empty when this account opened it. Someone else's asks:
+    stamped_comment() with text once the account maintains the repository
+    (its project's _maintainership.json); on pool after the maintainer check
+    of Factory's devel project."""
     user = obs_user(ctx)
     if not user:
         return "the account is unknown (geectl config show failed)"

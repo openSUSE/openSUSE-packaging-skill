@@ -1115,7 +1115,7 @@ These bypasses stay open on purpose, each an agent's deliberate act:
 - tea and osc are matched in lower case: an uppercase spelling a case-insensitive
   filesystem would run is not seen;
 - a recorded comment's FILE swapped between the hook's check and geectl's read posts the
-  new text.
+  new text on the user's go for the old.
 
 ## The bugzilla hand-back guard
 
