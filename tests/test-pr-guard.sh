@@ -1871,7 +1871,7 @@ python3 - "$GUARD" <<'PY' && pass "a rev-pinned branch link expands as OBS does,
 import importlib.util, json, sys
 spec = importlib.util.spec_from_file_location("_pr_guard", sys.argv[1].replace("pr-guard.py", "_pr_guard.py"))
 m = importlib.util.module_from_spec(spec); spec.loader.exec_module(m)
-S, T, B = "home:c:branches:d", "d", "b" * 32
+S, T, B = ":".join(("home", "c", "branches", "d")), "d", "b" * 32
 def ls(*fs):
     return {"files": [{"name": n, "md5": h} for n, h in fs]}
 def serve(link):
