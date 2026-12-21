@@ -152,7 +152,7 @@ The query forms are `references/geectl-usage.md` "Requests" (`request search` wi
 
 Requests *others* file against packages/projects the user maintains. `scripts/watch-submissions.sh` reports them as `NEW INCOMING SR <id> <pkg> from <creator> [state]`; `scripts/incoming-requests.py` lists those needing the user personally (explicit person-level `role="maintainer"` targets, and PRs naming them in `requested_reviewers`), without the group reviews (`opensuse-review-team`, `factory-staging`, …) that fill `geectl request search --reviewer <user>`. Report `maintenance_incident` / `maintenance_release` requests as a counted group: the maintenance and security teams drive them (real case: 25 of a 39-request queue).
 
-Reviewing one, its comment, and accepting, approving or declining it: `references/incoming-review.md` — the `incoming-review` agent reviews a contributor's submission to a package the user maintains as text and records the comment, which is posted unattended; accept, approve and decline wait for the user's go; another maintainer's package is never acted on.
+Reviewing one, its comment, and accepting, approving or declining it: `references/incoming-review.md` — the `incoming-review` agent reviews a contributor's submission to a package the user maintains as text and records the comment; posting it, accept, approve and decline wait for the user's go; another maintainer's package is never acted on.
 
 ### Triaging your declined submit requests
 

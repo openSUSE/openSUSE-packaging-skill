@@ -97,8 +97,8 @@ in the call, with the text inline on one line (no `$`, backslash or backtick) or
 lines, as the one word `"$(cat FILE)"`, FILE written in an earlier call.
 
 **A contributor's item on a package the user maintains** takes only the comment its incoming
-review recorded, posted unchanged and unattended in the same forms: pr-guard passes it when
-its text's sha256 equals the stamp's (`references/incoming-review.md` "Posting the comment,
+review recorded, posted unchanged in the same forms on the user's go: pr-guard asks, showing
+the review and the comment when its text's sha256 equals the stamp's (`references/incoming-review.md` "Posting the comment,
 accepting, declining"). Write the stamp's `comment` field to FILE in one call
 (`jq -r .comment <stamp> > FILE`) and post it in the next, `"$(cat FILE)"` as the text.
 

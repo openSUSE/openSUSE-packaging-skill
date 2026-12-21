@@ -2,8 +2,8 @@
 
 A contributor's submit request or devel pull request to a package the user maintains is
 reviewed by the `incoming-review` agent (`agents/incoming-review.md`), which records a verdict
-and a comment for the contributor. The comment is posted unattended; accepting, approving or
-declining always waits for the user's explicit go, naming that one item. Packages of other
+and a comment for the contributor. The verdict and the exact comment are reported to the user;
+posting the comment, accepting, approving or declining always waits for the user's explicit go, naming that one item. Packages of other
 maintainers are never acted on.
 
 ## The flow
@@ -110,7 +110,7 @@ that is no stamp, removes nothing (exit 5). `--show` and `--record` prune first.
 
 ## PASS
 
-1. Post the comment.
+1. Report the verdict and the exact comment; post it on the user's go.
 2. Accept on the user's explicit go: `geectl request accept --no-forward --comment MSG ID --live`, which pr-guard asks the user
    about with the review in front of them; or approve a devel PR ("Devel PRs on
    src.opensuse.org").
@@ -122,7 +122,8 @@ that is no stamp, removes nothing (exit 5). `--show` and `--record` prune first.
 
 ## FIXABLE
 
-1. Post the comment; it names each defect and says the maintainer fixes it.
+1. Report the verdict and the comment, which names each defect and says the maintainer fixes
+   it; post it on the user's go.
 2. Accept on the user's explicit go, as for PASS: with `--no-forward`, or the accept files the
    Factory request at once, past the hold in step 4.
 3. Continue the update as the user's follow-up: it fixes every defect the comment names and
@@ -136,7 +137,8 @@ that is no stamp, removes nothing (exit 5). `--show` and `--record` prune first.
 
 ## BLOCK
 
-1. Post the comment; its last line says changes are needed.
+1. Report the verdict and the comment, whose last line says changes are needed; post it on
+   the user's go.
 2. Report the decline recommendation, with the findings. When the block is only a recorder
    refusal of a change that reads sound (a changed `_service`, a new source host), recommend
    the user's own review instead.
@@ -158,9 +160,10 @@ that is no stamp, removes nothing (exit 5). `--show` and `--record` prune first.
 
 ## Posting the comment, accepting, declining
 
-- The caller posts the recorded comment — the stamp's `comment` field — unchanged and
-  unattended. pr-guard passes a comment on someone else's item when its text's sha256 equals
-  the stamp's, and checks nothing else; any other text asks. On a request:
+- The caller reports the verdict and the recorded comment — the stamp's `comment` field — to
+  the user, and posts it unchanged only on their go. pr-guard asks before every comment on
+  someone else's item; when its text's sha256 equals the stamp's, the ask shows the review
+  and the comment. On a request:
   `jq -r .comment <stamp> > FILE` in one call, then in the next
   `geectl request add-comment --comment "$(cat FILE)" <id> --live`. On a devel PR, as the only command,
   `geectl pull-request comment gitea:<owner>/<repo>#<N> --comment "$(cat FILE)" --live`. Mechanics:

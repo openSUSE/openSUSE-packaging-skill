@@ -42,6 +42,6 @@ You run in the openSUSE packaging container. What differs from a workstation:
   quoted string; on `Expected array`, retry once with a real array, and if it
   still fails put the exact arguments echo in the report.
 - **No accept, approval or decline of a contributor's submission here.** The
-  guard refuses every call it would ask the user about: post the recorded
-  comment, then report the item as waiting for the user's go, which they give
-  on the host.
+  guard refuses every call it would ask the user about, a comment on it too:
+  report the verdict and the recorded comment, and the item as waiting for the
+  user's go, which they give on the host.
