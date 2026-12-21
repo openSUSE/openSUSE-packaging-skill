@@ -502,7 +502,12 @@ passes), or one whose message
 has over 160 characters of prose (every line but a `- ` list item), a list line over 100
 characters or over 1000 in all, a work note for the user (build, sweep, gate or review
 status, the session's tools) or nothing but "Forward … to Factory" (read from `--description` and `--changes-entry`, stdin, a variable or an
-`echo`/`printf`/`cat` substitution; one it cannot read is refused), opening a PR on any
+`echo`/`printf`/`cat` substitution; one it cannot read is refused), a live filing to
+`openSUSE:Factory` that is half of an exact-pin pair (`Requires: X = V`, X a Factory package
+not at V; or an open request of yours pins it at its new version; or its description says
+lockstep) without `- Stage with sr#N` naming the partner's open Factory request once one is
+filed — the half that pins goes first — or with a cited request that is not open and to
+Factory (`[lockstep]`; a lookup it cannot make, `[lockstep-unknown]`), opening a PR on any
 repository whose title or description breaks the same rules (`git-obs pr create`; the
 title is the headline), or writing into a
 `*:Update` or `*:Maintenance:*` project outside `home:` (a commit, or

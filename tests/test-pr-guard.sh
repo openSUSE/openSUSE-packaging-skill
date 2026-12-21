@@ -2082,6 +2082,57 @@ ask_ rfile-remote-no-source-package gate-stamp "cannot tell what geectl request 
 # geectl commits what is staged: a stamp of the working tree is not of an index that differs.
 ask_ geectl-commit-index-differs  gate-stamp "geectl commit of devel:tools/gwc-staged: gwc-staged.spec changed but not staged (geectl commit sends the staged files): geectl add gwc-staged.spec --live, rerun gate.sh, then commit"
 case_ geectl-commit-index-clean   0 - ""
+# A lockstep pair to openSUSE:Factory: lsa pins lsb = 1.1, Factory holds lsb 1.0.
+# The half that pins goes first; the other half names it as "- Stage with sr#N".
+LS="$work/meta/api"
+lsspec() { printf 'Name: %s\nVersion: %s\n%s\n' "$2" "$3" "${4:-}" > "$LS/_source_$1_$2_$2.spec"; }
+lsreq() {  # lsreq <file> <id> <source project> <package> [state]
+  printf '<request id="%s"><action type="submit"><source project="%s" package="%s"/><target project="openSUSE:Factory" package="%s"/></action><state name="%s"/></request>' \
+    "$2" "$3" "$4" "$4" "${5:-review}" > "$1"
+}
+lscoll() { printf '<collection>'; [ $# = 0 ] || cat "$@"; printf '</collection>'; }
+LSMINE="$LS/_search_request_creator_tester_target_openSUSE:Factory"
+lsspec devel:tools lsa 2.0 $'%global lsb_version 1.1\nRequires:       lsb = %{lsb_version}\nRequires:       %{name}-data = %{version}\n%package data'
+lsspec openSUSE:Factory lsb 1.0
+lsspec devel:tools lsb 1.1
+lsreq "$work/lsa-req" 1400001 devel:tools lsa
+lsreq "$work/lsb-req" 1400002 devel:tools lsb
+lscoll > "$LS/_search_request_target_lsb"
+lscoll > "$LSMINE"
+# The pinning half filed first: nothing to name yet, so it goes through.
+ask_ lockstep-pinner gate-stamp "cannot read the files of devel:tools/lsa"
+# The pinned half with no request of the pinning half on file, saying lockstep.
+case_ lockstep-said 2 lockstep "its description says lockstep but names no partner request"
+# Once lsa is filed, lsb must name it.
+lscoll "$work/lsa-req" > "$LSMINE"; cp "$work/lsa-req" "$LS/_request_1400001"
+case_ lockstep-pinned 2 lockstep "sr#1400001 (lsa) pins lsb = 1.1"
+ask_ lockstep-pinned-cited gate-stamp "cannot read the files of devel:tools/lsb"
+# A cited request that is closed, or not to Factory, names no partner.
+lsreq "$LS/_request_1400001" 1400001 devel:tools lsa accepted
+case_ lockstep-pinned-cited 2 lockstep "sr#1400001 is not an open request"
+cp "$work/lsa-req" "$LS/_request_1400001"
+# lsb filed first after all: lsa must name it.
+lscoll > "$LSMINE"; lscoll "$work/lsb-req" > "$LS/_search_request_target_lsb"
+case_ lockstep-pinner 2 lockstep "it pins lsb = 1.1, which sr#1400002 brings"
+cp "$work/lsb-req" "$LS/_request_1400002"
+ask_ lockstep-pinner-cited gate-stamp "cannot read the files of devel:tools/lsa"
+# lsb's request at another version is no partner.
+lsspec devel:tools lsb 1.2
+ask_ lockstep-pinner gate-stamp "cannot read the files of devel:tools/lsa"
+# Factory already holds the pinned version: no pair.
+lsspec openSUSE:Factory lsb 1.1; lsspec devel:tools lsb 1.1
+ask_ lockstep-pinner gate-stamp "cannot read the files of devel:tools/lsa"
+lsspec openSUSE:Factory lsb 1.0
+# A lookup that fails refuses: the user's requests, the partner's requests.
+lscoll > "$LS/_search_request_target_lsb"; echo @ERR > "$LSMINE"
+case_ lockstep-pinner 2 lockstep-unknown "cannot read the open requests"
+lscoll > "$LSMINE"; echo @ERR > "$LS/_search_request_target_lsb"
+case_ lockstep-pinner 2 lockstep-unknown "cannot read the open requests"
+echo @ERR > "$LS/_source_openSUSE:Factory_lsb_lsb.spec"
+case_ lockstep-pinner 2 lockstep-unknown "cannot read the spec of openSUSE:Factory/lsb"
+# A dry run files nothing: the lookup that refuses above is never made.
+ask_ lockstep-pinner-dry gate-stamp "cannot read the files of devel:tools/lsa"
+lsspec openSUSE:Factory lsb 1.0; lscoll > "$LS/_search_request_target_lsb"
 case_ ci-loop-edit-after 2 retired-tool "an osc command"
 # Recording the review and committing in one call, eleven times in one session: a fault
 # the agent fixes by splitting the call, so it is refused with the order to follow.
@@ -2319,6 +2370,10 @@ printf '{"target": null}' > "$BL/api/$(blk remote link-target devel:x fpkg)"
 printf '{"name": "fpkg", "project": "devel:x", "persons": [{"name": "tester", "role": "maintainer"}]}' > "$BL/api/$(blk remote package-meta devel:x fpkg)"
 printf '{"name": "devel:x", "persons": [{"name": "tester", "role": "maintainer"}]}' > "$BL/api/$(blk remote project-meta devel:x)"
 npl openSUSE:Factory '["fpkg"]'
+# Its lockstep check reads the spec and the user's open Factory requests through geectl.
+python3 -c 'import json, sys; json.dump({"content": "Name: fpkg\nVersion: 1.1\n"}, open(sys.argv[1], "w"))' \
+  "$BL/api/$(blk remote cat devel:x fpkg fpkg.spec)"
+printf '{"requests": []}' > "$BL/api/$(blk request search --creator tester --target-project openSUSE:Factory --type submit --state new --state review)"
 ask_ rfile-forward-meta-404 accept-forward "cannot read openSUSE:Factory/fpkg/_meta" "${npenv[@]}"
 npl openSUSE:Factory '["x"]'
 npwhy="geectl remote package-meta openSUSE:Factory npkg"
