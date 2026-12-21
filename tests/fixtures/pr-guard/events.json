@@ -10706,5 +10706,33 @@
       "command": "geectl request file --source-project devel:tools --source-package lsb --target-project openSUSE:Factory --description 'Update lsb to 1.1\n- Stage with sr#1400001 (lsa)' --changes-entry '- Update' --without-cleanup --live"
     },
     "cwd": "@PLAIN@"
+  },
+  "lockstep-word-not": {
+    "tool_name": "Bash",
+    "tool_input": {
+      "command": "geectl request file --source-project devel:tools --source-package lsb --target-project openSUSE:Factory --description 'Update lsb to 1.1: no longer lockstep with lsa' --changes-entry '- Update' --without-cleanup --live"
+    },
+    "cwd": "@PLAIN@"
+  },
+  "lockstep-said-devel": {
+    "tool_name": "Bash",
+    "tool_input": {
+      "command": "geectl request file --source-project home:tester:branches:devel:tools --source-package lsb --target-project devel:lsx --description 'Update lsb to 1.1: lockstep with lsa' --changes-entry '- Update' --live"
+    },
+    "cwd": "@PLAIN@"
+  },
+  "lockstep-said-no-target": {
+    "tool_name": "Bash",
+    "tool_input": {
+      "command": "geectl request file --source-project devel:tools --source-package lsb --description 'Update lsb to 1.1: lockstep with lsa' --changes-entry '- Update' --without-cleanup --live"
+    },
+    "cwd": "@PLAIN@"
+  },
+  "lockstep-said-home-no-target": {
+    "tool_name": "Bash",
+    "tool_input": {
+      "command": "geectl request file --source-project home:tester:branches:devel:tools --source-package lsb --description 'Update lsb to 1.1: lockstep with lsa' --changes-entry '- Update' --live"
+    },
+    "cwd": "@PLAIN@"
   }
 }
