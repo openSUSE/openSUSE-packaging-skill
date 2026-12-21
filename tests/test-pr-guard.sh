@@ -2097,15 +2097,38 @@ lsspec openSUSE:Factory lsb 1.0
 lsspec devel:tools lsb 1.1
 lsreq "$work/lsa-req" 1400001 devel:tools lsa
 lsreq "$work/lsb-req" 1400002 devel:tools lsb
+# lsa-data is a subpackage of lsa: its pin is lsa's own, though Factory also has an
+# lsa-data source package at 1.0 with a request bringing 2.0.
+lsspec openSUSE:Factory lsa-data 1.0; lsspec devel:tools lsa-data 2.0
+lsreq "$work/lsd-req" 1400003 devel:tools lsa-data
 lscoll > "$LS/_search_request_target_lsb"
+lscoll "$work/lsd-req" > "$LS/_search_request_target_lsa-data"
 lscoll > "$LSMINE"
 # The pinning half filed first: nothing to name yet, so it goes through.
 ask_ lockstep-pinner gate-stamp "cannot read the files of devel:tools/lsa"
 # The pinned half with no request of the pinning half on file, saying lockstep.
-case_ lockstep-said 2 lockstep "its description says lockstep but names no partner request"
+case_ lockstep-said 2 lockstep "its description claims a lockstep pair but names no partner request"
+case_ lockstep-said-no-target 2 lockstep "its description claims a lockstep pair"
+# Only a claim of a pair counts; a filing to devel, or from home: with no target, is no Factory filing.
+ask_ lockstep-word-not gate-stamp "cannot read the files of devel:tools/lsb"
 # Once lsa is filed, lsb must name it.
 lscoll "$work/lsa-req" > "$LSMINE"; cp "$work/lsa-req" "$LS/_request_1400001"
 case_ lockstep-pinned 2 lockstep "sr#1400001 (lsa) pins lsb = 1.1"
+printf '<directory><entry name="lsb"/></directory>' > "$LS/_source_devel:lsx"
+ask_ lockstep-said-devel gate-stamp "cannot read the files of $h:tester:branches:devel:tools/lsb"
+ask_ lockstep-said-home-no-target gate-stamp "cannot read the files of $h:tester:branches:devel:tools/lsb"
+# Factory already at the pinned version: a same-version lsb fix needs no partner.
+lsspec openSUSE:Factory lsb 1.1
+ask_ lockstep-pinned gate-stamp "cannot read the files of devel:tools/lsb"
+lsspec openSUSE:Factory lsb 1.0
+# An open request whose spec cannot be told (two, neither named after it) is skipped.
+lsreq "$work/lso-req" 1400004 devel:tools lsodd
+printf '<directory><entry name="a.spec"/><entry name="b.spec"/></directory>' > "$LS/_source_devel:tools_lsodd"
+lscoll "$work/lso-req" > "$LSMINE"
+ask_ lockstep-pinned gate-stamp "cannot read the files of devel:tools/lsb"
+lscoll "$work/lsa-req" "$work/lso-req" > "$LSMINE"
+case_ lockstep-pinned 2 lockstep "sr#1400001 (lsa) pins lsb = 1.1"
+lscoll "$work/lsa-req" > "$LSMINE"
 ask_ lockstep-pinned-cited gate-stamp "cannot read the files of devel:tools/lsb"
 # A cited request that is closed, or not to Factory, names no partner.
 lsreq "$LS/_request_1400001" 1400001 devel:tools lsa accepted
@@ -2133,6 +2156,24 @@ case_ lockstep-pinner 2 lockstep-unknown "cannot read the spec of openSUSE:Facto
 # A dry run files nothing: the lookup that refuses above is never made.
 ask_ lockstep-pinner-dry gate-stamp "cannot read the files of devel:tools/lsa"
 lsspec openSUSE:Factory lsb 1.0; lscoll > "$LS/_search_request_target_lsb"
+# A lookup the call's budget cut short asks; any other failed lookup refuses.
+python3 -B - "$REPO/skills/opensuse-packaging/scripts" <<'PY' && pass "lockstep budget asks" || fail "lockstep budget asks"
+import sys, types
+sys.path.insert(0, sys.argv[1])
+import _pr_guard as g
+ctx = types.SimpleNamespace(asks=[])
+try:
+    g.lockstep_unknown(ctx, "x", f"the lookups of this call ran past {g.NET_BUDGET} s")
+    sys.exit(1)
+except g.LockstepAsk:
+    pass
+assert ctx.asks and "ASK [lockstep-unknown]" in ctx.asks[0]
+try:
+    g.lockstep_unknown(ctx, "x", "/request/1 (failed)")
+    sys.exit(1)
+except g.Blocked as e:
+    assert e.rule == "lockstep-unknown"
+PY
 case_ ci-loop-edit-after 2 retired-tool "an osc command"
 # Recording the review and committing in one call, eleven times in one session: a fault
 # the agent fixes by splitting the call, so it is refused with the order to follow.
