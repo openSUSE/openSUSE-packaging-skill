@@ -501,7 +501,17 @@ entry Factory lacks, --no-entry REASON none.
 Stamp (geectl working copies): a GREEN run records the tree it judged, a
 sha256 over the md5 and name of every file the commit would send (no _link,
 no _service:*), in ~/.local/state/opensuse-packaging/gate/obs/<pkg>/<prj>.json;
-a red run deletes it. A rerun of the same tree keeps its review and build;
+a red run deletes it. Beside the tree it records the stamp identity, the
+expansion the tree key cannot see: source_revs {<package>: <expanded srcmd5>}
+when a bracket capture (plain, expanded, plain, expanded list-files reads,
+the plain listing itself naming the expanded identity for a link or service,
+service_error and link_error null) proves OBS holds this exact tree, else {}
+with the reason printed — a tree not yet committed has no identity, commit it
+and rerun gate.sh or --obs-build; gitea_head_sha is the synced commit of a
+git-backed working copy, else null. --review and --obs-build capture the
+identity when it becomes provable and never erase a proven one on a failed
+capture; a GREEN rerun captures afresh, never carries it. A rerun of the
+same tree keeps its review and build;
 a tree that differs only in *.changes keeps the build, never the review. Nothing tracked (a fresh working copy before
 geectl add) is red and stamps nothing, and --review refuses it. A git-backed
 working copy (a package OBS syncs from git, geectl.backend "git") takes no

@@ -107,10 +107,14 @@ import json, sys
 path, target_path, spec_md5, link, changes_md5 = sys.argv[1:6]
 files = [{"name": "foo.changes", "size": 1, "mtime": 1, "md5": changes_md5},
          {"name": "foo.spec", "size": 1, "mtime": 1, "md5": spec_md5}]
-json.dump({"project": "devel:example", "package": "foo", "files": files}, open(target_path, "w"))
+json.dump({"project": "devel:example", "package": "foo", "srcmd5": "0123456789abcdef0123456789abcdef", "files": files}, open(target_path, "w"))
 if link:
     files.insert(0, {"name": "_link", "size": 1, "mtime": 1, "md5": "1"})
-json.dump({"project": "home:<you>:branches:devel:example", "package": "foo", "files": files}, open(path, "w"))
+json.dump({"project": "home:<you>:branches:devel:example", "package": "foo",
+           "srcmd5": "0123456789abcdef0123456789abcdef", "link_lsrcmd5": None,
+           "link_xsrcmd5": None, "link_error": None, "service_code": None,
+           "service_lsrcmd5": None, "service_xsrcmd5": None, "service_error": None,
+           "files": files}, open(path, "w"))
 PY
   if [ -n "${2:-}" ]; then
     printf '{"project": "%s", "package": "foo", "target": {"project": "devel:example", "package": "foo"}}' "$P" > "$work/ob/link-target.json"
@@ -166,7 +170,8 @@ rm -f "$SO"; ob
 TO=$(obstamp); ob
 [ "$rc" = 0 ] && grep -qF "OBS build of tree ${TO:0:12} recorded" <<<"$out" && [ "$(sv "$SO" build.kind)" = obs ] \
   && [ "$(sv "$SO" build.srcmd5)" = "$SRC" ] && [ "$(sv "$SO" build.verdict)" = GREEN ] \
-  && pass "--obs-build: every repo green from the stamped files, each log GREEN: recorded" \
+  && [ "$(sv "$SO" source_revs.foo)" = "$SRC" ] \
+  && pass "--obs-build: every repo green from the stamped files, each log GREEN: recorded, stamp identity captured" \
   || { fail "--obs-build green: rc=$rc"; printf '%s\n' "$out" | sed 's/^/    /'; }
 vdgreen; blog x86_64 "$SRC" finished; blog aarch64 "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa" finished; ob
 [ "$rc" = 4 ] && grep -qF "VERDICT: PENDING" <<<"$out" \

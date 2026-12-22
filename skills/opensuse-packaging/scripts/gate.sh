@@ -154,7 +154,17 @@
 # Stamp (geectl working copies): a GREEN run records the tree it judged, a
 # sha256 over the md5 and name of every file the commit would send (no _link,
 # no _service:*), in ~/.local/state/opensuse-packaging/gate/obs/<pkg>/<prj>.json;
-# a red run deletes it. A rerun of the same tree keeps its review and build;
+# a red run deletes it. Beside the tree it records the stamp identity, the
+# expansion the tree key cannot see: source_revs {<package>: <expanded srcmd5>}
+# when a bracket capture (plain, expanded, plain, expanded list-files reads,
+# the plain listing itself naming the expanded identity for a link or service,
+# service_error and link_error null) proves OBS holds this exact tree, else {}
+# with the reason printed — a tree not yet committed has no identity, commit it
+# and rerun gate.sh or --obs-build; gitea_head_sha is the synced commit of a
+# git-backed working copy, else null. --review and --obs-build capture the
+# identity when it becomes provable and never erase a proven one on a failed
+# capture; a GREEN rerun captures afresh, never carries it. A rerun of the
+# same tree keeps its review and build;
 # a tree that differs only in *.changes keeps the build, never the review. Nothing tracked (a fresh working copy before
 # geectl add) is red and stamps nothing, and --review refuses it. A git-backed
 # working copy (a package OBS syncs from git, geectl.backend "git") takes no
@@ -238,6 +248,133 @@ def geectl_json(args):
         return json.loads(p.stdout or "{}")
     except ValueError:
         return None
+
+
+DIGEST = re.compile(r"[0-9a-fA-F]{32}")
+
+
+def _listing_identity(payload, prj, pkg, expand):
+    """One list-files payload read for the stamp identity, or None when it is
+    malformed or carries an error: the coordinates, the srcmd5, the files as
+    {name: md5}, the link/service identity legs, and whether the expansion
+    floats (a _link, a _service or a _service:* entry, or any identity leg
+    named). A leg an older geectl does not report reads as null."""
+    if not isinstance(payload, dict):
+        return None
+    if payload.get("project") != prj or payload.get("package") != pkg:
+        return None
+    if payload.get("rev") is not None or payload.get("expand", expand) is not expand or payload.get("include_deleted", False):
+        return None
+    srcmd5 = payload.get("srcmd5")
+    if not isinstance(srcmd5, str) or not DIGEST.fullmatch(srcmd5):
+        return None
+    if payload.get("link_error") is not None or payload.get("service_error") is not None:
+        return None
+    if payload.get("service_code") not in (None, "succeeded"):
+        return None
+    legs = {}
+    for name in ("link_lsrcmd5", "link_xsrcmd5", "service_lsrcmd5", "service_xsrcmd5"):
+        value = payload.get(name)
+        if value is not None and not (isinstance(value, str) and DIGEST.fullmatch(value)):
+            return None
+        legs[name] = value.lower() if value else None
+    entries = payload.get("files")
+    if not isinstance(entries, list):
+        return None
+    files = {}
+    for entry in entries:
+        if not isinstance(entry, dict):
+            return None
+        name, md5 = entry.get("name"), entry.get("md5")
+        if not isinstance(name, str) or not name or "/" in name or name in files:
+            return None
+        if not isinstance(md5, str) or not DIGEST.fullmatch(md5):
+            return None
+        files[name] = md5.lower()
+    floats = (any(n == "_link" or n == "_service" or n.startswith("_service:") for n in files)
+              or payload.get("service_code") is not None
+              or any(legs.values()))
+    return {"srcmd5": srcmd5.lower(), "files": files, "floats": floats, **legs}
+
+
+def capture_identity(prj, pkg, fm):
+    """({pkg: expanded srcmd5}, "") when OBS provably holds the stamped tree
+    fm as that expansion, else ({}, why). The capture brackets the expanded
+    read between plain reads and repeats both: the plain listing's own srcmd5
+    is the unexpanded revision, so a link retarget or service rerun leaves it
+    standing while the expansion moves, and only an identity the plain
+    listing itself names (link_xsrcmd5 / service_xsrcmd5, a digest) can see a
+    move before the first expanded read. Every binding leg must name the
+    plain revision and every expanded-identity leg the final expanded srcmd5,
+    so a link and a service naming distinct stages prove no identity. The
+    expanded files, but _link and _service:*, must be the stamped tree
+    exactly: an uncommitted tree, a moved source and a failed or malformed
+    read all stamp no identity, never a guessed one. The first failed read
+    stops the capture; nothing is retried."""
+    if any(not isinstance(m, str) or not DIGEST.fullmatch(m) for m in fm.values()):
+        return {}, "the stamped tree has a file with no content to bind"
+    reads = []
+    for expand in (False, True, False, True):
+        args = ["remote", "list-files", prj, pkg] + (["--expand"] if expand else [])
+        payload = geectl_json(args)
+        if payload is None:
+            return {}, "cannot read %s/%s through geectl (list-files%s)" % (
+                prj, pkg, " --expand" if expand else "")
+        ident = _listing_identity(payload, prj, pkg, expand)
+        if ident is None:
+            return {}, "the %s listing of %s/%s is malformed or carries an error" % (
+                "expanded" if expand else "plain", prj, pkg)
+        reads.append(ident)
+    plain, expanded, plain2, expanded2 = reads
+    if plain != plain2 or expanded != expanded2:
+        return {}, "%s/%s moved during the capture" % (prj, pkg)
+    plain_src, exp_src = plain["srcmd5"], expanded["srcmd5"]
+    for read in (plain, expanded):
+        for leg in ("link_lsrcmd5", "service_lsrcmd5"):
+            if read[leg] is not None and read[leg] != plain_src:
+                return {}, "the expansion of %s/%s belongs to another revision" % (prj, pkg)
+    if (expanded["link_lsrcmd5"] is None and expanded["service_lsrcmd5"] is None
+            and exp_src != plain_src):
+        return {}, "the expanded listing of %s/%s binds to no revision" % (prj, pkg)
+    if (plain["floats"] or expanded["floats"]) and not (
+            plain["link_xsrcmd5"] or plain["service_xsrcmd5"]):
+        return {}, "the plain listing of %s/%s names no expanded identity" % (prj, pkg)
+    for read in (plain, expanded):
+        for leg in ("link_xsrcmd5", "service_xsrcmd5"):
+            if read[leg] is not None and read[leg] != exp_src:
+                return {}, "the listings of %s/%s name two expanded identities" % (prj, pkg)
+    held = {n: m for n, m in expanded["files"].items()
+            if n != "_link" and not n.startswith("_service:")}
+    if held != {n: m.lower() for n, m in fm.items()}:
+        return {}, ("OBS does not hold this tree as %s/%s yet"
+                    " (commit it, then rerun gate.sh or --obs-build)" % (prj, pkg))
+    return {pkg: exp_src}, ""
+
+
+def identity_note(revs, head, why=None):
+    parts = ["%s=%s" % (k, revs[k]) for k in sorted(revs or {})]
+    if head:
+        parts.append("gitea %s" % head)
+    if parts:
+        return "stamp identity: " + "; ".join(parts)
+    return "stamp identity: none" + (" (%s)" % why if why else " recorded")
+
+
+def refresh_identity(st, d, prj, pkg, fm):
+    """Capture the stamp identity into st when it is provable now; a failed
+    capture keeps a proven identity and fills a legacy stamp's fields."""
+    revs = {}
+    if isinstance(prj, str) and prj and isinstance(pkg, str) and pkg and isinstance(fm, dict):
+        revs, _why = capture_identity(prj, pkg, fm)
+    if revs:
+        st["source_revs"] = revs
+    elif not isinstance(st.get("source_revs"), dict):
+        st["source_revs"] = {}
+    head = SCM_HEAD[-1] if backend(d) == "git" and SCM_HEAD else None
+    if head:
+        st["gitea_head_sha"] = head
+    elif "gitea_head_sha" not in st:
+        st["gitea_head_sha"] = None
 
 
 def _raw_files(prj, pkg, rev=None, payload=None):
@@ -344,6 +481,7 @@ def md5(path):
 SCM_MADE = {"_scmsync.obsinfo", "build.specials.obscpio"}
 SCM_WHY = []
 SCM_TREE = []  # the synced commit's git tree, once scm_stray() found nothing past it
+SCM_HEAD = []  # the synced commit itself, the stamp's gitea_head_sha
 
 
 def scm_stray(d, prj, pkg, local, remote):
@@ -394,6 +532,8 @@ def scm_stray(d, prj, pkg, local, remote):
     if odd:
         return note("git sees what the commit lacks: %s" % ", ".join(odd[:4]))
     SCM_TREE.append(tree.stdout.strip())
+    if re.fullmatch(r"[0-9a-fA-F]{40}", head):
+        SCM_HEAD.append(head.lower())
     return ""
 
 
@@ -402,6 +542,7 @@ def scm(d, prj, pkg):
     # "git"): its tree is the files OBS lists, once the checkout holds each
     # with OBS's md5 (but what OBS makes), no other, and nothing past the
     # commit OBS synced (scm_stray()); else None, and why in SCM_WHY
+    SCM_HEAD.clear()
     remote = listing(d, prj, pkg)
     if remote is None:
         SCM_WHY.append("UNKNOWN: cannot read the files OBS lists for %s/%s" % (prj, pkg))
@@ -698,8 +839,11 @@ def stamp(path, d, prj, pkg, target, *logs):
     fm = files(d)
     if fm is None or not present(fm):
         return 1
+    revs, why = capture_identity(prj, pkg, fm)
+    head = SCM_HEAD[-1] if backend(d) == "git" and SCM_HEAD else None
     st = {"project": prj, "package": pkg, "target": target, "tree": key(fm),
-          "files": fm, "verdict": "GREEN", "time": now()}
+          "files": fm, "verdict": "GREEN", "time": now(),
+          "source_revs": revs, "gitea_head_sha": head}
     if os.environ.get("GATE_NO_ENTRY"):  # the change review sees why the change adds no entry
         st["no_entry"] = os.environ["GATE_NO_ENTRY"]
     old = load(path)
@@ -719,6 +863,7 @@ def stamp(path, d, prj, pkg, target, *logs):
     save(path, st)
     print(st["tree"])
     print(build_note(st))
+    print(identity_note(revs, head, why))
     return 0
 
 
@@ -766,6 +911,7 @@ def review(path, d, fpath):
         print("VERDICT: RED — " + bad)
         return 1
     st["review"] = {"verdict": "PASS", "sha256": hashlib.sha256(raw).hexdigest(), "time": now()}
+    refresh_identity(st, d, st.get("project"), st.get("package"), fm)
     save(path, st)
     print("VERDICT: GREEN — review PASS recorded for tree %s of %s/%s" % (t[:12], st.get("project"), st.get("package")))
     return 0
@@ -791,6 +937,8 @@ def show(path, d):
     if st.get("no_entry"):
         print("no entry: %s" % st["no_entry"])
     print(build_note(st))
+    revs = st.get("source_revs") if isinstance(st.get("source_revs"), dict) else {}
+    print(identity_note(revs, st.get("gitea_head_sha")))
     b = st.get("build") if isinstance(st.get("build"), dict) else {}
     if b.get("kind") == "obs":
         print("build repos: %s; tumbleweed green: %s; pre-existing: %s"
@@ -1134,6 +1282,7 @@ def obsbuild(path, d, prj, pkg, tmp, outdir, summary, repos="", arches="", given
         if not cur or cur.get("verdict") != "GREEN" or cur.get("tree") != t:
             print("VERDICT: UNKNOWN — the stamp of %s changed during the run: rerun --obs-build" % who)
             return 1
+        refresh_identity(cur, d, prj, pkg, mine)
         cur["build"] = {"verdict": "GREEN", "kind": "obs", "srcmd5": srcmd5 or built_srcmd5, "builds": done,
                         "repos": sorted(judged), "factory": factory, "others": sorted(others),
                         "added": sorted(added), "preexisting": pre,

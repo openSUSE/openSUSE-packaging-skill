@@ -48,7 +48,7 @@ echo "- one more bullet" >> "$work/t-st/foo.changes"; git -C "$work/t-st" add fo
 # --build-log is checked against the tree: gate.sh's Python, read out of it, runs
 # here without the OBS services the full gate needs.
 sed -n "/^read -r -d '' PY <<'PYEOF'\$/,/^PYEOF\$/p" "$GATE" | sed '1d;$d' > "$work/gate-py.py"
-pyg() { out="$(python3 -I "$work/gate-py.py" "$@" 2>&1)"; rc=$?; }
+pyg() { out="$(OBS=$O HOME="$work/home" PATH="$work/obin:$PATH" python3 -I "$work/gate-py.py" "$@" 2>&1)"; rc=$?; }
 co "$work/t-bl" "$P" devel:example "$O/devel:example/foo"
 now=$(LC_ALL=C date -u '+%a %b %e %H:%M:%S UTC %Y')
 blog_() {   # <file> <started date> <srpm n-v-r or -> <spec>
@@ -183,6 +183,7 @@ json.dump(d, open(sys.argv[1], "w"))' "$SF"
 before=$(sha256sum "$SF"); shw
 [ "$rc" = 0 ] && grep -qF "tree: $st12 matches" <<<"$out" && grep -qF "review: PASS at T1" <<<"$out" \
   && grep -qF "build: OBS, sources abcdef012345" <<<"$out" && grep -qF "build repos: openSUSE_Tumbleweed/x86_64; tumbleweed green: True" <<<"$out" \
+  && grep -qF "stamp identity: none recorded" <<<"$out" \
   && [ "$(sha256sum "$SF")" = "$before" ] \
   && pass "--show of the current tree: rc 0, tree, build and review, the stamp unchanged" \
   || { fail "--show current tree: rc=$rc"; printf '%s\n' "$out" | sed 's/^/    /'; }
@@ -297,6 +298,181 @@ else
   echo "SKIP: --no-entry on a GREEN run (no OBS source_validator/download_files)"
 fi
 
+
+# Stamp identity: source_revs names the expanded srcmd5 of the stamped package
+# only when a bracket capture (plain, expanded, plain, expanded) proves it and
+# the expanded files are the stamped tree; else {} and a reason, never a guess.
+# gitea_head_sha is null outside a git-backed checkout (the scmsync section).
+mkdir -p "$work/ibin" "$work/idseq"
+cat > "$work/ibin/geectl" <<'EOF'
+#!/bin/bash
+# Serves $IDSEQ/{plain,expanded}{1,2}.json in call order per kind; @ERR fails.
+kind=plain; for a in "$@"; do [ "$a" = --expand ] && kind=expanded; done
+n=1; [ -f "$IDSEQ/n-$kind" ] && n=$(($(cat "$IDSEQ/n-$kind") + 1)); echo "$n" > "$IDSEQ/n-$kind"
+printf '%s %s\n' "$kind" "$*" >> "$IDSEQ/calls"
+f="$IDSEQ/$kind$n.json"; [ -f "$f" ] || f="$IDSEQ/${kind}2.json"
+[ -f "$f" ] || { echo "fake geectl: no $f" >&2; exit 1; }
+grep -qx '@ERR' "$f" && { echo "geectl: api.opensuse.org returned 500" >&2; exit 1; }
+cat "$f"
+EOF
+chmod +x "$work/ibin/geectl"
+idpay() { # <checkout> <project> <package> <kind>: the four listing payloads
+  rm -f "$work/idseq"/plain*.json "$work/idseq"/expanded*.json "$work/idseq"/n-* "$work/idseq/calls"
+  IDSEQ="$work/idseq" python3 -I - "$@" <<'PY'
+import hashlib, json, os, sys
+d, prj, pkg, kind = sys.argv[1:5]
+seq = os.environ["IDSEQ"]
+def md5(name):
+    return hashlib.md5(open(os.path.join(d, name), "rb").read()).hexdigest()
+fm = {n: md5(n) for n in ("foo.spec", "foo.changes", "_service", "_multibuild")
+      if os.path.isfile(os.path.join(d, n))}
+def files(m):
+    return [{"name": n, "size": 1, "mtime": 1, "md5": v} for n, v in sorted(m.items())]
+plain_md5, exp_md5 = "1" * 32, "2" * 32
+base = {"project": prj, "package": pkg, "rev": None, "link_lsrcmd5": None,
+        "link_xsrcmd5": None, "link_error": None, "service_code": None,
+        "service_lsrcmd5": None, "service_xsrcmd5": None, "service_error": None,
+        "include_deleted": False}
+plain = dict(base, srcmd5=plain_md5, expand=False, files=files(fm))
+exp = dict(base, srcmd5=plain_md5, expand=True, files=files(fm))
+if kind in ("link", "link-unnamed", "moved", "expanded-moved", "wrong-files",
+            "link-service", "service-error"):
+    plain["files"] = files(dict(fm, _link="3" * 32))
+    plain["link_lsrcmd5"] = plain_md5
+    exp["srcmd5"] = exp_md5
+    exp["link_lsrcmd5"] = plain_md5
+    if kind != "link-unnamed":
+        plain["link_xsrcmd5"] = exp_md5
+        exp["link_xsrcmd5"] = exp_md5.upper()
+if kind in ("service", "link-service", "service-error"):
+    svc = {"_service:download_files:foo.tar.gz": "4" * 32}
+    plain["files"] = files(dict(fm, **svc))
+    exp["files"] = files(dict(fm, **svc))
+    exp["srcmd5"] = exp_md5
+    for p in (plain, exp):
+        p["service_code"] = "succeeded"
+        p["service_lsrcmd5"] = plain_md5
+        p["service_xsrcmd5"] = exp_md5
+    if kind == "link-service":
+        plain["link_xsrcmd5"] = "5" * 32  # the link stage, not the final identity
+        exp["link_xsrcmd5"] = "5" * 32
+    if kind == "service-error":
+        plain["service_error"] = "download failed"
+        exp["service_error"] = "download failed"
+if kind == "wrong-files":
+    exp["files"] = files(dict(fm, **{"foo.spec": "6" * 32}))
+if kind == "duplicate":
+    plain["files"] = plain["files"] + plain["files"][:1]
+if kind == "wrong-project":
+    plain["project"] = "devel:other"
+if kind == "running":
+    for p in (plain, exp):
+        p["service_code"] = "running"
+        p["service_lsrcmd5"] = plain_md5
+        p["service_xsrcmd5"] = plain_md5
+if kind == "link-error":
+    plain["link_error"] = "unresolvable"
+if kind == "binding":
+    plain["files"] = files(dict(fm, _link="3" * 32))
+    plain["link_lsrcmd5"] = "8" * 32
+    plain["link_xsrcmd5"] = exp_md5
+    exp["srcmd5"] = exp_md5
+    exp["link_lsrcmd5"] = plain_md5
+    exp["link_xsrcmd5"] = exp_md5
+if kind == "unbound":
+    exp["srcmd5"] = exp_md5
+if kind == "unnamed-service":
+    plain["files"] = files(fm)
+    exp["files"] = files(fm)
+    exp["srcmd5"] = exp_md5
+if kind == "malformed":
+    plain["srcmd5"] = "abc"
+    exp["srcmd5"] = "abc"
+plain2, exp2 = dict(plain), dict(exp)
+if kind == "moved":
+    plain2 = dict(plain, link_xsrcmd5="7" * 32)
+if kind == "expanded-moved":
+    exp2 = dict(exp, srcmd5="7" * 32, link_xsrcmd5="7" * 32)
+for name, payload in (("plain1", plain), ("plain2", plain2),
+                      ("expanded1", exp), ("expanded2", exp2)):
+    json.dump(payload, open(os.path.join(seq, name + ".json"), "w"))
+PY
+}
+idco() { # <kind>: a fresh checkout of foo in $P, a _service tracked when serviced
+  co "$work/t-id" "$P" devel:example "$O/devel:example/foo"
+  case $1 in service|link-service|service-error|unnamed-service)
+    printf '<services/>\n' > "$work/t-id/_service"; git -C "$work/t-id" add _service ;; esac
+  rm -f "$work/id-stamp.json"
+}
+pyi() { out="$(IDSEQ="$work/idseq" HOME="$work/home" PATH="$work/ibin:$PATH" python3 -I "$work/gate-py.py" "$@" 2>&1)"; rc=$?; }
+idcase() { # <kind> <expected source_revs json>
+  idco "$1"; idpay "$work/t-id" "$P" foo "$1"
+  pyi stamp "$work/id-stamp.json" "$work/t-id" "$P" foo ""
+  got=$(python3 -I -c 'import json,sys; d=json.load(open(sys.argv[1])); print(json.dumps(d.get("source_revs"), sort_keys=True), d.get("gitea_head_sha"))' "$work/id-stamp.json" 2>/dev/null)
+  [ "$rc" = 0 ] && [ "$got" = "$2 None" ] && pass "stamp identity: $1" \
+    || { fail "stamp identity $1: rc=$rc got '$got' want '$2 None'"; printf '%s\n' "$out" | sed 's/^/    /'; }
+}
+idcase plain '{"foo": "11111111111111111111111111111111"}'
+idcase link '{"foo": "22222222222222222222222222222222"}'
+idcase service '{"foo": "22222222222222222222222222222222"}'
+idcase link-unnamed '{}'
+idcase service-error '{}'
+idcase moved '{}'
+idcase expanded-moved '{}'
+idcase wrong-files '{}'
+idcase malformed '{}'
+idcase link-service '{}'
+idcase duplicate '{}'
+idcase wrong-project '{}'
+idcase running '{}'
+idcase link-error '{}'
+idcase binding '{}'
+idcase unbound '{}'
+idcase unnamed-service '{}'
+# The bracket is four reads in order, and a failed first read stops it.
+idco link; idpay "$work/t-id" "$P" foo link
+pyi stamp "$work/id-stamp.json" "$work/t-id" "$P" foo ""
+[ "$(cut -d' ' -f1 "$work/idseq/calls" | tr '\n' ' ')" = "plain expanded plain expanded " ] \
+  && grep -qF "stamp identity: foo=22222222222222222222222222222222" <<<"$out" \
+  && pass "stamp identity: bracket reads plain, expanded, plain, expanded" \
+  || { fail "stamp identity bracket order"; cat "$work/idseq/calls" 2>/dev/null; printf '%s\n' "$out" | sed 's/^/    /'; }
+printf '@ERR\n' > "$work/idseq/plain1.json"; rm -f "$work/idseq/n-plain" "$work/idseq/n-expanded" "$work/idseq/calls" "$work/id-stamp.json"
+pyi stamp "$work/id-stamp.json" "$work/t-id" "$P" foo ""
+[ "$rc" = 0 ] && [ "$(wc -l < "$work/idseq/calls")" = 1 ] \
+  && grep -qF "stamp identity: none" <<<"$out" \
+  && pass "stamp identity: a failed lookup stamps no identity and is not retried" \
+  || { fail "stamp identity failed lookup: rc=$rc"; printf '%s\n' "$out" | sed 's/^/    /'; }
+# A dotted package name is the exact source key; a _multibuild flavor is not a
+# second source package.
+idco plain; git -C "$work/t-id" config geectl.package foo.bar
+printf '<multibuild><flavor>test</flavor></multibuild>\n' > "$work/t-id/_multibuild"
+git -C "$work/t-id" add _multibuild
+idpay "$work/t-id" "$P" foo.bar plain
+pyi stamp "$work/id-stamp.json" "$work/t-id" "$P" foo.bar ""
+python3 -I -c 'import json,sys; sys.exit(json.load(open(sys.argv[1])).get("source_revs") != {"foo.bar": "1" * 32})' "$work/id-stamp.json" \
+  && pass "stamp identity: dotted package, exact one source key" \
+  || { fail "stamp identity dotted package"; printf '%s\n' "$out" | sed 's/^/    /'; }
+# --review captures the identity when OBS holds the tree by then, and a later
+# failed capture does not erase the proven one.
+idco link; idpay "$work/t-id" "$P" foo link
+printf '@ERR\n' > "$work/idseq/plain1.json"
+pyi stamp "$SF" "$work/t-id" "$P" foo ""
+idpay "$work/t-id" "$P" foo link
+echo "PASS — tree $(sv "$SF" tree | cut -c1-12) — clean" > "$work/rv-id.txt"
+out="$(IDSEQ="$work/idseq" HOME="$work/home" PATH="$work/ibin:$PATH" bash "$GATE" "$work/t-id" "$REV" "$work/rv-id.txt" 2>&1)"; rc=$?
+[ "$rc" = 0 ] && [ "$(sv "$SF" source_revs.foo)" = "22222222222222222222222222222222" ] \
+  && pass "stamp identity: --review captures it once OBS holds the tree" \
+  || { fail "stamp identity --review capture: rc=$rc"; printf '%s\n' "$out" | sed 's/^/    /'; }
+idpay "$work/t-id" "$P" foo moved
+out="$(IDSEQ="$work/idseq" HOME="$work/home" PATH="$work/ibin:$PATH" bash "$GATE" "$work/t-id" "$REV" "$work/rv-id.txt" 2>&1)"; rc=$?
+[ "$rc" = 0 ] && [ "$(sv "$SF" source_revs.foo)" = "22222222222222222222222222222222" ] \
+  && pass "stamp identity: a moved re-capture at --review keeps the proven identity" \
+  || { fail "stamp identity --review moved: rc=$rc"; printf '%s\n' "$out" | sed 's/^/    /'; }
+shw
+grep -qF "stamp identity: foo=22222222222222222222222222222222" <<<"$out" \
+  && pass "--show prints the stamp identity" \
+  || { fail "--show stamp identity"; printf '%s\n' "$out" | sed 's/^/    /'; }
+
 # A scmsync checkout (a package OBS syncs from git, geectl.backend "git") takes
 # no geectl commit. Its tree is the files OBS lists, the ones a
 # forward's geectl request file carries and pr-guard compares, OBS's own
@@ -328,6 +504,10 @@ TS=$(sv "$SC" tree)
 [ "$rc" = 0 ] && python3 -I -c 'import json, sys; d = json.load(open(sys.argv[1]))
 sys.exit(sorted(d["files"]) != ["_scmsync.obsinfo", "build.specials.obscpio", "scmpkg.changes", "scmpkg.spec"])' "$SC" \
   && pass "scmsync checkout: the stamp holds the files OBS lists" || { fail "scmsync stamp: rc=$rc"; printf '%s\n' "$out" | sed 's/^/    /'; }
+[ "$(sv "$SC" gitea_head_sha)" = "$(git -C "$work/t-scm" rev-parse HEAD)" ] \
+  && python3 -I -c 'import json,sys; sys.exit(json.load(open(sys.argv[1])).get("source_revs") != {})' "$SC" \
+  && pass "scmsync stamp: gitea_head_sha is the synced commit, no source identity" \
+  || { fail "scmsync stamp identity"; printf '%s\n' "$out" | sed 's/^/    /'; }
 echo "PASS — tree ${TS:0:12} — clean" > "$work/rv-scm.txt"
 rvs() { out="$(OBS=$O HOME="$work/home" PATH="$work/obin:$PATH" bash "$GATE" "$1" "$REV" "$work/rv-scm.txt" 2>&1)"; rc=$?; }
 rvs "$work/t-scm"
