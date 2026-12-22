@@ -81,9 +81,16 @@ gets a `--blocker` naming what it waits for, and the next heartbeat looks once:
   is not recorded again;
 - **an OBS build**: "Build watches in `gating`" above (one bounded `geectl build verdict`,
   then `gate.sh --obs-build`); a local build: `build-wait.sh`;
-- **a Tumbleweed publish** after a Factory accept: there is no published-version read yet,
-  and the `openSUSE:Tumbleweed` project builds only its build-environment packages, so its
-  build results answer 404 for any other: never poll them; keep the blocker and look at the next heartbeat;
+- **a Tumbleweed publish** after a Factory accept, per arch (they publish on different days):
+  line 2 of `https://download.opensuse.org/tumbleweed/repo/oss/media.1/media` names the
+  snapshot, and `'…/repo/oss/<arch|noarch>/?P=<rpm>-*'` (quoted) lists the published
+  versions: the newest whose name is exactly `<rpm>`, since siblings match too; aarch64 is
+  under `/ports/aarch64/tumbleweed/`. `<rpm>` is a binary package name, not the source's. A
+  failed or empty read is UNKNOWN, not "unpublished": check the name and directory, then
+  keep the blocker for the next heartbeat. Never poll `openSUSE:Tumbleweed` build results:
+  that project builds only its build-environment packages and answers 404 for any other.
+  The blocker names the package, version and arch it waits for; an item whose dependencies
+  already resolve in its build repo never waits for a snapshot;
 - **a refusal of a transient lookup** (a guard or tool that ran past its time on a slow
   OBS read): record it as the blocker and retry once at the next heartbeat; never debug
   the guard, read its source or print the environment to find out why.
