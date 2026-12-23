@@ -11175,5 +11175,47 @@
       "command": "for p in '{\"source_project\": \"home:tester:spark\", \"source_package\": \"python-goodlink\", \"changes_entry\": \"- Update\"}' '{\"source_project\": \"home:tester:spark\", \"source_package\": \"unstamped\", \"changes_entry\": \"- Update\"}'; do geectl request file --source-project home:tester:spark --source-package libpqxx --description 'Update libpqxx to 7.10' --changes-entry '- Update to 7.10' --also-submit-json \"$p\" --live; done"
     },
     "cwd": "@PLAIN@"
+  },
+  "pair-lockstep-renamed": {
+    "tool_name": "Bash",
+    "tool_input": {
+      "command": "geectl request file --source-project devel:tools --source-package lsa --target-project openSUSE:Factory --description 'Update lsa to 2.0 and lsb to 1.1: lockstep with lsb' --changes-entry '- Update' --without-cleanup --also-submit-json '{\"source_project\": \"devel:tools\", \"source_package\": \"lsb\", \"target_package\": \"lsb-other\", \"changes_entry\": \"- Update\", \"target_project\": \"openSUSE:Factory\", \"without_cleanup\": true}' --live"
+    },
+    "cwd": "@PLAIN@"
+  },
+  "pair-long-file": {
+    "tool_name": "Bash",
+    "tool_input": {
+      "command": "geectl request file --source-project home:tester:spark --source-package libpqxx --description 'Update libpqxx to 7.10' --changes-entry '- Update to 7.10' --also-submit-json \"$(cat @WORK@/long-pair.json)\" --live"
+    },
+    "cwd": "@PLAIN@"
+  },
+  "pair-long-file-eq": {
+    "tool_name": "Bash",
+    "tool_input": {
+      "command": "geectl request file --source-project home:tester:spark --source-package libpqxx --description 'Update libpqxx to 7.10' --changes-entry '- Update to 7.10' --also-submit-json=\"$(cat @WORK@/long-pair.json)\" --live"
+    },
+    "cwd": "@PLAIN@"
+  },
+  "pair-long-unquoted": {
+    "tool_name": "Bash",
+    "tool_input": {
+      "command": "geectl request file --source-project home:tester:spark --source-package libpqxx --description 'Update libpqxx to 7.10' --changes-entry '- Update to 7.10' --also-submit-json {source_project,aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa} --live"
+    },
+    "cwd": "@PLAIN@"
+  },
+  "approve-new-var": {
+    "tool_name": "Bash",
+    "tool_input": {
+      "command": "L=--live; geectl request approve-new home:tester:spark --comment ok $L"
+    },
+    "cwd": "@PLAIN@"
+  },
+  "approve-new-code": {
+    "tool_name": "Bash",
+    "tool_input": {
+      "command": "python3 -c 'import subprocess; subprocess.run([\"geectl\", \"request\", \"approve-new\", \"devel:x\", \"--live\"])'"
+    },
+    "cwd": "@PLAIN@"
   }
 }

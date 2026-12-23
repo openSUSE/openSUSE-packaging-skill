@@ -139,7 +139,7 @@ GEETL_PR_ACT = Rx(
     rf"\bgeectl[\"']?{WOPTS}{WSEP}(?:(pull-request)[\"']?{WOPTS}{WSEP}"
     r"(merge|approve|decline|reopen)"
     rf"|(request)[\"']?{WOPTS}{WSEP}"
-    r"(accept|decline|change-state|change-review-state))(?![-\w])"
+    r"(accept|approve-new|decline|change-state|change-review-state))(?![-\w])"
 )
 
 
@@ -1148,7 +1148,8 @@ MESSAGES = {
     "request-unknown": "cannot tell where {0} goes, so it is refused. Name its "
     "projects literally, or set them in this call.",
     "request-pair": "{0}: the guard cannot read the submit pair this files, so it "
-    "is refused. Write the option and its value out literally: one JSON object "
+    "is refused. Write the option out literally, and its value too or as "
+    '"$(cat FILE)", FILE written in an earlier call: one JSON object '
     "with source_project, source_package and changes_entry (optional: "
     "target_project, target_package, cves, without_cleanup, source_rev), each once.",
     "command-unknown": "cannot tell which command {0} runs, so it is refused. Name "
@@ -1645,12 +1646,21 @@ def geectl_without_message(run):
     return out
 
 
+def geectl_keys(leaf, args, ctx, cwd):
+    """The options of a geectl call, those a variable of this call holds too."""
+    opts, pos = geectl_args(leaf, args)
+    keys = {k for k, _ in opts}
+    for a in filter(VARIABLE.search, pos):
+        keys |= {w for t in substitute(a, ctx, cwd) or () for w in t.split()}
+    return keys
+
+
 def geectl_live(run, ctx, cwd):
     """A --live run of gitea cleanup-forks, which deletes forks and test
     projects, or of a leaf the guard does not know: what it changes is unknown."""
     for one in geectl_runs(run, ctx, cwd):
         leaf, args = geectl_sub(one or run)
-        if leaf is None or "--live" not in {k for k, _ in geectl_args(leaf, args)[0]}:
+        if leaf is None or "--live" not in geectl_keys(leaf, args, ctx, cwd):
             continue
         if leaf == "gitea cleanup-forks":
             ask(ctx, "cleanup-forks", f"geectl {leaf} --live")
@@ -1658,7 +1668,13 @@ def geectl_live(run, ctx, cwd):
             reviewer_acts(ctx, f"geectl {leaf}")
             block("incoming-accept", f"geectl {leaf} accepts every new request at once")
         elif one is None or leaf not in GEETL_OPTS:
-            ask(ctx, "geectl-unknown-live", f"geectl {shown(leaf)} --live")
+            hint = (
+                "no filing rule was checked for its submit actions: file submits with "
+                "geectl request file --also-submit-json, where each pair is judged."
+                if leaf == "request file-multi-action"
+                else ""
+            )
+            ask(ctx, "geectl-unknown-live", f"geectl {shown(leaf)} --live", hint)
 
 
 # The architectures a host builds natively, beyond its own.
@@ -2414,11 +2430,7 @@ GEETL_SKIPS = {
 def geectl_skips(run, ctx, cwd):
     """A live call that switches one of geectl's own checks off."""
     leaf, args = geectl_sub(run)
-    opts, pos = geectl_args(leaf, args)
-    keys = {k for k, _ in opts}
-    if leaf in GEETL_SUBMITS:  # an option held in a variable of this call
-        for a in filter(VARIABLE.search, pos):
-            keys |= {w for t in substitute(a, ctx, cwd) or () for w in t.split()}
+    keys = geectl_keys(leaf, args, ctx, cwd)
     if "--live" not in keys:
         return
     for opt in sorted(keys & {GEETL_SKIPS.get(leaf), "--bypass-devel-guard"}):
@@ -5938,7 +5950,7 @@ def open_requests(path, what, ctx):
 
 
 def lockstep_filings(run, ctx, cwd):
-    """(source project, package) of each live submit of run to
+    """(source project, package, target package) of each live submit of run to
     openSUSE:Factory: named as its target, or no target and a source outside
     home: (geectl then files to Factory). A dry run files nothing."""
     leaf, args = geectl_sub(run)
@@ -5959,14 +5971,14 @@ def lockstep_filings(run, ctx, cwd):
                     d in (None, FACTORY) for d in spellings(dst, ctx, cwd) or [None]
                 )
             if factory:
-                out.append((src, pkg))
+                out.append((src, pkg, words[3] if len(words) > 3 else pkg))
     return out
 
 
 def lockstep_prefetch(run, ctx, cwd):
     """The first round of lockstep_rules()'s reads, for geectl_prefetch()."""
     paths = []
-    for src, pkg in lockstep_filings(run, ctx, cwd):
+    for src, pkg, _ in lockstep_filings(run, ctx, cwd):
         paths += [spec_path(src, pkg), spec_path(FACTORY, pkg)]
         user = obs_user(ctx)
         if user:
@@ -6002,7 +6014,7 @@ def lockstep_rules(run, lit, ctx, cwd, together=()):
     ]
     cites = {int(n) for t in texts for n in STAGE_WITH.findall(t)}
     said = any(LOCKSTEP_WORD.search(t) for t in texts)
-    for src, pkg in filings:
+    for src, pkg, _ in filings:
         try:
             what = f"geectl {leaf} of {src}/{pkg}"
             lockstep_pair(src, pkg, cites, said, what, ctx, together)
@@ -6021,9 +6033,10 @@ def lockstep_pair(src, pkg, cites, said, what, ctx, together=()):
     name, version, pins = mine
     if not user:
         block("lockstep-unknown", f"{what}: the OBS account is unknown")
-    held = {k: spec_of(p, k, what, ctx) for p, k in together}
-    held = {k: facts for k, facts in held.items() if facts}
-    brings = {n: f[1] for k, f in held.items() for n in (k, f[0]) if n}
+    # by target package: what Factory gets under the name a spec pins
+    held = {t: spec_of(p, k, what, ctx) for p, k, t in together}
+    held = {t: facts for t, facts in held.items() if facts}
+    brings = {t: f[1] for t, f in held.items()}
     paired = any(cap in brings for f in held.values() for cap, _ in f[2])
     # a partner this request carries needs no line for its older open request
     reqs = [
