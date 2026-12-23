@@ -2372,6 +2372,61 @@ got = [ctx.devel["get", p] for p in paths]
 print("ok" if all(ok and text for ok, text in got) and took < 4.5 else f"bad {took:.1f} {got}")' "${GUARD%/*}" 2>&1)"
 [ "$out" = ok ] && pass "a batch of OBS reads runs in parallel within the budget" \
   || fail "batch reads not parallel: $out"
+# With geectl's session cookie on, a call's first OBS read runs alone: it logs in, and
+# the parallel ones that follow find its cookie. Without it nothing changes.
+mkdir -p "$work/warm/bin"
+# shellcheck disable=SC2016  # the fake geectl's own words, expanded when it runs
+printf '%s\n' '#!/bin/bash' '[ -e "$JAR" ] && c=warm || c=cold' 'echo "$c" >> "$JAR.log"' 'sleep 0.5' ': > "$JAR"' \
+  'printf "{\"name\": \"%s\", \"project\": \"%s\"}" "$6" "$5"' > "$work/warm/bin/geectl"
+chmod +x "$work/warm/bin/geectl"
+for on in 1 ''; do
+  rm -f "$work/warm/jar" "$work/warm/jar.log"
+  env -u PR_GUARD_META_DIR JAR="$work/warm/jar" GEECTL_OBS_SESSION_COOKIE="$on" PATH="$work/warm/bin:$PATH" python3 -c 'import sys
+sys.path.insert(0, sys.argv[1])
+import _pr_guard as g
+ctx = g.Ctx("/")
+g.obs_batch([f"/source/devel:tools/p{i}/_meta" for i in range(4)], ctx)
+g.obs_batch([f"/source/devel:tools/q{i}/_meta" for i in range(4)], ctx)' "${GUARD%/*}"
+  got="$(grep -c cold "$work/warm/jar.log") of $(wc -l < "$work/warm/jar.log")"
+  if [ -n "$on" ]; then want="1 of 8"; else want="4 of 8"; fi
+  [ "$got" = "$want" ] && pass "session cookie '$on': $got OBS reads log in" || fail "session cookie '$on': $got reads log in, not $want"
+done
+# A read still running when the call's budget ends is a spent budget, not a failed
+# lookup: a lockstep check asks. One that geectl itself fails is still refused.
+mkdir -p "$work/hang/bin" && printf '#!/bin/bash\nexec sleep 5\n' > "$work/hang/bin/geectl" && chmod +x "$work/hang/bin/geectl"
+mkdir -p "$work/bad/bin" && printf '#!/bin/bash\nexit 1\n' > "$work/bad/bin/geectl" && chmod +x "$work/bad/bin/geectl"
+for b in hang:ask bad:block; do
+  out="$(env -u PR_GUARD_META_DIR PATH="$work/${b%:*}/bin:$PATH" python3 -c 'import sys
+sys.path.insert(0, sys.argv[1])
+import _pr_guard as g
+g.NET_BUDGET = 1
+ctx = g.Ctx("/")
+try:
+    g.lockstep_pair("devel:tools", "lsa", set(), False, "x", ctx)
+    print("passed")
+except g.LockstepAsk:
+    print("ask" if "ASK [lockstep-unknown]" in ctx.asks[0] else "silent")
+except g.Blocked as e:
+    print("block" if e.rule == "lockstep-unknown" else e.rule)' "${GUARD%/*}" 2>&1)"
+  [ "$out" = "${b#*:}" ] && pass "lockstep, geectl ${b%:*}: $out" || fail "lockstep, geectl ${b%:*}: '$out', not ${b#*:}"
+done
+# 60 open Factory requests are read; past that the check asks.
+for n in 60 61; do
+  out="$(PR_GUARD_META_DIR="$work/open" python3 -c 'import os, sys
+sys.path.insert(0, sys.argv[1])
+import _pr_guard as g
+n, top = int(sys.argv[2]), os.environ["PR_GUARD_META_DIR"] + "/api"
+os.makedirs(top, exist_ok=True)
+row = "<request id=\"%d\"><action type=\"submit\"><source project=\"d\" package=\"p%d\"/><target project=\"openSUSE:Factory\" package=\"p%d\"/></action><state name=\"new\"/></request>"
+open(top + "/_search_request_creator_tester_target_openSUSE:Factory", "w").write("<collection>" + "".join(row % (i + 1, i, i) for i in range(n)) + "</collection>")
+open(top + "/_source_d_own_own.spec", "w").write("Name: own\nVersion: 1\n")
+for i in range(n):
+    open(top + "/_source_d_p%d_p%d.spec" % (i, i), "w").write("Name: p%d\nVersion: 1\n" % i)
+ctx = g.Ctx("/")
+g.lockstep_pair("d", "own", set(), False, "x", ctx)
+print(len(ctx.asks))' "${GUARD%/*}" "$n" 2>&1)"
+  [ "$out" = $((n - 60)) ] && pass "lockstep with $n open requests: $out ask(s)" || fail "lockstep with $n open requests: $out"
+done
 # geectl 0.4's valued options are known, so their values are never read as operands or leaf words.
 out="$(python3 -c 'import sys
 sys.path.insert(0, sys.argv[1])
