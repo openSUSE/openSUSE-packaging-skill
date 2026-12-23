@@ -38,7 +38,8 @@ which are not skill tools, in any form (a pinned skill script runs unread as
 ever), run a .sh file
 with Python or a .py file with a shell, wait in fixed sleeps of a minute or
 more in all (not in the Monitor tool, a background call or a script the call
-runs), file a request
+runs), file several submits in one request (also-submit-json) with one that
+is refused on its own or cannot be read, file a request
 whose message is too long (over 160 characters of prose, which
 is every line but a "- " list item; a list line over 100; over 1000 in all),
 carries a work note for the user (build, sweep, gate or review status, the
@@ -134,7 +135,8 @@ changes-review agent for (agent_type: the harness sets it, the model cannot), or
 gate.sh arguments it cannot read where that review option could stand; a
 recursive rm, or a find -delete with no name test, of two or more geectl
 checkouts at once (one per rm passes); a live geectl gitea cleanup-forks, and
-a live run of a geectl leaf the guard does not know. A commit after the call writes into its
+a live run of a geectl leaf the guard does not know, or of one with an option that
+switches off a check of geectl's own (a filing's force option, for one). A commit after the call writes into its
 checkout, and a submit after a write that can change what OBS holds (a
 commit, a script, a write into a checkout), are refused: the agent splits the
 call. A failed lookup there asks too, and so does an eval or trap string it cannot

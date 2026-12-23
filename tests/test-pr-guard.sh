@@ -2225,6 +2225,60 @@ try:
 except g.Blocked as e:
     assert e.rule == "lockstep-unknown"
 PY
+# One request that carries both halves: neither names the other, whichever is primary.
+lscoll > "$LSMINE"
+ask_ pair-lockstep gate-stamp "cannot read the files of devel:tools/lsa"
+ask_ pair-lockstep gate-stamp "cannot read the files of devel:tools/lsb"
+ask_ pair-lockstep-reversed gate-stamp "cannot read the files of devel:tools/lsa"
+# An open request of a half this one carries is superseded by it, so it needs no line.
+lscoll "$work/lsa-req" > "$LSMINE"; lscoll "$work/lsb-req" > "$LS/_search_request_target_lsb"
+ask_ pair-lockstep gate-stamp "cannot read the files of devel:tools/lsb"
+# A partner this request does not carry is still named.
+lsspec devel:tools lso 1.0
+case_ pair-lockstep-other 2 lockstep "sr#1400001 (lsa) pins lsb = 1.1"
+# The partner must come at the version pinned, though Factory holds that one.
+lsspec devel:tools lsb 1.2
+case_ pair-lockstep 2 lockstep "it pins lsb = 1.1, and this request brings lsb 1.2"
+lsspec openSUSE:Factory lsb 1.1
+case_ pair-lockstep-reversed 2 lockstep "it pins lsb = 1.1, and this request brings lsb 1.2"
+lsspec openSUSE:Factory lsb 1.0; lsspec devel:tools lsb 1.1; lscoll > "$LSMINE"
+echo "--- --also-submit-json: each pair is judged as the submit it files"
+case_ pair-stamped           0 - ""
+case_ pair-stamped-eq        0 - ""
+case_ pair-source-rev        0 - ""
+case_ pair-dollar-text       0 - ""
+ask_ pair-unstamped          gate-stamp "geectl request file of $h:tester:spark/unstamped: no GREEN gate.sh run"
+case_ pair-home-factory      2 devel-first "geectl request file from $h:tester:spark to openSUSE:Factory"
+case_ pair-devel-cleanup     2 cleanup-devel-source "geectl request file from devel:x"
+case_ pair-home-no-cleanup   2 sr-cleanup "geectl request file from $h:tester:spark"
+case_ pair-wrong-devel       2 request-target "libpqxx's devel project is server:database:postgresql"
+case_ pair-third-link        2 request-link "$h:tester:spark/python-streamdeck is a _link to hardware/python-streamdeck"
+case_ pair-backports         2 backports "openSUSE:Backports:SLE-16.x"
+case_ pair-directive         2 bot-directive "merge ok"
+printf 'Name: python-streamdeck\nVersion: 1\n' > "$LS/_source_hardware_python-streamdeck_python-streamdeck.spec"
+ask_ pair-not-eligible       accept-forward "geectl request file hardware/python-streamdeck to Factory"
+# A pair held in a variable this call sets is read; one the guard cannot read is refused.
+case_ pair-var               2 devel-first "geectl request file from $h:tester:spark to openSUSE:Factory"
+for n in no-json list unknown-field field-twice no-source bad-type file loop var-unknown hidden-option; do
+  case_ "pair-$n" 2 request-pair "geectl request file"
+done
+echo "--- options that switch off a check of geectl's own"
+ask_ rfile-force             geectl-skip "geectl request file --force"
+ask_ rfile-force-var         geectl-skip "geectl request file --force"
+case_ rfile-force-dry        0 - ""
+case_ rfile-entries          0 - ""
+ask_ rdelete-devel-bypass    geectl-skip "geectl remote delete-package --bypass-devel-guard"
+ask_ repo-delete-history     geectl-skip "geectl gitea repo-delete --i-know-this-destroys-shipped-history"
+echo "--- write leaves the guard has no rule for ask with --live"
+for n in maintainer-add maintainer-delete set-bugowner prjconf-set prioritize wipe set-incident \
+  clone checkout multi-action file-set-bugowner file-release maintenance-submit staging-group \
+  staging-remove import-srcpkg; do
+  ask_ "leaf-$n" geectl-unknown-live "--live"
+done
+# Accepting everything new at once skips each request's review.
+case_ approve-new-live       2 incoming-accept "geectl request approve-new accepts every new request at once"
+case_ approve-new-dry        0 - ""
+case_ published-version      0 - ""
 case_ ci-loop-edit-after 2 retired-tool "an osc command"
 # Recording the review and committing in one call, eleven times in one session: a fault
 # the agent fixes by splitting the call, so it is refused with the order to follow.
