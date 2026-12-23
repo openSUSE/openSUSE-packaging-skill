@@ -53,6 +53,7 @@ Call geectl exactly as below: don't guess a form and don't run `geectl <cmd> --h
 - `geectl remote download PRJ PKG FILE --output PATH` — download one remote file (the binary counterpart of `cat`).
 - `geectl remote link-target PRJ PKG` — the link target of a package, when it is a link.
 - `geectl remote package-scmsync PRJ PKG` — whether a package is git-backed (`git_backed`), and the repo and branch it syncs from.
+- `geectl remote published-version PRJ REPO RPM [--arch ARCH]` — the version of a binary package a distribution repository publishes (`openSUSE:Tumbleweed standard`), or none; x86_64 only for a noarch package (`references/batch-orchestration.md` "Watching without a loop").
 - `geectl remote list-packages PRJ` · `geectl remote list-files PRJ PKG [--rev REV]` · `geectl remote package-log PRJ PKG [--limit N]` — remote file list · files of a package · commit history.
 - `geectl remote diff-packages OLD_PRJ OLD_PKG NEW_PRJ NEW_PKG` · `geectl remote project-diff OLD_PRJ NEW_PRJ` — diff two remote packages · two projects.
 - `geectl remote update-package-meta-from-spec PRJ PKG --live` — copy the spec's URL/summary/description into the package meta; it reads the spec OBS holds. `geectl commit` already runs it once the commit lands (`--no-meta-sync` skips that), so call it by hand only to resync without a commit.
