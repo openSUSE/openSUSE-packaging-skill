@@ -2239,6 +2239,17 @@ case_ pair-lockstep-other 2 lockstep "sr#1400001 (lsa) pins lsb = 1.1"
 # Filed to another target package, lsb is no partner of lsa's pin.
 lscoll > "$LSMINE"
 case_ pair-lockstep-renamed 2 lockstep "it pins lsb = 1.1, which sr#1400002 brings"
+# A partner whose spec has another Name than its package brings that name, and a
+# target package held in a variable is the one it holds: at the pinned version only.
+lsspec devel:tools lsn 1.0 'Requires: tool = 1.1'
+printf 'Name: tool\nVersion: 1.1\n' > "$LS/_source_devel:tools_tool-src_tool-src.spec"
+ask_ pair-lockstep-name gate-stamp "cannot read the files of devel:tools/tool-src"
+printf 'Name: tool\nVersion: 1.2\n' > "$LS/_source_devel:tools_tool-src_tool-src.spec"
+case_ pair-lockstep-name 2 lockstep "it pins tool = 1.1, and this request brings tool 1.2"
+ask_ pair-lockstep-target-var gate-stamp "cannot read the files of devel:tools/lsa"
+lsspec devel:tools lsb 1.2
+case_ pair-lockstep-target-var 2 lockstep "it pins lsb = 1.1, and this request brings lsb 1.2"
+lsspec devel:tools lsb 1.1
 # The partner must come at the version pinned, though Factory holds that one.
 lsspec devel:tools lsb 1.2
 case_ pair-lockstep 2 lockstep "it pins lsb = 1.1, and this request brings lsb 1.2"
@@ -2272,6 +2283,7 @@ json.dump({"source_project": "home" + ":tester:spark", "source_package": sys.arg
            "changes_entry": "- Update\n" + "- A long line of the entry\n" * 60}, open(sys.argv[1], "w"))' \
   "$W/long-pair.json" unstamped
 ask_ pair-long-file          gate-stamp "geectl request file of $h:tester:spark/unstamped: no GREEN gate.sh run"
+case_ pair-long-literal      2 credential-read 'pass a long text as "$(cat FILE)", FILE written in an earlier call'
 case_ pair-long-unquoted     2 credential-read "a brace expansion past 64 words or 1 KB"
 # A pair held in a variable this call sets is read; one the guard cannot read is refused.
 case_ pair-var               2 devel-first "geectl request file from $h:tester:spark to openSUSE:Factory"
@@ -2294,6 +2306,7 @@ done
 # Accepting everything new at once skips each request's review.
 case_ approve-new-live       2 incoming-accept "geectl request approve-new accepts every new request at once"
 case_ approve-new-var        2 incoming-accept "geectl request approve-new accepts every new request at once"
+case_ approve-new-text-var   0 - ""
 case_ approve-new-code       2 merge-geectl "a geectl request approve-new in program code"
 case_ approve-new-dry        0 - ""
 ask_ leaf-multi-action       geectl-unknown-live "no filing rule was checked for its submit actions"

@@ -11217,5 +11217,33 @@
       "command": "python3 -c 'import subprocess; subprocess.run([\"geectl\", \"request\", \"approve-new\", \"devel:x\", \"--live\"])'"
     },
     "cwd": "@PLAIN@"
+  },
+  "pair-lockstep-name": {
+    "tool_name": "Bash",
+    "tool_input": {
+      "command": "geectl request file --source-project devel:tools --source-package lsn --target-project openSUSE:Factory --description 'Update lsn and tool: lockstep with tool' --changes-entry '- Update' --without-cleanup --also-submit-json '{\"source_project\": \"devel:tools\", \"source_package\": \"tool-src\", \"changes_entry\": \"- Update\", \"target_project\": \"openSUSE:Factory\", \"without_cleanup\": true}' --live"
+    },
+    "cwd": "@PLAIN@"
+  },
+  "pair-lockstep-target-var": {
+    "tool_name": "Bash",
+    "tool_input": {
+      "command": "T=lsb; geectl request file --source-project devel:tools --source-package lsb --target-project openSUSE:Factory --target-package $T --description 'Update lsb to 1.1 and lsa to 2.0: lockstep with lsa' --changes-entry '- Update' --without-cleanup --also-submit-json '{\"source_project\": \"devel:tools\", \"source_package\": \"lsa\", \"changes_entry\": \"- Update\", \"target_project\": \"openSUSE:Factory\", \"without_cleanup\": true}' --live"
+    },
+    "cwd": "@PLAIN@"
+  },
+  "pair-long-literal": {
+    "tool_name": "Bash",
+    "tool_input": {
+      "command": "geectl request file --source-project home:tester:spark --source-package libpqxx --description 'Update libpqxx to 7.10' --changes-entry '- Update to 7.10' --also-submit-json '{\"source_project\": \"home:tester:spark\", \"source_package\": \"python-goodlink\", \"changes_entry\": \"- x- x- x- x- x- x- x- x- x- x- x- x- x- x- x- x- x- x- x- x- x- x- x- x- x- x- x- x- x- x- x- x- x- x- x- x- x- x- x- x- x- x- x- x- x- x- x- x- x- x- x- x- x- x- x- x- x- x- x- x- x- x- x- x- x- x- x- x- x- x- x- x- x- x- x- x- x- x- x- x- x- x- x- x- x- x- x- x- x- x- x- x- x- x- x- x- x- x- x- x- x- x- x- x- x- x- x- x- x- x- x- x- x- x- x- x- x- x- x- x- x- x- x- x- x- x- x- x- x- x- x- x- x- x- x- x- x- x- x- x- x- x- x- x- x- x- x- x- x- x- x- x- x- x- x- x- x- x- x- x- x- x- x- x- x- x- x- x- x- x- x- x- x- x- x- x- x- x- x- x- x- x- x- x- x- x- x- x- x- x- x- x- x- x- x- x- x- x- x- x- x- x- x- x- x- x- x- x- x- x- x- x- x- x- x- x- x- x- x- x- x- x- x- x- x- x- x- x- x- x- x- x- x- x- x- x- x- x- x- x- x- x- x- x- x- x- x- x- x- x- x- x- x- x- x- x- x- x- x- x- x- x- x- x- x- x- x- x- x- x- x- x- x- x- x- x- x- x- x- x- x- x- x- x- x- x- x- x- x- x- x- x- x- x- x- x- x- x- x- x- x- x- x- x- x- x- x- x- x- x- x- x- x- x- x- x- x- x- x- x- x- x- x- x- x- x- x- x- x- x- x- x- x- x- x- x- x- x- x- x- x- x- x- x- x- x- x- x- x- x- x- x- x- x- x- x- x- x- x- x- x- x- x- x- x- x- x- x- x- x- x- x- x- x- x- x- x- x- x- x- x- x- x- x- x- x- x- x- x- x- x- x- x- x- x- x- x- x- x- x- x- x- x- x- x- x- x- x- x- x- x- x- x- x- x- x- x- x- x- x- x- x- x- x- x- x- x- x- x- x- x- x- x- x- x- x- x- x- x- x- x- x- x- x- x- x- x- x- x- x- x- x- x- x- x- x- x- x- x- x- x- x- x- x- x- x- x- x- x- x- x- x- x- x- x- x- x- x- x- x- x- x- x- x- x- x- x- x- x- x- x- x- x- x- x- x- x- x- x- x\"}' --live"
+    },
+    "cwd": "@PLAIN@"
+  },
+  "approve-new-text-var": {
+    "tool_name": "Bash",
+    "tool_input": {
+      "command": "M='rerun with --live later'; geectl request approve-new home:tester:spark --comment \"$M\""
+    },
+    "cwd": "@PLAIN@"
   }
 }
