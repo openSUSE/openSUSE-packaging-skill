@@ -24,10 +24,15 @@ Update python-comfyui-workflow-templates to 0.11.85: pins core 0.3.376, json 0.1
 - Stage with sr#1385054 (core) and sr#1385055 (json).
 ```
 
-- `- Stage with sr#N (<pkg>)` — requests that only work together (a lockstep pair, a pin roll).
-  Mandatory for an exact-pin pair: "Lockstep with X" without the sr# lets staging split it, and
-  Factory ships one half alone. File the half that pins first (alone it cannot install, so
-  staging holds it); the other names it. pr-guard `lockstep` refuses a pair filed otherwise.
+- **Packages that only work together (a lockstep pair, a pin roll) go in one request**, which
+  staging cannot split: `geectl request file … --also-submit-json` per further package
+  (`references/geectl-usage.md` "Requests"). It needs no line here; the
+  headline names every package.
+- `- Stage with sr#N (<pkg>)` — the same when a half is already on file, is someone else's, or
+  geectl is older than 0.4.6. Mandatory for an exact-pin pair: "Lockstep with X" without the
+  sr# lets staging split it, and Factory ships one half alone. File the half that pins first
+  (alone it cannot install, so staging holds it); the other names it. pr-guard `lockstep`
+  refuses a pair filed otherwise.
 - `- Needs sr#N (<pkg> <ver>) first` — a build or runtime dependency still in review; the
   request may be red in staging until it lands.
 - `- Rebuilds: <pkg>, <pkg>` — consumers a soname or ABI move breaks.
