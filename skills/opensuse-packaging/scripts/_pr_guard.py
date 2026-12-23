@@ -1647,8 +1647,9 @@ def geectl_without_message(run):
 
 
 def geectl_keys(leaf, args, ctx, cwd):
-    """The options of a geectl call, those a variable of this call holds too."""
-    opts, pos = geectl_args(leaf, args)
+    """The options of a geectl call, those a variable of this call holds too;
+    a message's text is none."""
+    opts, pos = geectl_args(leaf, geectl_without_message(args))
     keys = {k for k, _ in opts}
     for a in filter(VARIABLE.search, pos):
         keys |= {w for t in substitute(a, ctx, cwd) or () for w in t.split()}
@@ -5971,7 +5972,8 @@ def lockstep_filings(run, ctx, cwd):
                     d in (None, FACTORY) for d in spellings(dst, ctx, cwd) or [None]
                 )
             if factory:
-                out.append((src, pkg, words[3] if len(words) > 3 else pkg))
+                to = spellings(words[3], ctx, cwd, False) if len(words) > 3 else [pkg]
+                out += [(src, pkg, t) for t in to or [words[3]]]
     return out
 
 
@@ -6036,7 +6038,9 @@ def lockstep_pair(src, pkg, cites, said, what, ctx, together=()):
     # by target package: what Factory gets under the name a spec pins
     held = {t: spec_of(p, k, what, ctx) for p, k, t in together}
     held = {t: facts for t, facts in held.items() if facts}
-    brings = {t: f[1] for t, f in held.items()}
+    # a package filed under its own name also brings its spec's Name
+    brings = {held[t][0]: held[t][1] for _, k, t in together if k == t and t in held}
+    brings |= {t: f[1] for t, f in held.items()}
     paired = any(cap in brings for f in held.values() for cap, _ in f[2])
     # a partner this request carries needs no line for its older open request
     reqs = [
@@ -10181,7 +10185,8 @@ def braced(words, what):
         if alts is None:
             block(
                 "credential-read",
-                f"{what} reads {shown(w)[:80]}, a brace expansion past 64 words or 1 KB",
+                f"{what} reads {shown(w)[:80]}, a brace expansion past 64 words or 1 KB "
+                '(pass a long text as "$(cat FILE)", FILE written in an earlier call)',
             )
         out += alts
     return out
