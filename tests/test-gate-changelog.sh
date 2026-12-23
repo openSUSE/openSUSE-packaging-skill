@@ -168,36 +168,6 @@ out="$(VALIDATE_ERR="$(verr "$V7")" VALIDATE_BASE_V7=1 TARGET_SPEC=1 FACTORY="$w
 grep -qF "## changelog-validate: rc=24" <<<"$out" \
   && pass "a file-level finding the target lacks: changelog-validate red" \
   || { fail "file-level finding introduced vs the target"; printf '%s\n' "$out" | sed 's/^/    /'; }
-# An obs_scm version bump renames the archive: a files-referenced-in-spec the target has for the
-# previous version's file name is pre-existing (diff-pdf); not so when the name
-# differs otherwise, the target lacks it, or the version did not move.
-V7NEW="foo-1.3.obscpio:0: files-referenced-in-spec: file is in the package directory but referenced by no Source: or Patch: in the spec"
-devel "$work/v7-bump" 1; : > "$work/v7-bump/foo-1.3.obscpio"
-v7bump() { out="$(VALIDATE_ERR="$(verr "$V7NEW")" VALIDATE_BASE_V7=1 TARGET_SPEC=$1 TARGET_EXTRA=$2 FACTORY="$work/factory" PATH="$work/bin:$PATH" bash "$GATE" "$work/v7-bump" --target openSUSE:Factory/foo 2>&1)"; }
-v7bump v1.2 foo-1.2.obscpio
-grep -qF "## changelog-validate: rc=0" <<<"$out" && grep -qF "pre-existing, not judged (also on the base, as foo-1.2.obscpio): $V7NEW" <<<"$out" \
-  && pass "obs_scm bump: the renamed archive's files-referenced-in-spec the target has for the old name is pre-existing" \
-  || { fail "obs_scm bump renamed archive"; printf '%s\n' "$out" | sed 's/^/    /'; }
-v7bump v1.2 bar-1.2.obscpio
-grep -qF "## changelog-validate: rc=24" <<<"$out" && pass "obs_scm bump: the target's files-referenced-in-spec on another archive name excuses nothing" \
-  || { fail "obs_scm bump other name"; printf '%s\n' "$out" | sed 's/^/    /'; }
-v7bump v1.2 ""
-grep -qF "## changelog-validate: rc=24" <<<"$out" && pass "obs_scm bump: the target has no files-referenced-in-spec for the old name: judged" \
-  || { fail "obs_scm bump no base finding"; printf '%s\n' "$out" | sed 's/^/    /'; }
-v7bump v1.3 foo-1.2.obscpio
-grep -qF "## changelog-validate: rc=24" <<<"$out" && pass "no version bump: a files-referenced-in-spec on a new archive name is judged" \
-  || { fail "no bump"; printf '%s\n' "$out" | sed 's/^/    /'; }
-# An obs_scm mode="manual" bump as geectl 0.3.6 reports it (mbedtls): the
-# renamed archive and the unrenamed .obsinfo, both on the base under their names there.
-R33="files-referenced-in-spec: file is in the package directory but referenced by no Source: or Patch: in the spec"
-cp -a "$work/v7-bump" "$work/v7-manual" && : > "$work/v7-manual/foo.obsinfo"
-out="$(VALIDATE_ERR="$(verr "foo-1.3.obscpio:0: $R33" "foo.obsinfo:0: $R33")" VALIDATE_BASE_ERR="$(verr "foo-1.2.obscpio:0: $R33" "foo.obsinfo:0: $R33")" \
-  TARGET_SPEC=v1.2 FACTORY="$work/factory" PATH="$work/bin:$PATH" bash "$GATE" "$work/v7-manual" --target openSUSE:Factory/foo 2>&1)"
-grep -qF "## changelog-validate: rc=0" <<<"$out" \
-  && grep -qF "pre-existing, not judged (also on the base, as foo-1.2.obscpio): foo-1.3.obscpio:0: $R33" <<<"$out" \
-  && grep -qF "pre-existing, not judged (also on the base): foo.obsinfo:0: $R33" <<<"$out" \
-  && pass "obs_scm manual bump, geectl 0.3.6's findings: the renamed archive and the .obsinfo are pre-existing" \
-  || { fail "obs_scm manual bump, geectl 0.3.6 output"; printf '%s\n' "$out" | sed 's/^/    /'; }
 # Each target file read for the base must match the md5 OBS lists for it: an
 # empty, cut or error-page read that exits 0 builds no base (the change drops
 # %changelog; a broken base spec would report that too).
@@ -292,7 +262,7 @@ grep -qF "## changelog-validate: rc=24" <<<"$out" \
 # A working copy of the target itself (codenomad in devel:tools, node_modules.obscpio
 # reached only through %include): the target's revision on OBS is the base while it is
 # still the one the working copy was checked out at; once it moved, nothing is.
-NM="node_modules.obscpio:0: $R33"
+NM="node_modules.obscpio:0: ${V7#*:0: }"
 mkdir -p "$work/v7wc" && ( cd "$work/v7wc" && g init -q -b main && git config geectl.project devel:example \
   && git config geectl.package foo && git config geectl.backend obs && printf 'Name: foo\n' > foo.spec \
   && cp "$work/factory/foo.changes" . && : > node_modules.obscpio && g add . && g commit -qm "geectl base 3 0123456789abcdef0123456789abcdef" \

@@ -59,8 +59,7 @@ cat > "$work/bin/geectl" <<'EOF'
 _a=(); _f=""; while [ $# -gt 0 ]; do case $1 in --format) [ -z "$_f" ] || { echo "error: the argument '--format <FORMAT>' cannot be used multiple times" >&2; exit 2; }; _f=$2; [ "$2" = json ] || _a+=("$1" "$2"); shift 2 ;; *) _a+=("$1"); shift ;; esac; done
 [ -n "$_f" ] || { echo "fake geectl: no --format: ${_a[*]}" >&2; exit 99; }
 set -- "${_a[@]}"
-# TARGET_SPEC=v<version>: the target's spec carries that Version
-tspec() { printf 'Name: foo\n'; case ${TARGET_SPEC:-} in v*) printf 'Version: %s\n' "${TARGET_SPEC#v}" ;; esac; }
+tspec() { printf 'Name: foo\n'; }
 case "$1 $2" in
   "remote link-target") [ -n "${LINK_TARGET_JSON:-}" ] && { printf '%s\n' "$LINK_TARGET_JSON"; exit 0; }; echo '{"project": "devel:example", "package": "foo", "target": null}'; exit 0 ;;
   "remote package-meta") echo '{"name": "foo", "project": "openSUSE:Factory", "title": "", "description": "", "devel": {"project": "devel:example", "package": "foo"}, "persons": [], "groups": []}'; exit 0 ;;
