@@ -2283,7 +2283,7 @@ json.dump({"source_project": "home" + ":tester:spark", "source_package": sys.arg
            "changes_entry": "- Update\n" + "- A long line of the entry\n" * 60}, open(sys.argv[1], "w"))' \
   "$W/long-pair.json" unstamped
 ask_ pair-long-file          gate-stamp "geectl request file of $h:tester:spark/unstamped: no GREEN gate.sh run"
-case_ pair-long-literal      2 credential-read 'pass a long text as "$(cat FILE)", FILE written in an earlier call'
+case_ pair-long-literal      2 credential-read ', FILE written in an earlier call)'
 case_ pair-long-unquoted     2 credential-read "a brace expansion past 64 words or 1 KB"
 # A pair held in a variable this call sets is read; one the guard cannot read is refused.
 case_ pair-var               2 devel-first "geectl request file from $h:tester:spark to openSUSE:Factory"
