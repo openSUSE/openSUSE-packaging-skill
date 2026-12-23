@@ -57,10 +57,11 @@ Canonical repository: https://github.com/openSUSE/openSUSE-packaging-skill
 Requirements: `bash`, `python3`, `geectl` and `curl`. The helper scripts use only the Python
 standard library. Get `geectl` as, in order of preference:
 
-1. a distribution package of 0.4.1 or later (openSUSE:Factory and `devel:tools` ship it);
+1. a distribution package of 0.4.4 or later (openSUSE:Factory ships it; the `devel:tools`
+   repository for Leap 16.0 may be older);
 2. the GitHub release tarball — prebuilt x86_64 and aarch64 Linux binaries, no Rust
    needed (the route for Leap); verify its checksum and signature;
-3. `cargo install geectl --version 0.4.1 --locked`, which needs rustc >= 1.99.1.
+3. `cargo install geectl --version 0.4.4 --locked`, which needs rustc >= 1.100.1.
 
 On a host without `geectl`, use the `v3-osc` branch: the last osc-based release line
 (v3.28.x).
@@ -221,7 +222,7 @@ CI runs exactly these, so the two cannot drift:
 
 ```
 # geectl for check-geectl.py: install the released CLI from crates.io.
-cargo install geectl --version 0.4.3
+cargo install geectl --version 0.4.7
 bash tests/run-suites.sh   # the suites in parallel; one log per suite, one PASS/FAIL line each with its wall time
 python3 tests/test-update-checkers.py
 python3 tests/repo/check-skills.py
