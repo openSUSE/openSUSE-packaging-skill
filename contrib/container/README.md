@@ -273,7 +273,11 @@ volumes `opensuse-packaging-<instance>-state`, `-memory`, `-toolstate` and
 stay one set per skill and are shared by its instances. The image sets
 `GEECTL_OBS_SESSION_COOKIE=1`, so geectl keeps its api.opensuse.org session cookie, a login
 while it is valid, in the `-toolstate` volume (`~/.local/state/geectl/session-cookies/`, mode 0600):
-it outlives a restart and an image update, and geectl drops it on a 401. `podman volume rm` and
+it outlives a restart, an image update, `uninstall` and a new password from `secrets`, and geectl
+drops it on a 401. After changing the login, or when geectl reports a damaged cookie store (every
+OBS read then fails, and the agent may not delete it), remove it: `podman exec <container> rm -r
+/home/agent/.local/state/geectl/session-cookies`. The guard refuses reading it there, not after an
+agent moved the directory or pointed `XDG_STATE_HOME` elsewhere on purpose. `podman volume rm` and
 `podman secret rm` remove them. Your own opencode settings for the container (a default
 model, an `AGENTS.md`) go into `~/.config/skill-container/opensuse-packaging/`, mounted
 read-only; a `heartbeat-check.json` there is for "Heartbeat check". `SKILL_CONTAINER_NAME` (default `opensuse-packaging`) is the name all of these
