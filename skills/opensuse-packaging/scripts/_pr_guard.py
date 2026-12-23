@@ -1414,6 +1414,7 @@ class Ctx:
         self.prs = {}
         self.devel = {}  # Factory's devel project per package, "" for none
         self.deadline = time.monotonic() + NET_BUDGET  # of the open-PR lookups
+        self.warm = False  # an OBS read has run in this call
         self.owners = {}
         self.scanned = set()
         self.canon = {}
@@ -2746,7 +2747,10 @@ def geectl_read(args, ctx):
             cwd="/",
             timeout=left,
         )
-    except (OSError, subprocess.TimeoutExpired) as e:
+    except subprocess.TimeoutExpired:  # its timeout is what the budget had left
+        what = f"geectl {' '.join(args)}"
+        return False, f"{what}: the lookups of this call ran past {NET_BUDGET} s"
+    except OSError as e:
         why = (
             "geectl is not installed"
             if isinstance(e, FileNotFoundError)
@@ -3285,8 +3289,14 @@ def obs_batch(paths, ctx):
             return
         ctx.devel["get", p] = (False, f"{p} (no typed geectl read covers it)")
 
-    if len(todo) == 1:
-        fetch(todo[0])
+    # with geectl's session cookie on, the call's first read runs alone: it logs
+    # in, and the others find its cookie
+    if not ctx.warm and os.environ.get("GEECTL_OBS_SESSION_COOKIE") == "1":
+        fetch(todo.pop(0))
+    ctx.warm = True
+    if len(todo) < 2:
+        for p in todo:
+            fetch(p)
         return
     from concurrent.futures import ThreadPoolExecutor
 
@@ -5831,7 +5841,7 @@ SPEC_PACKAGE = Rx(r"(?m)^\s*%package\s+(-n\s+)?(\S+)")
 SPEC_REQUIRES = Rx(r"(?mi)^\s*requires(?:\([^)]*\))?\s*:(.*)$")
 SPEC_DEP = Rx(r"([\w.+-]+(?:\([^)\s]*\))?)\s*(>=|<=|==|=|>|<)\s*([^\s,]+)")
 SPEC_MACRO = Rx(r"%\{\??(\w+)\}|%(\w+)")
-LOCKSTEP_OPEN_MAX = 24  # open requests of the user whose specs one call reads
+LOCKSTEP_OPEN_MAX = 60  # open requests of the user whose specs one call reads
 
 
 class LockstepAsk(Exception):
