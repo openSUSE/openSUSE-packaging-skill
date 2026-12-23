@@ -359,7 +359,7 @@ GEETL_OPTS = {
     "branch": ("", "format; debug debug-body live help"),
     "branch branch-package": (
         "",
-        "format project package target-project target-package revision link-rev linkrev comment add-repositories-block add-repositories-rebuild; debug debug-body live no-devel-project new-package force no-access noaccess add-repositories extend-package-names maintenance with-rpmcrab help",
+        "format project package target-project target-package revision link-rev linkrev comment add-repositories-block add-repositories-rebuild; debug debug-body live no-devel-project new-package force no-access noaccess add-repositories extend-package-names maintenance with-rpmcrab bypass-devel-guard help",
     ),
     "branch copy-package": (
         "",
@@ -380,21 +380,27 @@ GEETL_OPTS = {
     "branch help": ("", "; "),
     "branch link-package": (
         "",
-        "format source-project source-package target-project target-package revision vrev cicount; debug debug-body live force missing-target disable-build disable-publish help",
+        "format source-project source-package target-project target-package revision vrev cicount; debug debug-body live force missing-target disable-build disable-publish bypass-devel-guard help",
     ),
-    "branch link-to-branch": ("", "format project package; debug debug-body live help"),
-    "branch repair-link": ("", "format project package; debug debug-body live help"),
+    "branch link-to-branch": (
+        "",
+        "format project package; force debug debug-body live help",
+    ),
+    "branch repair-link": (
+        "",
+        "format project package; force debug debug-body live help",
+    ),
     "branch set-devel-project": (
         "",
-        "format project package devel-project devel-package; debug debug-body live help",
+        "format project package devel-project devel-package; force debug debug-body live help",
     ),
     "branch set-link-rev": (
         "",
-        "format project package revision; debug debug-body live help",
+        "format project package revision; force debug debug-body live help",
     ),
     "branch set-link-rev-project": (
         "",
-        "format project revision; debug debug-body live help",
+        "format project revision; force debug debug-body live help",
     ),
     "build": ("", "format; debug debug-body live help"),
     "build abort-build": ("", "format; debug debug-body live help"),
@@ -453,7 +459,7 @@ GEETL_OPTS = {
     "checkout-pr": ("", "; help"),
     "commit": (
         "m",
-        "message; no-service noservice no-local-services no-server-services no-meta-sync force",
+        "message; no-service noservice no-local-services no-server-services no-meta-sync force require-clean-worktree",
     ),
     "config": ("", "format; debug debug-body live help"),
     "config help": ("", "; "),
@@ -465,7 +471,7 @@ GEETL_OPTS = {
     "gitea branch-get": ("", "format; debug debug-body live help"),
     "gitea branch-head": ("", "format; debug debug-body live help"),
     "gitea branch-list": ("", "format; debug debug-body live help"),
-    "gitea build-comment": ("", "project package; help"),
+    "gitea build-comment": ("", "project package web-base; help"),
     "gitea cleanup-forks": ("", "user; help"),
     "gitea commit-statuses": ("", "; help"),
     "gitea help": ("", "; "),
@@ -473,9 +479,12 @@ GEETL_OPTS = {
     "gitea raw-file": ("", "ref; help"),
     "gitea repo-create": (
         "",
-        "format description default-branch; private debug debug-body live help",
+        "format description default-branch org; private debug debug-body live help",
     ),
-    "gitea repo-delete": ("", "format; force debug debug-body live help"),
+    "gitea repo-delete": (
+        "",
+        "format; force i-know-this-destroys-shipped-history debug debug-body live help",
+    ),
     "gitea repo-fork": ("", "format new-name organization; debug debug-body live help"),
     "gitea repo-get": ("", "format; debug debug-body live help"),
     "gitea repo-list": ("", "format owner org; debug debug-body live help"),
@@ -515,7 +524,7 @@ GEETL_OPTS = {
     ),
     "maintenance maintenance-branch": (
         "",
-        "format package attribute update-project-attribute target-project; debug debug-body live help",
+        "format package attribute update-project-attribute target-project backend release scmsync-base; debug debug-body live help",
     ),
     "meta set": (
         "",
@@ -548,7 +557,7 @@ GEETL_OPTS = {
     "pull-request help": ("", "; "),
     "pull-request merge": (
         "m",
-        "format comment method forward-message allow-missing-factory-dep; debug debug-body force live no-forward help",
+        "format comment method forward-message allow-missing-factory-dep scmsync-base; debug debug-body force live no-forward help",
     ),
     "pull-request reopen": ("", "format; debug debug-body live help"),
     "pull-request request-changes": (
@@ -558,12 +567,12 @@ GEETL_OPTS = {
     "pull-request validate": ("", "format; debug debug-body live help"),
     "pull-request search": (
         "",
-        "backend format state creator repo reviewer reviewer-group; debug debug-body live help",
+        "backend format state creator repo reviewer reviewer-group target; debug debug-body live help",
     ),
     "pull-request show": ("", "format; debug debug-body live help"),
     "pull-request submit": (
         "",
-        "format target-project target-package description changes-entry cve repo head base title body allow-missing-factory-dep; debug debug-body live without-cleanup draft help",
+        "format target-project target-package description changes-entry cve repo head base title body allow-missing-factory-dep source-rev expected-head-sha; debug debug-body live without-cleanup draft allow-parallel-open help",
     ),
     "pull-request withdraw": ("", "format comment message; debug debug-body live help"),
     "remote": ("", "format; debug debug-body live help"),
@@ -571,7 +580,7 @@ GEETL_OPTS = {
     "remote add-containers": ("", "; extend-package-names help"),
     "remote aggregate-package": (
         "",
-        "format repository-map; debug no-sources debug-body disable-publish live help",
+        "format repository-map; force debug no-sources debug-body disable-publish live help",
     ),
     "remote cat": ("", "format rev; debug debug-body live help"),
     "remote count-scmsync-projects": ("", "format; debug debug-body live help"),
@@ -585,10 +594,10 @@ GEETL_OPTS = {
     ),
     "remote create-token": ("", "operation project package description scm-token;"),
     "remote delete-file": ("", "; force help"),
-    "remote delete-link": ("", "format; debug debug-body live help"),
+    "remote delete-link": ("", "format; force debug debug-body live help"),
     "remote delete-package": (
         "",
-        "format comment message; force debug debug-body live help",
+        "format comment message; force bypass-devel-guard debug debug-body live help",
     ),
     "remote delete-project": (
         "",
@@ -602,7 +611,10 @@ GEETL_OPTS = {
     "remote download": ("", "format rev output; debug debug-body live help"),
     "remote help": ("", "; "),
     "remote link-target": ("", "format; debug debug-body live help"),
-    "remote list-files": ("", "format rev; include-deleted debug debug-body live help"),
+    "remote list-files": (
+        "",
+        "format rev; expand include-deleted debug debug-body live help",
+    ),
     "remote list-packages": ("", "format; debug debug-body live help"),
     "remote list-projects": ("", "format; debug debug-body live help"),
     "remote list-scmsync-projects": ("", "limit offset; help"),
@@ -625,6 +637,7 @@ GEETL_OPTS = {
         "format include exclude; debug annotate-requests debug-body live help",
     ),
     "remote project-meta": ("", "format; debug debug-body live help"),
+    "remote published-version": ("", "format arch; debug debug-body live help"),
     "remote release-package": (
         "",
         "format repository arch target-project target-repository set-release; debug debug-body live no-delay help",
@@ -652,7 +665,7 @@ GEETL_OPTS = {
     ),
     "remote set-project-meta": (
         "",
-        "format title description url scmsync devel-project from-file add-person remove-person; debug debug-body live help",
+        "format title description url scmsync devel-project from-file add-person remove-person kind; debug debug-body live help",
     ),
     "remote staging-project": (
         "",
@@ -690,7 +703,7 @@ GEETL_OPTS = {
     "request diff": ("", "format; xml debug debug-body live help"),
     "request file": (
         "",
-        "format source-project source-package target-project target-package description changes-entry cve allow-missing-factory-dep; debug debug-body live without-cleanup help",
+        "format source-project source-package target-project target-package description changes-entry cve allow-missing-factory-dep also-submit-json source-rev entries; debug debug-body live without-cleanup force help",
     ),
     "request file-add-role": (
         "",
@@ -706,7 +719,7 @@ GEETL_OPTS = {
     ),
     "request file-maintenance-incident": (
         "",
-        "format source-project source-package target-project release-project description; debug debug-body live with-cleanup help",
+        "format source-project source-package target-project release-project description source-rev; debug debug-body live with-cleanup help",
     ),
     "ptf": ("", "format; debug debug-body live help"),
     "request forward-check": (
@@ -719,16 +732,16 @@ GEETL_OPTS = {
     "request log": ("", "format; debug debug-body live help"),
     "request refile": (
         "",
-        "format source-project source-package target-project target-package description changes-entry cve supersede allow-missing-factory-dep; debug debug-body live without-cleanup help",
+        "format source-project source-package target-project target-package description changes-entry cve supersede allow-missing-factory-dep also-submit-json source-rev entries; debug debug-body live without-cleanup force help",
     ),
     "request refile-maintenance-incident": (
         "",
-        "format source-project source-package target-project release-project description supersede; debug debug-body live with-cleanup help",
+        "format source-project source-package target-project release-project description supersede source-rev; debug debug-body live with-cleanup help",
     ),
     "request revoke": ("", "comment format; debug debug-body live help"),
     "request search": (
         "",
-        "format request-id project package source-project source-package target-project target-package creator who state type exclude-target-project limit reviewer reviewer-group since; debug debug-body live with-history with-full-history help",
+        "format request-id project package source-project source-package target-project target-package creator who state type exclude-target-project limit reviewer reviewer-group since target; debug debug-body live with-history with-full-history help",
     ),
     "request show": ("", "format; debug debug-body live help"),
     "request supersede": ("", "format; debug debug-body live help"),
@@ -805,6 +818,7 @@ GEETL_READS = {
     "remote list-files",
     "remote link-target",
     "remote package-log",
+    "remote published-version",
     "remote cat",
     "remote whois",
     "remote maintainers",
@@ -904,6 +918,7 @@ GEETL_MSG_OPTS = (
     "--comment",
     "--body",
     "--title",
+    "--also-submit-json",  # geectl_pairs() judges each pair
 )
 # Every option that takes a value, across the leaves: a value placed
 # before the leaf must not be read as a leaf word.
@@ -1132,6 +1147,10 @@ MESSAGES = {
     'all ("- Stage with sr#N"). Build, sweep and session status go to the user, not here.',
     "request-unknown": "cannot tell where {0} goes, so it is refused. Name its "
     "projects literally, or set them in this call.",
+    "request-pair": "{0}: the guard cannot read the submit pair this files, so it "
+    "is refused. Write the option and its value out literally: one JSON object "
+    "with source_project, source_package and changes_entry (optional: "
+    "target_project, target_package, cves, without_cleanup, source_rev), each once.",
     "command-unknown": "cannot tell which command {0} runs, so it is refused. Name "
     "the command literally.",
     "gate-sequence": "{0}. The guard judges the tree before the call runs, so "
@@ -1234,10 +1253,10 @@ MESSAGES = {
     "failed lookup may pass on a retry; a review record that does not read is the "
     "user's to repair or remove.",
     "lockstep": "{0}. A lockstep pair (one spec pins the other: Requires: X = V) "
-    "reaches Factory in one staging or breaks Tumbleweed: file the package that "
-    'pins first, then its partner with "- Stage with sr#N (<pkg>)" in the '
-    "description naming the open request. If the partner cannot be filed now, "
-    "hold both, and revoke a half already filed.",
+    "reaches Factory in one staging or breaks Tumbleweed: file both in one request, "
+    "the partner as geectl request file --also-submit-json. If a half is already "
+    'on file, name it in the description: "- Stage with sr#N (<pkg>)". If the '
+    "partner cannot be filed now, hold both, and revoke a half already filed.",
     "lockstep-unknown": "{0}: the guard cannot tell whether this filing is half of "
     "a lockstep pair, so it is refused. A failed lookup may pass on a retry.",
     "incoming-path": "{0}: the guard looks command names up on its own PATH, so a "
@@ -1306,9 +1325,12 @@ ASKS = {
     "cleanup-forks": "{0}: it deletes Gitea forks and their OBS test projects, which "
     "other work may still use; that is the user's call. Its dry run (no --live) "
     "lists what it would delete.",
-    "geectl-unknown-live": "{0}: the guard does not know this geectl leaf, so it "
+    "geectl-unknown-live": "{0}: the guard has no rule for this geectl leaf, so it "
     "cannot judge what --live changes. Check the name (geectl help); a dry run "
     "without --live passes.",
+    "geectl-skip": "{0} switches off a check geectl makes before it writes. Fix what "
+    "the check reports (a dry run without the option lists it); overriding it is "
+    "the user's call.",
     "incoming-hold-repo": "{0}: its review was FIXABLE, and as devel does not sync "
     "from the repository reviewed, the guard could not check whether its follow-up "
     "fix is in devel, nor compare openSUSE:Factory with what was accepted. Forward "
@@ -1605,9 +1627,10 @@ def geectl_args(leaf, args):
 
 def geectl_without_message(run):
     """A geectl argv without the value of a message option (-m/--message,
-    --description, --changes-entry, --comment, --body, --title), so a project
-    name inside message text cannot trip a rule. Clap takes no abbreviated
-    long option, so the names are matched whole."""
+    --description, --changes-entry, --comment, --body, --title, and the pairs
+    of --also-submit-json, which geectl_pairs() judges), so a project name
+    inside message text cannot trip a rule. Clap takes no abbreviated long
+    option, so the names are matched whole."""
     out, i = [], 0
     while i < len(run):
         a = run[i]
@@ -1631,6 +1654,9 @@ def geectl_live(run, ctx, cwd):
             continue
         if leaf == "gitea cleanup-forks":
             ask(ctx, "cleanup-forks", f"geectl {leaf} --live")
+        elif leaf == "request approve-new":
+            reviewer_acts(ctx, f"geectl {leaf}")
+            block("incoming-accept", f"geectl {leaf} accepts every new request at once")
         elif one is None or leaf not in GEETL_OPTS:
             ask(ctx, "geectl-unknown-live", f"geectl {shown(leaf)} --live")
 
@@ -2292,6 +2318,111 @@ def geectl_submit_as_file(run, ctx, cwd):
     if title and "--description" not in {k for k, _ in opts}:
         out += ["--description", "\n\n".join(title[:1] + body[:1])]
     return out
+
+
+PAIR_NEEDS = ("source_project", "source_package", "changes_entry")
+PAIR_TEXTS = (*PAIR_NEEDS, "target_project", "target_package", "source_rev")
+# What a submit names per pair; every other option holds for the whole request.
+PAIR_OWN = {
+    "--source-project",
+    "--source-package",
+    "--target-project",
+    "--target-package",
+    "--changes-entry",
+    "--cve",
+    "--without-cleanup",
+    "--source-rev",
+    "--also-submit-json",
+}
+
+
+def pair_fields(text):
+    """The fields of one --also-submit-json object, a null dropped; None for
+    text geectl would refuse, or that names a field twice (geectl takes the last)."""
+
+    def once(items):
+        if len({k for k, _ in items}) != len(items):
+            raise ValueError("a field twice")
+        return dict(items)
+
+    try:
+        got = json.loads(text, object_pairs_hook=once)
+    except (ValueError, RecursionError):
+        return None
+    if not isinstance(got, dict) or set(got) - {*PAIR_TEXTS, "cves", "without_cleanup"}:
+        return None
+    got = {k: v for k, v in got.items() if v is not None}
+    if not all(got.get(k) for k in PAIR_NEEDS):
+        return None
+    if not all(isinstance(got.get(k, ""), str) for k in PAIR_TEXTS):
+        return None
+    if not isinstance(got.get("without_cleanup", False), bool):
+        return None
+    cves = got.get("cves", [])
+    if not isinstance(cves, list) or not all(isinstance(c, str) for c in cves):
+        return None
+    return got
+
+
+def geectl_pairs(run, lrun, ctx, cwd):
+    """The (argv, literal-aware argv) of the single submit each
+    --also-submit-json pair of a filing makes, so every rule judges it as one;
+    a pair that cannot be read now, or may be several (a loop's), is refused."""
+    leaf, args = geectl_sub(run)
+    if leaf not in GEETL_SUBMITS:
+        return []
+    for a in filter(VARIABLE.search, geectl_args(leaf, args)[1]):
+        if any("--also-submit-json" in t for t in substitute(a, ctx, cwd) or ()):
+            block("request-pair", f"geectl {leaf} {shown(a)}")
+    if lrun is not None and len(lrun) == len(run):
+        largs = geectl_sub(lrun)[1]
+    else:
+        largs = [literal(a) if not VARIABLE.search(a) else a for a in args]
+    opts, _pos = geectl_args(leaf, largs)
+    valued = long_names(GEETL_OPTS[leaf][1])[0] + long_names(GEETL_GLOBAL)[0]
+    whole = []
+    for k, v in opts:
+        if k not in PAIR_OWN:
+            whole += [k, v] if k in valued else [k]
+    out = []
+    for k, word in opts:
+        if k != "--also-submit-json":
+            continue
+        texts = lit_texts(word, ctx, cwd) or ()
+        got = pair_fields(texts[0]) if len(texts) == 1 else None
+        if got is None:
+            block("request-pair", f"geectl {leaf} --also-submit-json")
+        one = ["geectl", *leaf.split(), *whole]
+        for name in filter(got.get, PAIR_TEXTS):
+            one += ["--" + name.replace("_", "-"), literal(got[name])]
+        for cve in got.get("cves", ()):
+            one += ["--cve", literal(cve)]
+        if got.get("without_cleanup"):
+            one.append("--without-cleanup")
+        out.append(([w.translate(UNLITERAL) for w in one], one))
+    return out
+
+
+# What makes geectl skip a check of its own that this skill counts on.
+GEETL_SKIPS = {
+    "request file": "--force",
+    "request refile": "--force",
+    "gitea repo-delete": "--i-know-this-destroys-shipped-history",
+}
+
+
+def geectl_skips(run, ctx, cwd):
+    """A live call that switches one of geectl's own checks off."""
+    leaf, args = geectl_sub(run)
+    opts, pos = geectl_args(leaf, args)
+    keys = {k for k, _ in opts}
+    if leaf in GEETL_SUBMITS:  # an option held in a variable of this call
+        for a in filter(VARIABLE.search, pos):
+            keys |= {w for t in substitute(a, ctx, cwd) or () for w in t.split()}
+    if "--live" not in keys:
+        return
+    for opt in sorted(keys & {GEETL_SKIPS.get(leaf), "--bypass-devel-guard"}):
+        ask(ctx, "geectl-skip", f"geectl {leaf} {opt}")
 
 
 # geectl 0.3.1 and later refuse cleanup from a non-home: source
@@ -3698,14 +3829,14 @@ def geectl_forwards(run, ctx, cwd):
                 )
 
 
-def geectl_prefetch(run, ctx, cwd):
-    """Fetch, in one batch, the GETs the submit rules below make for this
-    geectl command: the source's listings and _meta, its project's, Factory's
-    _meta and the target's listing. request file names no revision, so the
-    query is always ?expand=1."""
+def geectl_prefetch(runs, ctx, cwd):
+    """Fetch, in one batch, the GETs the submit rules below make for these
+    submits: the source's listings and _meta, its project's, Factory's _meta
+    and the target's listing. geectl refuses a --source-rev the source has
+    moved past, so the query is always ?expand=1."""
     query = "?expand=1"
     paths = []
-    for words in geectl_submit_operands(run, ctx, cwd):
+    for words in (w for run in runs for w in geectl_submit_operands(run, ctx, cwd)):
         dsts = spellings(words[2], ctx, cwd) if words[2:3] != [None] else []
         for src, pkg in geectl_sources(words, ctx, cwd):
             if not src or not pkg or not PKG_NAME.fullmatch(pkg):
@@ -3716,7 +3847,8 @@ def geectl_prefetch(run, ctx, cwd):
             paths += [
                 f"/source/{d}/{words[3] if len(words) > 3 else pkg}" for d in dsts if d
             ]
-    paths += lockstep_prefetch(run, ctx, cwd)
+    for run in runs:
+        paths += lockstep_prefetch(run, ctx, cwd)
     obs_batch(paths[:256], ctx)
 
 
@@ -5611,7 +5743,7 @@ def gate_submit(run, ctx, cwd):
     leaf, args = geectl_sub(run)
     if leaf not in GEETL_SUBMITS:
         return
-    query = "?expand=1"  # request file names no revision
+    query = "?expand=1"  # geectl refuses a --source-rev the source moved past
     operands = geectl_submit_operands(run, ctx, cwd)
     if not operands:
         ask(ctx, "gate-stamp", f"cannot tell what geectl {leaf} sends")
@@ -5842,11 +5974,13 @@ def lockstep_prefetch(run, ctx, cwd):
     return paths
 
 
-def lockstep_rules(run, lit, ctx, cwd):
+def lockstep_rules(run, lit, ctx, cwd, together=()):
     """A filing to openSUSE:Factory that is half of a lockstep pair (one spec
-    pins the other: Requires: X = V, X's Factory version not V) must name the
-    partner's open Factory request as "- Stage with sr#N": staging groups the
-    pair only then. The half that pins goes first: alone it cannot install, so
+    pins the other: Requires: X = V, X's Factory version not V) must carry the
+    partner in the same request (together: every submit to Factory it holds,
+    which staging never splits), at the version pinned, or name the partner's
+    open Factory request as "- Stage with sr#N": staging groups the
+    pair only then. Alone, the half that pins may be filed: it cannot install, so
     staging never accepts it. The other half must name it -- found by the
     open requests the user filed, or by a description that claims a lockstep
     pair. Every cited request must be open and to Factory. A lookup that fails
@@ -5870,12 +6004,13 @@ def lockstep_rules(run, lit, ctx, cwd):
     said = any(LOCKSTEP_WORD.search(t) for t in texts)
     for src, pkg in filings:
         try:
-            lockstep_pair(src, pkg, cites, said, f"geectl {leaf} of {src}/{pkg}", ctx)
+            what = f"geectl {leaf} of {src}/{pkg}"
+            lockstep_pair(src, pkg, cites, said, what, ctx, together)
         except LockstepAsk:
             pass
 
 
-def lockstep_pair(src, pkg, cites, said, what, ctx):
+def lockstep_pair(src, pkg, cites, said, what, ctx, together=()):
     """lockstep_rules() for one submit of src/pkg to Factory."""
     user = obs_user(ctx)
     mine_path = f"/search/request?creator={user}&target={FACTORY}"
@@ -5886,7 +6021,16 @@ def lockstep_pair(src, pkg, cites, said, what, ctx):
     name, version, pins = mine
     if not user:
         block("lockstep-unknown", f"{what}: the OBS account is unknown")
-    reqs = [r for r in open_requests(mine_path, what, ctx) if r[3] != pkg]
+    held = {k: spec_of(p, k, what, ctx) for p, k in together}
+    held = {k: facts for k, facts in held.items() if facts}
+    brings = {n: f[1] for k, f in held.items() for n in (k, f[0]) if n}
+    paired = any(cap in brings for f in held.values() for cap, _ in f[2])
+    # a partner this request carries needs no line for its older open request
+    reqs = [
+        r
+        for r in open_requests(mine_path, what, ctx)
+        if r[3] != pkg and r[3] not in held
+    ]
     if len(reqs) > LOCKSTEP_OPEN_MAX:
         ask(
             ctx,
@@ -5919,6 +6063,16 @@ def lockstep_pair(src, pkg, cites, said, what, ctx):
             block("lockstep", f"{what}: sr#{n} is not a request to {FACTORY}")
     first = False
     for cap, ver in sorted(pins):
+        if cap in brings:
+            if "%" in core(ver) or not brings[cap] or "%" in core(brings[cap]):
+                block("lockstep-unknown", f"{what}: cannot read the version of {cap}")
+            if core(brings[cap]) != core(ver):
+                block(
+                    "lockstep",
+                    f"{what}: it pins {cap} = {ver}, and this request brings {cap} "
+                    f"{brings[cap]}",
+                )
+            continue
         have = spec_of(FACTORY, cap, what, ctx)
         if have is None:
             continue  # not a Factory source package
@@ -5964,11 +6118,11 @@ def lockstep_pair(src, pkg, cites, said, what, ctx):
                 f"{what}: sr#{i} ({t}) pins {cap} = {ver} and this names no "
                 f'"- Stage with sr#{i} ({t})"',
             )
-    if said and not cites and not first:
+    if said and not cites and not first and not paired:
         block(
             "lockstep",
             f"{what}: its description claims a lockstep pair but names no partner "
-            "request; the package that pins the other is filed first",
+            "request; carry it in this one with --also-submit-json",
         )
 
 
@@ -9574,8 +9728,11 @@ def one_command(argv, redirs, stdin, ctx, cwd, depth, lit=(None, None)):
         geectl_pool_submit(run, ctx, here)
         geectl_pool_pr_write(run, ctx, here)
         filed = geectl_submit_as_file(run, ctx, here)
-        for one, lone in [(run, lrun)] + ([(filed, None)] if filed else []):
-            geectl_prefetch(one, ctx, here)
+        runs = [(run, lrun)] + ([(filed, None)] if filed else [])
+        runs += geectl_pairs(run, lrun, ctx, here)
+        together = [f for one, _ in runs for f in lockstep_filings(one, ctx, here)]
+        geectl_prefetch([one for one, _ in runs], ctx, here)
+        for one, lone in runs:
             geectl_request_args(one, ctx, here)
             geectl_arch(one, ctx, here)
             geectl_home_factory(one, ctx, here)
@@ -9588,12 +9745,13 @@ def one_command(argv, redirs, stdin, ctx, cwd, depth, lit=(None, None)):
             geectl_cleanup(one, ctx, here)
             geectl_devel_cleanup(one, ctx, here)
             geectl_deletes(one, ctx, here)
+            geectl_skips(one, ctx, here)
             comment_rules("geectl", one, ctx, here, lone)
             geectl_accept_forward(one, ctx, here)
             geectl_live(one, ctx, here)
             gate_commit(one, ctx, here)
             gate_submit(one, ctx, here)
-            lockstep_rules(one, (lone, lit[1]), ctx, here)
+            lockstep_rules(one, (lone, lit[1]), ctx, here, together)
     elif name in HTTP_TOOLS:
         # A URL held in a variable this call assigned is judged by its value.
         held = [

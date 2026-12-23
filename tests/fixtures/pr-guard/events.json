@@ -10811,5 +10811,369 @@
       "command": "geectl pull-request edit gitea:AI/mistral-vibe#7 --body b --live"
     },
     "cwd": "@PLAIN@"
+  },
+  "pair-stamped": {
+    "tool_name": "Bash",
+    "tool_input": {
+      "command": "geectl request file --source-project home:tester:spark --source-package libpqxx --description 'Update libpqxx to 7.10' --changes-entry '- Update to 7.10' --also-submit-json '{\"source_project\": \"home:tester:spark\", \"source_package\": \"python-goodlink\", \"changes_entry\": \"- Update\"}' --live"
+    },
+    "cwd": "@PLAIN@"
+  },
+  "pair-stamped-eq": {
+    "tool_name": "Bash",
+    "tool_input": {
+      "command": "geectl request file --source-project home:tester:spark --source-package libpqxx --description 'Update libpqxx to 7.10' --changes-entry '- Update to 7.10' --also-submit-json='{\"source_project\": \"home:tester:spark\", \"source_package\": \"python-goodlink\", \"changes_entry\": \"- Update\"}' --live"
+    },
+    "cwd": "@PLAIN@"
+  },
+  "pair-source-rev": {
+    "tool_name": "Bash",
+    "tool_input": {
+      "command": "geectl request file --source-project home:tester:spark --source-package libpqxx --description 'Update libpqxx to 7.10' --changes-entry '- Update to 7.10' --source-rev 0123456789abcdef0123456789abcdef --also-submit-json '{\"source_project\": \"home:tester:spark\", \"source_package\": \"python-goodlink\", \"changes_entry\": \"- Update\", \"source_rev\": \"0123456789abcdef0123456789abcdef\"}' --entries 2 --live"
+    },
+    "cwd": "@PLAIN@"
+  },
+  "pair-unstamped": {
+    "tool_name": "Bash",
+    "tool_input": {
+      "command": "geectl request file --source-project home:tester:spark --source-package libpqxx --description 'Update libpqxx to 7.10' --changes-entry '- Update to 7.10' --also-submit-json '{\"source_project\": \"home:tester:spark\", \"source_package\": \"python-goodlink\", \"changes_entry\": \"- Update\"}' --also-submit-json '{\"source_project\": \"home:tester:spark\", \"source_package\": \"unstamped\", \"changes_entry\": \"- Update\"}' --live"
+    },
+    "cwd": "@PLAIN@"
+  },
+  "pair-home-factory": {
+    "tool_name": "Bash",
+    "tool_input": {
+      "command": "geectl request file --source-project home:tester:spark --source-package libpqxx --description 'Update libpqxx to 7.10' --changes-entry '- Update to 7.10' --also-submit-json '{\"source_project\": \"home:tester:spark\", \"source_package\": \"python-goodlink\", \"changes_entry\": \"- Update\", \"target_project\": \"openSUSE:Factory\"}' --live"
+    },
+    "cwd": "@PLAIN@"
+  },
+  "pair-devel-cleanup": {
+    "tool_name": "Bash",
+    "tool_input": {
+      "command": "geectl request file --source-project home:tester:spark --source-package libpqxx --description 'Update libpqxx to 7.10' --changes-entry '- Update to 7.10' --also-submit-json '{\"source_project\": \"devel:x\", \"source_package\": \"foo\", \"changes_entry\": \"- Update\", \"target_project\": \"openSUSE:Factory\"}' --live"
+    },
+    "cwd": "@PLAIN@"
+  },
+  "pair-home-no-cleanup": {
+    "tool_name": "Bash",
+    "tool_input": {
+      "command": "geectl request file --source-project home:tester:spark --source-package libpqxx --description 'Update libpqxx to 7.10' --changes-entry '- Update to 7.10' --also-submit-json '{\"source_project\": \"home:tester:spark\", \"source_package\": \"python-goodlink\", \"changes_entry\": \"- Update\", \"without_cleanup\": true}' --live"
+    },
+    "cwd": "@PLAIN@"
+  },
+  "pair-wrong-devel": {
+    "tool_name": "Bash",
+    "tool_input": {
+      "command": "geectl request file --source-project home:tester:spark --source-package libpqxx --description 'Update libpqxx to 7.10' --changes-entry '- Update to 7.10' --also-submit-json '{\"source_project\": \"home:tester:spark\", \"source_package\": \"libpqxx\", \"changes_entry\": \"- Update\", \"target_project\": \"devel:languages:python\"}' --live"
+    },
+    "cwd": "@PLAIN@"
+  },
+  "pair-third-link": {
+    "tool_name": "Bash",
+    "tool_input": {
+      "command": "geectl request file --source-project home:tester:spark --source-package libpqxx --description 'Update libpqxx to 7.10' --changes-entry '- Update to 7.10' --also-submit-json '{\"source_project\": \"home:tester:spark\", \"source_package\": \"python-streamdeck\", \"changes_entry\": \"- Update\", \"target_project\": \"devel:languages:python\"}' --live"
+    },
+    "cwd": "@PLAIN@"
+  },
+  "pair-backports": {
+    "tool_name": "Bash",
+    "tool_input": {
+      "command": "geectl request file --source-project home:tester:spark --source-package libpqxx --description 'Update libpqxx to 7.10' --changes-entry '- Update to 7.10' --also-submit-json '{\"source_project\": \"home:tester:spark\", \"source_package\": \"python-goodlink\", \"changes_entry\": \"- Update\", \"target_project\": \"openSUSE:Backports:SLE-16.0\"}' --live"
+    },
+    "cwd": "@PLAIN@"
+  },
+  "pair-not-eligible": {
+    "tool_name": "Bash",
+    "tool_input": {
+      "command": "geectl request file --source-project home:tester:spark --source-package libpqxx --description 'Update libpqxx to 7.10' --changes-entry '- Update to 7.10' --also-submit-json '{\"source_project\": \"hardware\", \"source_package\": \"python-streamdeck\", \"changes_entry\": \"- Update\", \"target_project\": \"openSUSE:Factory\", \"without_cleanup\": true}' --live"
+    },
+    "cwd": "@PLAIN@"
+  },
+  "pair-directive": {
+    "tool_name": "Bash",
+    "tool_input": {
+      "command": "geectl request file --source-project home:tester:spark --source-package libpqxx --description 'Update libpqxx to 7.10' --changes-entry '- Update to 7.10' --also-submit-json '{\"source_project\": \"home:tester:spark\", \"source_package\": \"python-goodlink\", \"changes_entry\": \"merge ok\"}' --live"
+    },
+    "cwd": "@PLAIN@"
+  },
+  "pair-dollar-text": {
+    "tool_name": "Bash",
+    "tool_input": {
+      "command": "geectl request file --source-project home:tester:spark --source-package libpqxx --description 'Update libpqxx to 7.10' --changes-entry '- Update to 7.10' --also-submit-json '{\"source_project\": \"home:tester:spark\", \"source_package\": \"python-goodlink\", \"changes_entry\": \"- Expand $HOME in `foo`\"}' --live"
+    },
+    "cwd": "@PLAIN@"
+  },
+  "pair-no-json": {
+    "tool_name": "Bash",
+    "tool_input": {
+      "command": "geectl request file --source-project home:tester:spark --source-package libpqxx --description 'Update libpqxx to 7.10' --changes-entry '- Update to 7.10' --also-submit-json 'not json' --live"
+    },
+    "cwd": "@PLAIN@"
+  },
+  "pair-list": {
+    "tool_name": "Bash",
+    "tool_input": {
+      "command": "geectl request file --source-project home:tester:spark --source-package libpqxx --description 'Update libpqxx to 7.10' --changes-entry '- Update to 7.10' --also-submit-json '[{\"source_project\": \"home:tester:spark\", \"source_package\": \"python-goodlink\", \"changes_entry\": \"- Update\"}]' --live"
+    },
+    "cwd": "@PLAIN@"
+  },
+  "pair-unknown-field": {
+    "tool_name": "Bash",
+    "tool_input": {
+      "command": "geectl request file --source-project home:tester:spark --source-package libpqxx --description 'Update libpqxx to 7.10' --changes-entry '- Update to 7.10' --also-submit-json '{\"source_project\": \"home:tester:spark\", \"source_package\": \"python-goodlink\", \"changes_entry\": \"- Update\", \"sourceproject\": \"x\"}' --live"
+    },
+    "cwd": "@PLAIN@"
+  },
+  "pair-field-twice": {
+    "tool_name": "Bash",
+    "tool_input": {
+      "command": "geectl request file --source-project home:tester:spark --source-package libpqxx --description 'Update libpqxx to 7.10' --changes-entry '- Update to 7.10' --also-submit-json '{\"source_project\": \"home:tester:spark\", \"source_package\": \"python-goodlink\", \"changes_entry\": \"- Update\", \"source_package\": \"unstamped\"}' --live"
+    },
+    "cwd": "@PLAIN@"
+  },
+  "pair-no-source": {
+    "tool_name": "Bash",
+    "tool_input": {
+      "command": "geectl request file --source-project home:tester:spark --source-package libpqxx --description 'Update libpqxx to 7.10' --changes-entry '- Update to 7.10' --also-submit-json '{\"source_package\": \"python-goodlink\", \"changes_entry\": \"- Update\"}' --live"
+    },
+    "cwd": "@PLAIN@"
+  },
+  "pair-bad-type": {
+    "tool_name": "Bash",
+    "tool_input": {
+      "command": "geectl request file --source-project home:tester:spark --source-package libpqxx --description 'Update libpqxx to 7.10' --changes-entry '- Update to 7.10' --also-submit-json '{\"source_project\": \"home:tester:spark\", \"source_package\": \"python-goodlink\", \"changes_entry\": \"- Update\", \"without_cleanup\": \"yes\"}' --live"
+    },
+    "cwd": "@PLAIN@"
+  },
+  "pair-file": {
+    "tool_name": "Bash",
+    "tool_input": {
+      "command": "geectl request file --source-project home:tester:spark --source-package libpqxx --description 'Update libpqxx to 7.10' --changes-entry '- Update to 7.10' --also-submit-json \"$(cat /nonexistent/pair.json)\" --live"
+    },
+    "cwd": "@PLAIN@"
+  },
+  "pair-var-unknown": {
+    "tool_name": "Bash",
+    "tool_input": {
+      "command": "geectl request file --source-project home:tester:spark --source-package libpqxx --description 'Update libpqxx to 7.10' --changes-entry '- Update to 7.10' --also-submit-json \"$PAIR\" --live"
+    },
+    "cwd": "@PLAIN@"
+  },
+  "pair-var": {
+    "tool_name": "Bash",
+    "tool_input": {
+      "command": "PAIR='{\"source_project\": \"home:tester:spark\", \"source_package\": \"python-goodlink\", \"changes_entry\": \"- Update\", \"target_project\": \"openSUSE:Factory\"}'; geectl request file --source-project home:tester:spark --source-package libpqxx --description 'Update libpqxx to 7.10' --changes-entry '- Update to 7.10' --also-submit-json \"$PAIR\" --live"
+    },
+    "cwd": "@PLAIN@"
+  },
+  "pair-hidden-option": {
+    "tool_name": "Bash",
+    "tool_input": {
+      "command": "X='--also-submit-json={}'; geectl request file --source-project home:tester:spark --source-package libpqxx --description 'Update libpqxx to 7.10' --changes-entry '- Update to 7.10' $X --live"
+    },
+    "cwd": "@PLAIN@"
+  },
+  "pair-lockstep": {
+    "tool_name": "Bash",
+    "tool_input": {
+      "command": "geectl request file --source-project devel:tools --source-package lsa --target-project openSUSE:Factory --description 'Update lsa to 2.0 and lsb to 1.1: lockstep with lsb' --changes-entry '- Update' --without-cleanup --also-submit-json '{\"source_project\": \"devel:tools\", \"source_package\": \"lsb\", \"changes_entry\": \"- Update\", \"target_project\": \"openSUSE:Factory\", \"without_cleanup\": true}' --live"
+    },
+    "cwd": "@PLAIN@"
+  },
+  "pair-lockstep-reversed": {
+    "tool_name": "Bash",
+    "tool_input": {
+      "command": "geectl request file --source-project devel:tools --source-package lsb --target-project openSUSE:Factory --description 'Update lsb to 1.1 and lsa to 2.0: lockstep with lsa' --changes-entry '- Update' --without-cleanup --also-submit-json '{\"source_project\": \"devel:tools\", \"source_package\": \"lsa\", \"changes_entry\": \"- Update\", \"target_project\": \"openSUSE:Factory\", \"without_cleanup\": true}' --live"
+    },
+    "cwd": "@PLAIN@"
+  },
+  "pair-lockstep-other": {
+    "tool_name": "Bash",
+    "tool_input": {
+      "command": "geectl request file --source-project devel:tools --source-package lsb --target-project openSUSE:Factory --description 'Update lsb to 1.1' --changes-entry '- Update' --without-cleanup --also-submit-json '{\"source_project\": \"devel:tools\", \"source_package\": \"lso\", \"changes_entry\": \"- Update\", \"target_project\": \"openSUSE:Factory\", \"without_cleanup\": true}' --live"
+    },
+    "cwd": "@PLAIN@"
+  },
+  "rfile-force": {
+    "tool_name": "Bash",
+    "tool_input": {
+      "command": "geectl request file --source-project home:tester:spark --source-package libpqxx --description 'Update libpqxx to 7.10' --changes-entry '- Update to 7.10' --force --live"
+    },
+    "cwd": "@PLAIN@"
+  },
+  "rfile-force-var": {
+    "tool_name": "Bash",
+    "tool_input": {
+      "command": "F=--force; geectl request file --source-project home:tester:spark --source-package libpqxx --description 'Update libpqxx to 7.10' --changes-entry '- Update to 7.10' $F --live"
+    },
+    "cwd": "@PLAIN@"
+  },
+  "rfile-force-dry": {
+    "tool_name": "Bash",
+    "tool_input": {
+      "command": "geectl request file --source-project home:tester:spark --source-package libpqxx --description 'Update libpqxx to 7.10' --changes-entry '- Update to 7.10' --force"
+    },
+    "cwd": "@PLAIN@"
+  },
+  "rfile-entries": {
+    "tool_name": "Bash",
+    "tool_input": {
+      "command": "geectl request file --source-project home:tester:spark --source-package libpqxx --description 'Update libpqxx to 7.10' --changes-entry '- Update to 7.10' --entries 2 --live"
+    },
+    "cwd": "@PLAIN@"
+  },
+  "rdelete-devel-bypass": {
+    "tool_name": "Bash",
+    "tool_input": {
+      "command": "geectl remote delete-package home:tester:spark pkg --comment 'gone' --bypass-devel-guard --live"
+    },
+    "cwd": "@PLAIN@"
+  },
+  "repo-delete-history": {
+    "tool_name": "Bash",
+    "tool_input": {
+      "command": "geectl gitea repo-delete tester foo --i-know-this-destroys-shipped-history --live"
+    },
+    "cwd": "@PLAIN@"
+  },
+  "approve-new-live": {
+    "tool_name": "Bash",
+    "tool_input": {
+      "command": "geectl request approve-new home:tester:spark --comment ok --live"
+    },
+    "cwd": "@PLAIN@"
+  },
+  "approve-new-dry": {
+    "tool_name": "Bash",
+    "tool_input": {
+      "command": "geectl request approve-new home:tester:spark --comment ok"
+    },
+    "cwd": "@PLAIN@"
+  },
+  "published-version": {
+    "tool_name": "Bash",
+    "tool_input": {
+      "command": "geectl remote published-version openSUSE:Tumbleweed standard python313-foo --arch x86_64"
+    },
+    "cwd": "@PLAIN@"
+  },
+  "leaf-maintainer-add": {
+    "tool_name": "Bash",
+    "tool_input": {
+      "command": "geectl remote maintainer-add home:tester:spark pkg --person someone --live"
+    },
+    "cwd": "@PLAIN@"
+  },
+  "leaf-maintainer-delete": {
+    "tool_name": "Bash",
+    "tool_input": {
+      "command": "geectl remote maintainer-delete home:tester:spark pkg --person someone --live"
+    },
+    "cwd": "@PLAIN@"
+  },
+  "leaf-set-bugowner": {
+    "tool_name": "Bash",
+    "tool_input": {
+      "command": "geectl remote set-bugowner home:tester:spark pkg --person someone --live"
+    },
+    "cwd": "@PLAIN@"
+  },
+  "leaf-prjconf-set": {
+    "tool_name": "Bash",
+    "tool_input": {
+      "command": "geectl prjconf set home:tester:spark --from-file /tmp/prjconf --live"
+    },
+    "cwd": "@PLAIN@"
+  },
+  "leaf-prioritize": {
+    "tool_name": "Bash",
+    "tool_input": {
+      "command": "geectl request prioritize 1400001 important --comment x --live"
+    },
+    "cwd": "@PLAIN@"
+  },
+  "leaf-wipe": {
+    "tool_name": "Bash",
+    "tool_input": {
+      "command": "geectl request wipe 1400001 --comment x --confirm-wipe --live"
+    },
+    "cwd": "@PLAIN@"
+  },
+  "leaf-set-incident": {
+    "tool_name": "Bash",
+    "tool_input": {
+      "command": "geectl request set-incident 1400001 12345 --comment x --live"
+    },
+    "cwd": "@PLAIN@"
+  },
+  "leaf-clone": {
+    "tool_name": "Bash",
+    "tool_input": {
+      "command": "geectl request clone 1400001 --comment x --live"
+    },
+    "cwd": "@PLAIN@"
+  },
+  "leaf-checkout": {
+    "tool_name": "Bash",
+    "tool_input": {
+      "command": "geectl request checkout 1400001 --live"
+    },
+    "cwd": "@PLAIN@"
+  },
+  "leaf-multi-action": {
+    "tool_name": "Bash",
+    "tool_input": {
+      "command": "geectl request file-multi-action --description x --action-json '{}' --action-json '{}' --live"
+    },
+    "cwd": "@PLAIN@"
+  },
+  "leaf-file-set-bugowner": {
+    "tool_name": "Bash",
+    "tool_input": {
+      "command": "geectl request file-set-bugowner --target-project openSUSE:Factory --target-package foo --person someone --description x --live"
+    },
+    "cwd": "@PLAIN@"
+  },
+  "leaf-file-release": {
+    "tool_name": "Bash",
+    "tool_input": {
+      "command": "geectl request file-release --source-project home:tester:spark --description x --live"
+    },
+    "cwd": "@PLAIN@"
+  },
+  "leaf-maintenance-submit": {
+    "tool_name": "Bash",
+    "tool_input": {
+      "command": "geectl maintenance submit --backend obs --source-project home:tester:spark --source-package foo --description x --live"
+    },
+    "cwd": "@PLAIN@"
+  },
+  "leaf-staging-group": {
+    "tool_name": "Bash",
+    "tool_input": {
+      "command": "geectl gitea staging-group gitea:openSUSE/Factory#1 --target gitea:openSUSE/Factory#2 --live"
+    },
+    "cwd": "@PLAIN@"
+  },
+  "leaf-staging-remove": {
+    "tool_name": "Bash",
+    "tool_input": {
+      "command": "geectl gitea staging-remove gitea:openSUSE/Factory#2 gitea:pool/foo#3 --live"
+    },
+    "cwd": "@PLAIN@"
+  },
+  "leaf-import-srcpkg": {
+    "tool_name": "Bash",
+    "tool_input": {
+      "command": "geectl import-srcpkg --project home:tester:spark foo.src.rpm --commit -m x --live"
+    },
+    "cwd": "@PLAIN@"
+  },
+  "pair-loop": {
+    "tool_name": "Bash",
+    "tool_input": {
+      "command": "for p in '{\"source_project\": \"home:tester:spark\", \"source_package\": \"python-goodlink\", \"changes_entry\": \"- Update\"}' '{\"source_project\": \"home:tester:spark\", \"source_package\": \"unstamped\", \"changes_entry\": \"- Update\"}'; do geectl request file --source-project home:tester:spark --source-package libpqxx --description 'Update libpqxx to 7.10' --changes-entry '- Update to 7.10' --also-submit-json \"$p\" --live; done"
+    },
+    "cwd": "@PLAIN@"
   }
 }

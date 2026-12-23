@@ -490,7 +490,9 @@ geectl 0.3.0 files with cleanup by default, and OBS deletes the source package o
 a source the guard cannot read from the command or the working copy asks; 0.3.1 and later
 refuse it themselves, and the rule stays for a host that still runs 0.3.0 — a `home:`
 source keeps cleanup, `[sr-cleanup]`),
-a request filed without `--description`, or
+each `--also-submit-json` pair of a filing that any rule here or below refuses filed on its own, or
+that it cannot read (`[request-pair]`: text that is no such object, a field unknown or given twice, a
+value only the shell knows or a loop changes), a request filed without `--description`, or
 accepted, declined, revoked or changed state (or a review added) without `--comment` (`geectl request
 diff` passes; `request supersede` takes no message, so supersede with one through `request refile
 --supersede`, and a bare supersede has no dry run, so it needs `--live`), a request through the API, a
@@ -507,7 +509,8 @@ status, the session's tools) or nothing but "Forward … to Factory" (read from 
 not at V; or an open request of yours pins it at a new version Factory lacks; or its description
 claims a pair, "lockstep with X") without `- Stage with sr#N` naming the partner's open Factory request once one is
 filed — the half that pins goes first — or with a cited request that is not open and to
-Factory (`[lockstep]`; a lookup it cannot make, `[lockstep-unknown]`, which asks when only the
+Factory (`[lockstep]`; a request that carries both halves with `--also-submit-json` needs no line, and is
+refused when it brings X at another version; a lookup it cannot make, `[lockstep-unknown]`, which asks when only the
 call's lookup budget ran out), opening a PR on any
 repository whose title or description breaks the same rules (`git-obs pr create`; the
 title is the headline), or writing into a
@@ -589,8 +592,13 @@ session. It asks before:
   run;
 - **a fork sweep, and a geectl leaf it does not know** (`[cleanup-forks]`,
   `[geectl-unknown-live]`): `geectl gitea cleanup-forks --live`, which deletes forks and
-  their OBS test projects, and any `--live` run of a leaf missing from the guard's table;
-  their dry runs pass;
+  their OBS test projects, and any `--live` run of a leaf missing from the guard's table
+  (`remote maintainer-add`, `prjconf set`, `request file-multi-action` and other write leaves
+  it has no rule for); their dry runs pass. `geectl request approve-new --live` is refused
+  (`[incoming-accept]`): it accepts requests nobody reviewed;
+- **an option that switches off a check of geectl's own** (`[geectl-skip]`), live: `--force` on
+  `request file` or `request refile`, `--bypass-devel-guard`, and `gitea repo-delete`'s
+  `--i-know-this-destroys-shipped-history`;
 - **a delete of several working copies at once**: your own recursive `rm` or `find …
   -delete` (with no name test) that removes two or more package checkouts, as a project
   checkout of several packages or a scratch directory of them; one checkout per `rm`
