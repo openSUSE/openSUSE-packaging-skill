@@ -270,7 +270,10 @@ directory that lies under `/var` on the host therefore needs `--as`.
 Sessions, the memory graph, gate stamps and `/var/tmp` live in the per-instance
 volumes `opensuse-packaging-<instance>-state`, `-memory`, `-toolstate` and
 `-scratch`: a newer image continues where the last one stopped. The logins
-stay one set per skill and are shared by its instances. `podman volume rm` and
+stay one set per skill and are shared by its instances. The image sets
+`GEECTL_OBS_SESSION_COOKIE=1`, so geectl keeps its api.opensuse.org session cookie, a login
+while it is valid, in the `-toolstate` volume (`~/.local/state/geectl/session-cookies/`, mode 0600):
+it outlives a restart and an image update, and geectl drops it on a 401. `podman volume rm` and
 `podman secret rm` remove them. Your own opencode settings for the container (a default
 model, an `AGENTS.md`) go into `~/.config/skill-container/opensuse-packaging/`, mounted
 read-only; a `heartbeat-check.json` there is for "Heartbeat check". `SKILL_CONTAINER_NAME` (default `opensuse-packaging`) is the name all of these

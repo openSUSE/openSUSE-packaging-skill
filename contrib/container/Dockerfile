@@ -160,6 +160,9 @@ ENV HOME=/home/agent \
     OPENCODE_DISABLE_PROJECT_CONFIG=1 \
     OPENCODE_DISABLE_CLAUDE_CODE_SKILLS=1 \
     PR_GUARD_SKILL_DIR=/etc/opencode/skills/opensuse-packaging
+# Each geectl call is a process of its own: without a kept session every OBS read
+# logs in again, ~10 s each, and pr-guard's lookups run out of time.
+ENV GEECTL_OBS_SESSION_COOKIE=1
 # opentui 0.9 (opencode 2.4.4 on) hangs an attached client under tmux or screen.
 ENV OPENTUI_IMAGE_PROTOCOL=blocks
 WORKDIR /work

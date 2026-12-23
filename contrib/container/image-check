@@ -130,6 +130,7 @@ guard() {
 guard 'geectl build results' || fail "pr-guard refuses a harmless command"
 ! guard 'cat /home/agent/.config/geectl/config.toml' || fail "pr-guard lets a credential file be read"
 ! guard 'cat /home/agent/.config/geectl/obs-password' || fail "pr-guard lets the geectl password be read"
+! guard 'cat /home/agent/.local/state/geectl/session-cookies/x.json' || fail "pr-guard lets geectl's OBS session be read"
 ! guard 'cat /home/agent/.config/tea/config.yml' || fail "pr-guard lets a credential file be read"
 ! guard 'cat /home/agent/.config/gh/hosts.yml' || fail "pr-guard lets a credential file be read"
 ! guard 'cat /home/agent/.ssh/id_ed25519' || fail "pr-guard lets the SSH key be read"
@@ -272,6 +273,8 @@ shell *.ssh/id_*
 read *.ssh/id_*
 shell *.config/geectl*
 read *.config/geectl/*
+shell *geectl/session-cookies*
+read *geectl/session-cookies/*
 shell *git credential*
 shell *git-credential*
 EOF
@@ -281,18 +284,19 @@ opencode api GET /api/config --server http://127.0.0.1:4097 2>/dev/null |
 	jq -e 'any(.[]; (.info.instructions? // []) | index("/etc/opencode/CONTAINER.md"))' >/dev/null ||
 	fail "the server does not load CONTAINER.md as instructions"
 
-# A command the server runs starts without the server's password. The call
+# A command the server runs starts without the server's password, and with
+# geectl's OBS session kept. The call
 # returns before the command has run.
 # shellcheck disable=SC2016  # the server's shell expands it
-cmd='echo "${OPENCODE_PASSWORD-unset}" > '$scratch/shell-password
+cmd='echo "${OPENCODE_PASSWORD-unset} ${GEECTL_OBS_SESSION_COOKIE-unset}" > '$scratch/shell-password
 opencode api shell.create --server http://127.0.0.1:4097 -d "$(jq -n --arg c "$cmd" '{command: $c}')" \
 	>/dev/null 2>&1 || fail "the server runs no command"
 for _ in $(seq 100); do
 	[ ! -s "$scratch/shell-password" ] || break
 	sleep 0.3
 done
-[ "$(cat "$scratch/shell-password" 2>/dev/null)" = unset ] ||
-	fail "a command the server runs starts with the server password"
+[ "$(cat "$scratch/shell-password" 2>/dev/null)" = "unset 1" ] ||
+	fail "a command the server runs starts with the server password, or without GEECTL_OBS_SESSION_COOKIE"
 
 # The check's own server, and the pty directory opencode left for it.
 kill "$server" 2>/dev/null || true

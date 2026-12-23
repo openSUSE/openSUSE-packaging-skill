@@ -1123,7 +1123,8 @@ grep -qxF "Environment=GEECTL_OBS_URL=https://api.opensuse.org" "$unitfile" \
   && grep -qxF "Environment=GEECTL_GITEA_URL=https://src.opensuse.org" "$unitfile" \
   && pass "the unit pins geectl's OBS and Gitea endpoints" || fail "the unit leaves geectl's endpoints to a config file"
 # The container's own rules keep the agent's commands and reads off those files.
-for rule in 'shell *.config/geectl*' 'read *.config/geectl/*'; do
+for rule in 'shell *.config/geectl*' 'read *.config/geectl/*' \
+  'shell *geectl/session-cookies*' 'read *geectl/session-cookies/*'; do
   jq -e --arg a "${rule%% *}" --arg r "${rule#* }" \
     'any(.permissions[]; .action == $a and .resource == $r and .effect == "deny")' \
     "$HERE/../contrib/container/opencode.json" > /dev/null \
@@ -1148,6 +1149,11 @@ cr="$wrap/agent/changes-review.md"; ub="$wrap/agent/geectl-update-build.md"; tr=
 grep -q '^RUN mkdir -p .*/home/agent/\.config/geectl ' "$HERE/../contrib/container/Dockerfile" \
   && pass "the image has the mount point of the geectl login files" \
   || fail "the image lacks /home/agent/.config/geectl"
+# geectl keeps its OBS session between processes, in the tool state volume.
+grep -qE '^(ENV| +)[ ]*GEECTL_OBS_SESSION_COOKIE=1( \\)?$' "$HERE/../contrib/container/Dockerfile" \
+  && grep -qF 'GEECTL_OBS_SESSION_COOKIE' "$HERE/../contrib/container/image-check" \
+  && pass "the image has geectl keep its OBS session, and image-check looks" \
+  || fail "the image does not set GEECTL_OBS_SESSION_COOKIE, or image-check does not look"
 # The build has no network (OBS): the geectl and freshcrab stages fetch nothing
 # and take the release tarball from the build context, checked against a SHA-256
 # the Dockerfile pins per arch, never against a sums file from the same release.
