@@ -2236,6 +2236,9 @@ ask_ pair-lockstep gate-stamp "cannot read the files of devel:tools/lsb"
 # A partner this request does not carry is still named.
 lsspec devel:tools lso 1.0
 case_ pair-lockstep-other 2 lockstep "sr#1400001 (lsa) pins lsb = 1.1"
+# Filed to another target package, lsb is no partner of lsa's pin.
+lscoll > "$LSMINE"
+case_ pair-lockstep-renamed 2 lockstep "it pins lsb = 1.1, which sr#1400002 brings"
 # The partner must come at the version pinned, though Factory holds that one.
 lsspec devel:tools lsb 1.2
 case_ pair-lockstep 2 lockstep "it pins lsb = 1.1, and this request brings lsb 1.2"
@@ -2257,6 +2260,19 @@ case_ pair-backports         2 backports "openSUSE:Backports:SLE-16.x"
 case_ pair-directive         2 bot-directive "merge ok"
 printf 'Name: python-streamdeck\nVersion: 1\n' > "$LS/_source_hardware_python-streamdeck_python-streamdeck.spec"
 ask_ pair-not-eligible       accept-forward "geectl request file hardware/python-streamdeck to Factory"
+# A long pair goes in a file: a literal brace word past 1 KB is refused, quoted or not.
+python3 -I -c 'import json, sys
+json.dump({"source_project": "home" + ":tester:spark", "source_package": sys.argv[2],
+           "changes_entry": "- Update\n" + "- A long line of the entry\n" * 60}, open(sys.argv[1], "w"))' \
+  "$W/long-pair.json" python-goodlink
+case_ pair-long-file         0 - ""
+case_ pair-long-file-eq      0 - ""
+python3 -I -c 'import json, sys
+json.dump({"source_project": "home" + ":tester:spark", "source_package": sys.argv[2],
+           "changes_entry": "- Update\n" + "- A long line of the entry\n" * 60}, open(sys.argv[1], "w"))' \
+  "$W/long-pair.json" unstamped
+ask_ pair-long-file          gate-stamp "geectl request file of $h:tester:spark/unstamped: no GREEN gate.sh run"
+case_ pair-long-unquoted     2 credential-read "a brace expansion past 64 words or 1 KB"
 # A pair held in a variable this call sets is read; one the guard cannot read is refused.
 case_ pair-var               2 devel-first "geectl request file from $h:tester:spark to openSUSE:Factory"
 for n in no-json list unknown-field field-twice no-source bad-type file loop var-unknown hidden-option; do
@@ -2277,7 +2293,10 @@ for n in maintainer-add maintainer-delete set-bugowner prjconf-set prioritize wi
 done
 # Accepting everything new at once skips each request's review.
 case_ approve-new-live       2 incoming-accept "geectl request approve-new accepts every new request at once"
+case_ approve-new-var        2 incoming-accept "geectl request approve-new accepts every new request at once"
+case_ approve-new-code       2 merge-geectl "a geectl request approve-new in program code"
 case_ approve-new-dry        0 - ""
+ask_ leaf-multi-action       geectl-unknown-live "no filing rule was checked for its submit actions"
 case_ published-version      0 - ""
 case_ ci-loop-edit-after 2 retired-tool "an osc command"
 # Recording the review and committing in one call, eleven times in one session: a fault
