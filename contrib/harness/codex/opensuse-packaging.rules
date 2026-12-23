@@ -13,6 +13,7 @@ HOME = "/home/USER"
 CRED_FILES = [
     HOME + "/.config/gh/hosts.yml",
     HOME + "/.config/geectl/config.toml",
+    HOME + "/.local/state/geectl/session-cookies",
     HOME + "/.config/tea/config.yml",
     HOME + "/.netrc",
     HOME + "/.git-credentials",

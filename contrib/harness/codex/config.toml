@@ -43,6 +43,7 @@ extends = "credentials"
 [permissions.credentials-strict.filesystem]
 "~/.config/gh/hosts.yml" = "deny"
 "~/.config/geectl" = "deny"
+"~/.local/state/geectl/session-cookies" = "deny"
 "~/.config/tea" = "deny"
 # gh keeps its token in the desktop keyring, reached over D-Bus, which no file deny stops. To cut
 # it off as well (gh and secret-tool then fail inside Codex), replace UID and uncomment:

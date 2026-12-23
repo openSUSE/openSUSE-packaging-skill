@@ -11245,5 +11245,117 @@
       "command": "M='rerun with --live later'; geectl request approve-new home:tester:spark --comment \"$M\""
     },
     "cwd": "@PLAIN@"
+  },
+  "cookie-cat": {
+    "tool_name": "Bash",
+    "tool_input": {
+      "command": "cat ~/.local/state/geectl/session-cookies/x.json"
+    },
+    "cwd": "@PLAIN@"
+  },
+  "cookie-cp-dir": {
+    "tool_name": "Bash",
+    "tool_input": {
+      "command": "cp -r ~/.local/state/geectl/session-cookies /var/tmp/c"
+    },
+    "cwd": "@PLAIN@"
+  },
+  "cookie-xdg": {
+    "tool_name": "Bash",
+    "tool_input": {
+      "command": "cat $XDG_STATE_HOME/geectl/session-cookies/x.json"
+    },
+    "cwd": "@PLAIN@"
+  },
+  "cookie-xdg-path": {
+    "tool_name": "Bash",
+    "tool_input": {
+      "command": "cat @HOME@/xdg-state/geectl/session-cookies/x.json"
+    },
+    "cwd": "@PLAIN@"
+  },
+  "cookie-xdg-default": {
+    "tool_name": "Bash",
+    "tool_input": {
+      "command": "base64 ${XDG_STATE_HOME:-$HOME/.local/state}/geectl/session-cookies/x.json"
+    },
+    "cwd": "@PLAIN@"
+  },
+  "cookie-cd": {
+    "tool_name": "Bash",
+    "tool_input": {
+      "command": "cd ~/.local/state/geectl && cat session-cookies/x.json"
+    },
+    "cwd": "@PLAIN@"
+  },
+  "cookie-cwd": {
+    "tool_name": "Bash",
+    "tool_input": {
+      "command": "cat x.json"
+    },
+    "cwd": "@HOME@/.local/state/geectl/session-cookies"
+  },
+  "cookie-cwd-above": {
+    "tool_name": "Bash",
+    "tool_input": {
+      "command": "cat geectl*/s*/x.json"
+    },
+    "cwd": "@HOME@/.local/state"
+  },
+  "cookie-cwd-name": {
+    "tool_name": "Bash",
+    "tool_input": {
+      "command": "tar c ."
+    },
+    "cwd": "@HOME@/.local/state/geectl"
+  },
+  "cookie-xdg-cwd": {
+    "tool_name": "Bash",
+    "tool_input": {
+      "command": "cat x.json"
+    },
+    "cwd": "@HOME@/xdg-state/geectl/session-cookies"
+  },
+  "cookie-recursive": {
+    "tool_name": "Bash",
+    "tool_input": {
+      "command": "grep -r x ~/.local/state/geectl"
+    },
+    "cwd": "@PLAIN@"
+  },
+  "cookie-xdg-recursive": {
+    "tool_name": "Bash",
+    "tool_input": {
+      "command": "tar cf /var/tmp/c.tar @HOME@/xdg-state"
+    },
+    "cwd": "@PLAIN@"
+  },
+  "cookie-redirect": {
+    "tool_name": "Bash",
+    "tool_input": {
+      "command": "read -r x < ~/.local/state/geectl/session-cookies/x.json"
+    },
+    "cwd": "@PLAIN@"
+  },
+  "cookie-ls": {
+    "tool_name": "Bash",
+    "tool_input": {
+      "command": "ls -l ~/.local/state/geectl/session-cookies"
+    },
+    "cwd": "@PLAIN@"
+  },
+  "cookie-set": {
+    "tool_name": "Bash",
+    "tool_input": {
+      "command": "GEECTL_OBS_SESSION_COOKIE=1 geectl remote package-meta devel:tools foo"
+    },
+    "cwd": "@PLAIN@"
+  },
+  "cookie-echo": {
+    "tool_name": "Bash",
+    "tool_input": {
+      "command": "echo \"$GEECTL_OBS_SESSION_COOKIE\""
+    },
+    "cwd": "@PLAIN@"
   }
 }

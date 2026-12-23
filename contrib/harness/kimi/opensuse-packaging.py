@@ -26,6 +26,7 @@ PATHS = [
     r"\.config/gh(?![\w.-])",
     r"gh/hosts\.yml",
     r"\.config/geectl\b",
+    r"\bgeectl/session-cookies\b",
     r"\.config/tea\b",
     r"\.netrc\b",
     r"\.git-credentials\b",
@@ -78,6 +79,7 @@ COMMANDS = [
 SECRET_ROOTS = [
     f"{HOME}/.config/gh",
     f"{HOME}/.config/geectl",
+    f"{HOME}/.local/state/geectl/session-cookies",
     f"{HOME}/.config/tea",
     f"{HOME}/.netrc",
     f"{HOME}/.git-credentials",

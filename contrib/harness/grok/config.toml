@@ -7,6 +7,8 @@ deny = [
   # "~/" is literal here, so home paths use "**/"; "X/**" does not match X itself.
   "Read(**/.config/geectl)",
   "Read(**/.config/geectl/**)",
+  "Read(**/geectl/session-cookies)",
+  "Read(**/geectl/session-cookies/**)",
   "Read(**/.config/tea)",
   "Read(**/.config/tea/**)",
   "Read(**/.config/gh/hosts.yml)",
@@ -18,6 +20,7 @@ deny = [
   # Command globs, matched against the whole command and each segment;
   # "*" crosses spaces and "/".
   "Bash(*.config/geectl*)",
+  "Bash(*geectl/session-cookies*)",
   "Bash(*.config/tea*)",
   "Bash(*gh/hosts.yml*)",
   "Bash(*.config/gh/*)",

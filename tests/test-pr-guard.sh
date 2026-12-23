@@ -2718,6 +2718,20 @@ case_ cred-mcp-api-key           2 credential-read "cat reads ~/.config/mcp-bugz
 case_ cred-opencode-service      2 credential-read "cat reads ~/.local/state/opencode/service.json"
 case_ cred-opencode-xdg          2 credential-read "opencode/service.json"
 case_ cred-opencode-service-version 2 credential-read "cat reads ~/.local/state/opencode/service-2.2.7.json"
+# geectl's kept OBS session logs in as the user: a credential, by the default state
+# directory and by XDG_STATE_HOME; looking at it, and switching it on, are not reading.
+for n in cat cp-dir xdg-path cd cwd cwd-above redirect; do
+  case_ "cookie-$n" 2 credential-read "geectl/session-cookies"
+done
+case_ cookie-xdg                 2 credential-read "geectl/session-cookies"
+case_ cookie-xdg-default         2 credential-read "geectl/session-cookies"
+case_ cookie-xdg-cwd             2 credential-read "geectl/session-cookies"
+case_ cookie-cwd-name            2 credential-read "tar reaches the credential files under ~/.local/state/geectl"
+case_ cookie-recursive           2 credential-read "grep reaches the credential files under ~/.local/state/geectl"
+case_ cookie-xdg-recursive       2 credential-read "tar reaches the credential files under ~/xdg-state" XDG_STATE_HOME="$HOME/xdg-state"
+case_ cookie-ls                  0 - ""
+case_ cookie-set                 0 - ""
+case_ cookie-echo                0 - ""
 case_ cred-redirect              2 credential-read "a redirection reads ~/.netrc"
 case_ cred-subst-redirect        2 credential-read "a redirection reads ~/.netrc"
 case_ cred-bash-c                2 credential-read "head reads ~/.git-credentials"

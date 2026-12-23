@@ -10050,10 +10050,12 @@ def lit_output(argv, redirs, out, lit):
 # Credential files, as a normalised path (the file, or anything below the
 # directory): tea (git-obs reads it too), osc, gh, netrc, git's two stores, osc's
 # cookie jar, an MCP server's key, an SSH private key (id_*, not its .pub), the
-# opencode server's password (service.json, service-<version>.json).
+# opencode server's password (service.json, service-<version>.json), geectl's
+# kept OBS sessions, below any state directory.
 CRED_PATH = Rx(
     r"/\.config/(?:tea|geectl|osc|gh)(?:/|$)|/\.local/state/osc(?:/|$)"
     r"|/\.local/state/opencode/service[^/]*\.json$"
+    r"|/geectl/session-cookies(?:/|$)"
     r"|/\.(?:netrc|oscrc|git-credentials|config/git/credentials)$"
     r"|/\.config/mcp-[^/]*/api-key$"
     r"|/\.ssh/id_[^/.]*$"
@@ -10077,6 +10079,7 @@ CRED_WORD = Rx(
     r"|git-credentials|ssh/+id_[\w-]+)(?![\w.-])"
     r"|\$\{?XDG_CONFIG_HOME\}?/+(?:tea|geectl|osc|gh|git/+credentials)(?![\w.-])"
     r"|\$\{?XDG_STATE_HOME\}?/+opencode/+service[\w.-]*\.json(?![\w.-])"
+    r"|(?<![\w.-])geectl/+session-cookies(?![\w.-])"
     r"|/proc/+[^/\s]+(?:/+task/+[^/\s]+)?/+environ(?![\w.-])"
     rf"|\$(?:\{{{GEECTL_FILE_VAR.pattern}(?!\w)(?!:?\+)\}}?"
     rf"|{GEECTL_FILE_VAR.pattern}(?!\w))"
@@ -10091,6 +10094,7 @@ CRED_ROOTS = (
 )
 CRED_ROOTS += ("/.netrc", "/.oscrc", "/.git-credentials", "/.config/git/credentials")
 CRED_ROOTS += ("/.config/mcp-", "/.ssh/id_", "/.local/state/opencode/service")
+CRED_ROOTS += ("/.local/state/geectl/session-cookies",)
 # Names that are credential files wherever they sit.
 CRED_NAMES = {"oscrc", "cookiejar"}
 # Commands that look at a file without reading it; commands that read a tree.
@@ -10182,6 +10186,9 @@ def above_creds(path):
     if re.fullmatch(r".*/\.config/mcp-[^/]*/?", path):
         return True
     top = path.rstrip("/") + "/"
+    state = os.environ.get("XDG_STATE_HOME")
+    if state and f"{os.path.normpath(state)}/geectl/session-cookies".startswith(top):
+        return True
     return any((h + r).startswith(top) for h in homes() for r in CRED_ROOTS)
 
 

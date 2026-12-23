@@ -59,7 +59,7 @@ def fixture(name):
 
 # The shared set, the tools' secret printers, and the paths every read tool denies.
 PATHS = [".config/geectl", ".config/tea", "gh/hosts.yml", ".netrc", ".git-credentials",
-         "git/credentials"]
+         "git/credentials", "geectl/session-cookies"]
 READ_PATHS = PATHS + [".config/mcp-bugzilla"]
 COMMANDS = ["gh auth token", "gh auth status", "gh auth git-credential",
             "-H*uthorization", "--header*uthorization", "--apikey", "--apisecret", "://*:*@",

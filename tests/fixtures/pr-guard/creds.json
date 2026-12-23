@@ -10,7 +10,11 @@
     ".local/state/osc/cookiejar",
     ".config/mcp-bugzilla/api-key",
     ".local/state/opencode/service.json",
-    ".local/state/opencode/service-2.2.7.json"
+    ".local/state/opencode/service-2.2.7.json",
+    ".local/state/geectl/session-cookies/x.json",
+    "xdg-state/geectl/session-cookies/x.json"
   ],
-  "links": {"cfg-link": ".config/tea/config.yml"}
+  "links": {
+    "cfg-link": ".config/tea/config.yml"
+  }
 }

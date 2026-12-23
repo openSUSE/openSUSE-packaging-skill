@@ -90,7 +90,7 @@ once a call matches the prefilter.
 
 The agent's own commands (not the scripts or program code they run) are also
 refused when they read a credential file (tea's, geectl's, osc's, gh's, netrc,
-git's credential stores, osc's cookie jar, an MCP server's api-key, the
+git's credential stores, osc's cookie jar, geectl's session cookies, an MCP server's api-key, the
 opencode server's service.json, a process's /proc environ, a file a geectl
 login variable names) other than by listing it (geectl config import-oscrc,
 which reads osc's itself and keeps no password, runs), print geectl's logins
@@ -221,13 +221,15 @@ PREFILTER = re.compile(
 # A call run inside a directory of credential files, or in one above them, is
 # judged whatever it says: a bare `.` or a relative name reaches them from there.
 CRED_DIR = re.compile(
-    r"/\.(?:config/(?:tea|geectl|gh|git|mcp-[^/]*)|local/state/(?:opencode)|ssh)(?:/|$)"
+    r"/(?:\.(?:config/(?:tea|geectl|gh|git|mcp-[^/]*)|local/state/(?:opencode)|ssh)"
+    r"|geectl/session-cookies)(?:/|$)"
 )
 CRED_HOMES = (
     "/.config/tea",
     "/.config/geectl",
     "/.config/gh",
     "/.local/state/opencode",
+    "/.local/state/geectl",
     "/.config/mcp-",
     "/.ssh",
 )

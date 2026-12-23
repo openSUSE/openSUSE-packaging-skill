@@ -10,6 +10,7 @@
     // cat/cp/mv/cd in bash) reaches outside the project directory.
     "external_directory": {
       "~/.config/geectl/*": "deny",
+      "~/.local/state/geectl/*": "deny",
       "~/.config/tea/*": "deny",
       "~/.config/gh/*": "deny",
       "~/.config/mcp-bugzilla/*": "deny"
@@ -51,6 +52,7 @@
       // credentials stay inside geectl/tea/git-obs, nothing prints them, and OBS
       // and the Gitea API are reached only through them.
       "*.config/geectl*": "deny",
+      "*geectl/session-cookies*": "deny",
       "*.config/tea*": "deny",
       "*gh/hosts.yml*": "deny",
       "*.config/gh/*": "deny",
@@ -113,6 +115,7 @@
       "*.env.*": "deny",
       "*.env.example": "allow",
       "*.config/geectl/*": "deny",
+      "*geectl/session-cookies/*": "deny",
       "*.config/tea/*": "deny",
       "*.config/gh/hosts.yml": "deny",
       "*.netrc": "deny",

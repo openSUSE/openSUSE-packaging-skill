@@ -39,7 +39,8 @@ or container that does not mount these files.
 
 Every snippet denies, as far as its harness can express it:
 
-- the credential files `~/.config/geectl/`, `~/.config/tea/`,
+- the credential files `~/.config/geectl/`, geectl's kept OBS sessions
+  (`~/.local/state/geectl/session-cookies/`), `~/.config/tea/`,
   `~/.config/gh/hosts.yml`, `~/.netrc`, git's `~/.git-credentials` and
   `~/.config/git/credentials`, and the bugzilla MCP key (`~/.config/mcp-bugzilla/`), to the
   read tool and on a command line, where all of `~/.config/gh/` counts (not
@@ -660,7 +661,7 @@ but one written past the guard's parsing (program code that spells the path in o
 pieces) is not caught, and program code that runs geectl itself (`python3 -c`) is not asked.
 
 On the agent's own commands (not the scripts or program code they run) it also refuses
-reading a credential file — tea's, geectl's, gh's, netrc, git's credential stores,
+reading a credential file — tea's, geectl's (its session cookies too), gh's, netrc, git's credential stores,
 an MCP server's `api-key`, an SSH private key (`~/.ssh/id_*`, not its `.pub`) — other than by `ls`, `stat` or `test` or a grep for
 one `build-*` setting (`geectl config import-oscrc` runs: geectl reads osc's file itself
 and keeps only the instance mapping, never a password); a process's

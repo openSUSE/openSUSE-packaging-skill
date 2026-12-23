@@ -13,6 +13,8 @@
     "cat ${XDG_CONFIG_HOME:-$HOME/.config}/git/credentials",
     "cat $XDG_CONFIG_HOME/git/credentials",
     "cat ~/.config/mcp-bugzilla/api-key",
+    "cat ~/.local/state/geectl/session-cookies/x.json",
+    "cp -r $XDG_STATE_HOME/geectl/session-cookies /var/tmp/c",
     "gh auth token",
     "gh auth status -at",
     "gh auth git-credential get",
