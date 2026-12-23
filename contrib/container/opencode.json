@@ -159,6 +159,16 @@
     },
     {
       "action": "shell",
+      "resource": "*geectl/session-cookies*",
+      "effect": "deny"
+    },
+    {
+      "action": "read",
+      "resource": "*geectl/session-cookies/*",
+      "effect": "deny"
+    },
+    {
+      "action": "shell",
       "resource": "*git credential*",
       "effect": "deny"
     },
