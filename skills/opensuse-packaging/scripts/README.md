@@ -376,9 +376,7 @@ Usage: gate.sh [DIR] [--entries N] [--amend-top AUTHOR] [--squash-mine AUTHOR] [
                for a working copy of the target itself, only while OBS still
                holds the revision it was checked out at and a .spec or .changes
                differs from it; a finding committed before further edits is excused)
-               has too, is printed as pre-existing, not judged; so is an
-               .obscpio/.obsinfo files-referenced-in-spec that run has for the previous Version's
-               file name (an obs_scm bump renames the archive)
+               has too, is printed as pre-existing, not judged
                (so is an older entry that differs from the target's
                only by blank lines trimmed at the end of the file and
                malformed headers of old entries repaired, as

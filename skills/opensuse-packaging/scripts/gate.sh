@@ -28,9 +28,7 @@
 #                for a working copy of the target itself, only while OBS still
 #                holds the revision it was checked out at and a .spec or .changes
 #                differs from it; a finding committed before further edits is excused)
-#                has too, is printed as pre-existing, not judged; so is an
-#                .obscpio/.obsinfo files-referenced-in-spec that run has for the previous Version's
-#                file name (an obs_scm bump renames the archive)
+#                has too, is printed as pre-existing, not judged
 #                (so is an older entry that differs from the target's
 #                only by blank lines trimmed at the end of the file and
 #                malformed headers of old entries repaired, as
@@ -2307,27 +2305,6 @@ def oldentries(out, entries, baseout="", basedir="", guard=""):
             return False
         return r.returncode == 0 and ": header repaired: " in r.stdout
 
-    def version(d):
-        for spec in sorted(glob.glob(os.path.join(d, "*.spec"))):
-            try:
-                m = re.search(r"^Version:\s*(\S+)", open(spec, encoding="utf-8", errors="replace").read(), re.M)
-            except OSError:
-                return None
-            if m:
-                return m.group(1)
-        return None
-
-    def renamed(f):
-        # An obs_scm bump renames its archive: the base's same files-referenced-in-spec for the file
-        # under the previous version's name. That name, else None.
-        name, line, rule, msg = f
-        new, was = version("."), basedir and version(basedir)
-        if rule != "files-referenced-in-spec" or not name.endswith((".obscpio", ".obsinfo")) or not new or not was or new == was \
-                or new not in name:
-            return None
-        oldname = name.replace(new, was)
-        return oldname if (oldname, line, rule, msg) in base else None
-
     bounds, old, judged = {}, [], []
     for f in found:
         name, line, rule, msg = f
@@ -2355,8 +2332,6 @@ def oldentries(out, entries, baseout="", basedir="", guard=""):
                 judged.append(f)
         elif f in base and rule != "submission-carries-entry":
             old.append(("also on the base", f))
-        elif renamed(f):
-            old.append(("also on the base, as %s" % renamed(f), f))
         else:
             judged.append(f)
     for why, f in old:
