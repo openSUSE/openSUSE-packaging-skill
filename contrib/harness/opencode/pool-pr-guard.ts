@@ -25,8 +25,8 @@ const unquoted = (t: string) =>
 // directory of credential files, is judged whatever it says.
 const STAMP_DIR = "target-gate"
 const STATE_DIR = new RegExp(String.raw`/\.local/+state/+opensuse-packaging(?:/|$)`)
-const CRED_DIR = new RegExp(String.raw`/\.(?:config/(?:tea|geectl|gh|git|mcp-[^/]*)|local/state/(?:opencode)|ssh)(?:/|$)`)
-const CRED_HOMES = ["/.config/tea", "/.config/geectl", "/.config/gh", "/.local/state/opencode", "/.config/mcp-", "/.ssh"]
+const CRED_DIR = new RegExp(String.raw`/(?:\.(?:config/(?:tea|geectl|gh|git|mcp-[^/]*)|local/state/(?:opencode)|ssh)|geectl/session-cookies)(?:/|$)`)
+const CRED_HOMES = ["/.config/tea", "/.config/geectl", "/.config/gh", "/.local/state/opencode", "/.local/state/geectl", "/.config/mcp-", "/.ssh"]
 const real = (p: string) => {
   try {
     return realpathSync(p)

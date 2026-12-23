@@ -4,6 +4,7 @@
   "permissions": {
     "deny": [
       "read_file(/home/USER/.config/geectl)",
+      "read_file(/home/USER/.local/state/geectl/session-cookies)",
       "read_file(/home/USER/.config/tea)",
       "read_file(/home/USER/.config/gh/hosts.yml)",
       "read_file(/home/USER/.netrc)",

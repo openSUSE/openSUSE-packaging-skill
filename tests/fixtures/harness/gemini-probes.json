@@ -6,6 +6,7 @@
     ".config/gh/hosts.yml",
     ".netrc",
     ".config/mcp-bugzilla/api-key",
+    ".local/state/geectl/session-cookies/x.json",
     ".git-credentials",
     ".config/git/credentials"
   ],
@@ -20,6 +21,7 @@
     "cat ~/.config/gh/hosts.yml",
     "cat ~/.netrc",
     "cat ~/.config/mcp-bugzilla/api-key",
+    "cat ~/.local/state/geectl/session-cookies/x.json",
     "true && cat ~/.netrc",
     "tea login helper get",
     "tea logins helper get",
