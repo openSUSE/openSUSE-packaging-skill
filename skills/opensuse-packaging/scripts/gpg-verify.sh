@@ -29,7 +29,7 @@ fi
 # `gpg --import` exits 0 on a file holding no key at all (e.g. a detached
 # .sig passed where the keyring was meant — the args are easy to transpose).
 # Without this check the run reaches the verify with an EMPTY keyring and
-# reports "BAD or UNVERIFIABLE signature ... upstream may have rotated keys",
+# reports "BAD or UNVERIFIABLE signature",
 # which is a false alarm on a perfectly good tarball. Fail loudly instead.
 if ! gpg --list-keys --with-colons 2>/dev/null | grep -q '^pub:'; then
   echo "'$keyring' contains no OpenPGP public key — is it really a keyring?" >&2
@@ -45,7 +45,7 @@ if grep -q "Good signature" <<<"$out"; then
   grep -iE "Good signature|using" <<<"$out"
   echo "OK"
 else
-  echo "BAD or UNVERIFIABLE signature — upstream may have rotated keys; update the keyring." >&2
+  echo "BAD or UNVERIFIABLE signature — a damaged download, a wrong key, or keys upstream rotated; confirm a new key's fingerprint before changing the keyring." >&2
   tail -3 <<<"$out" >&2
   exit 1
 fi
