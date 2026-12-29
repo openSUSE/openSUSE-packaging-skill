@@ -12,10 +12,10 @@ ADD skill.tar /src/
 # image. An unknown arch, a missing tarball or a mismatch stops the build. A
 # version bump changes all three ARGs and the two tarballs together.
 FROM opensuse/tumbleweed:latest AS geectl
-# 0.4.0 to 0.4.3 cannot file a package with URL sources without podman (geckonia/geectl#1327)
-ARG GEECTL_VERSION=0.4.7
-ARG GEECTL_SHA256_X86_64=31a32514dd7f03ce9a26733449a0937a3db745b5e0375015a3d40081b1827471
-ARG GEECTL_SHA256_AARCH64=734b13ba1e127b7396bd1d5f0e54db7836dcf7853f240ac0bf1914f13559d7fd
+# 0.5.3 to 0.5.7 refuse packages the source validator accepts (geckonia/geectl#1582, #1583)
+ARG GEECTL_VERSION=0.5.2
+ARG GEECTL_SHA256_X86_64=dcc7e7eb6fb94091e31b1e1b36f8d2e6ff3e9168c02744222af9e2baafe52d16
+ARG GEECTL_SHA256_AARCH64=c9445c5a283fe5c14a86e61d087f95aaae852f76c88a6713585a1a8581c91e9c
 RUN zypper -n in --no-recommends tar gzip \
     && zypper clean -a
 # A glob: a build for one arch needs only that arch's tarball.
