@@ -146,6 +146,17 @@ setup old; echo 0.2.9 >"$C/version"
 run_ "$work/bin:$SYS"
 verdict 1 ACTION && grep -qF "0.2.9 is older than $MIN" <<<"$out" && ! called "config" && order "$out" \
   && pass "geectl too old: upgrade, nothing else run" || { fail "geectl too old: rc=$rc"; show_; }
+# The Install paragraph may exclude the newer versions until an issue is fixed.
+BAD="$(sed -n 's/^\*\*Install\*\*.*but not \([0-9][0-9.]*\) or later.*/\1/p' "$USAGE_MD" | head -n 1)"
+if [ -n "$BAD" ]; then
+  for v in "$BAD" "$BAD.1" 99.0; do
+    setup "bad-$v"; echo "$v" >"$C/version"
+    run_ "$work/bin:$SYS"
+    verdict 1 ACTION && grep -qF "USER - $v refuses to file" <<<"$out" && grep -qF "not including, $BAD" <<<"$out" \
+      && ! called "config" && order "$out" \
+      && pass "geectl $v, excluded: another version asked for" || { fail "geectl $v, excluded: rc=$rc"; show_; }
+  done
+fi
 
 echo "--- b. instances"
 setup none none; show "$C/show" '{}' configured configured "$READY_ID"

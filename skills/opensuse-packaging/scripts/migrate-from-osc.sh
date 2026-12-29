@@ -191,6 +191,8 @@ command -v jq >/dev/null 2>&1 || cannot "jq is not installed"
 usage_md="$SDIR/../references/geectl-usage.md"
 min="$(sed -n 's/.*(version \([0-9][0-9.]*\) or later).*/\1/p' "$usage_md" | head -n 1)"
 floor="$(sed -n 's/.*needs rustc \([0-9][0-9.]*\) or later.*/\1/p' "$usage_md" | head -n 1)"
+# Empty when the paragraph excludes no newer version.
+bad="$(sed -n 's/^\*\*Install\*\*.*but not \([0-9][0-9.]*\) or later.*/\1/p' "$usage_md" | head -n 1)"
 if [ -z "$min" ] || [ -z "$floor" ]; then
   cannot "no geectl minimum or rustc floor in references/geectl-usage.md (Install paragraph)"
 fi
@@ -235,6 +237,12 @@ if [ "$(printf '%s\n%s\n' "$min" "$have" | sort -V | head -n 1)" != "$min" ]; th
   echo "a. geectl:     USER - $have is older than $min"
   install_hint
   echo "VERDICT: ACTION - upgrade geectl to $min or later, then re-run"
+  exit 1
+fi
+if [ -n "$bad" ] && ! older "$have" "$bad"; then
+  echo "a. geectl:     USER - $have refuses to file some valid packages (references/geectl-usage.md \"Install\")"
+  install_hint
+  echo "VERDICT: ACTION - install a geectl from $min up to, but not including, $bad, then re-run"
   exit 1
 fi
 echo "a. geectl:     OK - $have (need $min or later)"

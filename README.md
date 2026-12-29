@@ -55,11 +55,12 @@ plain text — no other file depends on it.
 Canonical repository: https://github.com/openSUSE/openSUSE-packaging-skill
 
 Requirements: `bash`, `python3`, `geectl` and `curl`. The helper scripts use only the Python
-standard library. Get `geectl` as, in order of preference:
+standard library. Get `geectl` as follows, in order
+of preference, but not 0.5.3 or later until geckonia/geectl#1582 and #1583 are fixed (those
+refuse to file some valid packages):
 
 1. a distribution package of 0.4.4 or later (openSUSE:Factory ships it; the `devel:tools`
-   repository for Leap 16.0 may be older), but not 0.5.3 to 0.5.7, which refuse to file
-   some valid packages (geckonia/geectl#1582, #1583);
+   repository for Leap 16.0 may be older);
 2. the GitHub release tarball — prebuilt x86_64 and aarch64 Linux binaries, no Rust
    needed (the route for Leap); verify its checksum and signature;
 3. `cargo install geectl --version 0.4.4 --locked`, which needs rustc >= 1.100.1.
