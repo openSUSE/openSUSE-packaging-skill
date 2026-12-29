@@ -12,7 +12,7 @@ ADD skill.tar /src/
 # image. An unknown arch, a missing tarball or a mismatch stops the build. A
 # version bump changes all three ARGs and the two tarballs together.
 FROM opensuse/tumbleweed:latest AS geectl
-# 0.5.3 to 0.5.7 refuse packages the source validator accepts (geckonia/geectl#1582, #1583)
+# 0.5.3 and later refuse packages the source validator accepts (geckonia/geectl#1582, #1583)
 ARG GEECTL_VERSION=0.5.2
 ARG GEECTL_SHA256_X86_64=dcc7e7eb6fb94091e31b1e1b36f8d2e6ff3e9168c02744222af9e2baafe52d16
 ARG GEECTL_SHA256_AARCH64=c9445c5a283fe5c14a86e61d087f95aaae852f76c88a6713585a1a8581c91e9c
